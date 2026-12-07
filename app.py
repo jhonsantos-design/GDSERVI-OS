@@ -311,8 +311,11 @@ def carregar_indicadores_a3():
                 blocos.append(pd.DataFrame(bloco_atual))
                 bloco_atual = []
 
+            # Abrevia o mês (ex: "jan./26" -> "jan") para dar mais espaço aos números
+            mes_curto = col_a[:3].lower()
             bloco_atual.append({
-                "mes": col_a,
+                "mes": mes_curto,
+                "mes_completo": col_a,
                 "meta": converter_numero_pt(row[1]) if len(row) > 1 else None,
                 "real": converter_numero_pt(row[2]) if len(row) > 2 else None,
                 "meta_acum": converter_numero_pt(row[3]) if len(row) > 3 else None,
@@ -440,10 +443,11 @@ if pagina == "Compromisso":
     def formatar_rotulo(v):
         if v is None or pd.isna(v) or v == 0:
             return ""
-        val_fmt = f"{v:.2f}".rstrip("0").rstrip(".")
+        val_fmt = f"{v:.1f}" if round(v, 1) == round(v, 2) else f"{v:.2f}"
+        val_fmt = val_fmt.rstrip("0").rstrip(".")
         return val_fmt.replace(".", ",")
 
-    def criar_grafico_tmr_df(titulo, df_ind, incluir_linha_tendencia=False, altura=330):
+    def criar_grafico_tmr_df(titulo, df_ind, incluir_linha_tendencia=False, altura=355):
         meses = df_ind["mes"].tolist()
         metas = df_ind["meta"].tolist()
         reais = df_ind["real"].tolist()
@@ -451,34 +455,36 @@ if pagina == "Compromisso":
         ytd = [v if (v is not None and not pd.isna(v) and v != 0) else None for v in df_ind["ytd"].tolist()]
 
         todos_vals = [v for v in (metas + reais + meta_acum + ytd) if v is not None and not pd.isna(v)]
-        y_max = max(todos_vals) * 1.25 if todos_vals else 10
+        y_max = max(todos_vals) * 1.28 if todos_vals else 10
 
         fig = go.Figure()
 
-        # Barra 1: Meta Mensal
+        # Barra 1: Meta Mensal (número grande acima da barra)
         fig.add_trace(go.Bar(
-            name="Meta Mensal",
+            name="Meta",
             x=meses,
             y=metas,
-            marker_color="#F5D061",
+            marker_color="#F5B800",
             text=[formatar_rotulo(v) for v in metas],
             textposition="outside",
             textangle=0,
             cliponaxis=False,
-            textfont=dict(color=COR_TEXTO_GERAL, size=11, weight="bold")
+            textfont=dict(color=COR_TEXTO_GERAL, size=13, weight="bold")
         ))
 
-        # Barra 2: Mensal Realizado
+        # Barra 2: Mensal Realizado (número grande dentro da barra em alto contraste)
+        cor_barra_real = "#030A26" if not st.session_state["tema_escuro"] else "#38BDF8"
+        cor_txt_real = "#FFFFFF" if not st.session_state["tema_escuro"] else "#030A26"
         fig.add_trace(go.Bar(
             name="Realizado",
             x=meses,
             y=reais,
-            marker_color="#00A8E8" if not st.session_state["tema_escuro"] else "#38BDF8",
+            marker_color=cor_barra_real,
             text=[formatar_rotulo(v) for v in reais],
-            textposition="outside",
+            textposition="inside",
+            insidetextanchor="middle",
             textangle=0,
-            cliponaxis=False,
-            textfont=dict(color=COR_TEXTO_GERAL, size=11, weight="bold")
+            textfont=dict(color=cor_txt_real, size=13, weight="bold")
         ))
 
         # Barra 3: Meta Acumulado
@@ -487,12 +493,12 @@ if pagina == "Compromisso":
                 name="Meta Acum.",
                 x=meses,
                 y=meta_acum,
-                marker_color="#B47B00",
+                marker_color="#B45309",
                 text=[formatar_rotulo(v) for v in meta_acum],
                 textposition="outside",
                 textangle=0,
                 cliponaxis=False,
-                textfont=dict(color="#F5B800" if st.session_state["tema_escuro"] else "#854D0E", size=11, weight="bold")
+                textfont=dict(color="#F5B800" if st.session_state["tema_escuro"] else "#92400E", size=12, weight="bold")
             ))
 
         # Barra 4: YTD
@@ -503,10 +509,10 @@ if pagina == "Compromisso":
                 y=ytd,
                 marker_color="#0284C7",
                 text=[formatar_rotulo(v) for v in ytd],
-                textposition="outside",
+                textposition="inside",
+                insidetextanchor="middle",
                 textangle=0,
-                cliponaxis=False,
-                textfont=dict(color=COR_TEXTO_GERAL, size=11, weight="bold")
+                textfont=dict(color="#FFFFFF", size=12, weight="bold")
             ))
 
         if incluir_linha_tendencia:
@@ -515,37 +521,38 @@ if pagina == "Compromisso":
                 x=meses,
                 y=metas,
                 mode="lines",
-                line=dict(color="#F87171", width=2.5),
+                line=dict(color="#EF4444", width=2.5),
                 showlegend=False
             ))
 
         fig.update_layout(
             title=dict(
                 text=f"<b>{titulo}</b>",
-                font=dict(size=13 if is_mobile else 14, color=COR_TEXTO_GERAL),
+                font=dict(size=14 if is_mobile else 15, color=COR_TEXTO_GERAL),
                 x=0.5, xanchor="center", y=0.97
             ),
             barmode="group",
-            bargap=0.18,
-            bargroupgap=0.05,
+            bargap=0.14,
+            bargroupgap=0.04,
+            uniformtext=dict(minsize=12, mode="show"),
             height=altura,
-            margin=dict(l=15, r=15, t=65, b=40),
+            margin=dict(l=10, r=10, t=68, b=35),
             plot_bgcolor=COR_PLOT_BG,
             paper_bgcolor=COR_PLOT_BG,
             yaxis=dict(
                 range=[0, y_max],
                 gridcolor=COR_CARD_BORDA,
-                tickfont=dict(color=COR_TEXTO_GERAL, size=11)
+                tickfont=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
             ),
             xaxis=dict(
-                tickangle=-35,
-                tickfont=dict(color=COR_TEXTO_GERAL, size=11, weight="bold")
+                tickangle=0,
+                tickfont=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
             ),
             legend=dict(
                 orientation="h",
-                yanchor="bottom", y=1.02,
+                yanchor="bottom", y=1.01,
                 xanchor="center", x=0.5,
-                font=dict(color=COR_TEXTO_GERAL, size=11)
+                font=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
             )
         )
         return fig
@@ -594,7 +601,7 @@ if pagina == "Compromisso":
         elif is_mobile:
             for i, df_bloco in enumerate(blocos_ind[:3]):
                 st.plotly_chart(
-                    criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=310),
+                    criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=330),
                     use_container_width=True, key=f"hist_mob_{i}"
                 )
         else:
@@ -602,7 +609,7 @@ if pagina == "Compromisso":
             for i, df_bloco in enumerate(blocos_ind[:3]):
                 with colunas_graficos[i]:
                     st.plotly_chart(
-                        criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=335),
+                        criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=360),
                         use_container_width=True, key=f"hist_desk_{i}"
                     )
 
