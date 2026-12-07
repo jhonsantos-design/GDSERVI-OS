@@ -176,11 +176,11 @@ st.markdown(f"""
         border: 1px solid {COR_CARD_BORDA};
         border-left: 5px solid #030A26;
         border-radius: 6px;
-        padding: 10px 14px;
+        padding: 9px 13px;
         margin-bottom: 8px;
         box-shadow: 0 2px 4px rgba(0,0,0,0.05);
         font-size: 13px;
-        line-height: 1.45;
+        line-height: 1.4;
         color: {COR_TEXTO_GERAL};
     }}
     .comp-box-gold {{
@@ -195,7 +195,7 @@ st.markdown(f"""
         text-transform: uppercase;
         font-size: 12px;
         letter-spacing: 0.4px;
-        margin-bottom: 3px;
+        margin-bottom: 2px;
     }}
     .atraso-box {{
         background-color: {COR_ATRASO_BG};
@@ -271,15 +271,19 @@ def converter_numero_pt(valor):
     texto = str(valor).strip()
     if not texto or texto.lower() in ["nan", "none", "-", ""]:
         return None
-    texto = texto.replace(",", ".")
+    # Remove caracteres não numéricos exceto vírgula, ponto e sinal negativo
+    texto_limpo = re.sub(r"[^\d,.\-]", "", texto)
+    if not texto_limpo:
+        return None
+    texto_limpo = texto_limpo.replace(",", ".")
     try:
-        return float(texto)
+        return float(texto_limpo)
     except ValueError:
         return None
 
 @st.cache_data(ttl=180)
 def carregar_indicadores_a3():
-    """Lê a aba INDICADORES (A1:E45) da planilha A3 e extrai os 3 blocos de TMR."""
+    """Lê a aba INDICADORES (A1:E45) e separa os 3 blocos de TMR na ordem vertical."""
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
@@ -297,15 +301,15 @@ def carregar_indicadores_a3():
 
     df_raw = pd.read_csv(io.StringIO(conteudo), header=None)
 
-    # Separa os blocos contínuos de linhas contendo meses (ex: jan./26, fev/26, jan, etc.)
-    padrao_mes = re.compile(r"^(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)", re.IGNORECASE)
+    # Identifica linhas que representam meses (jan, fev, mar, abr, mai, jun, jul, ago, set, out, nov, dez)
+    padrao_mes = re.compile(r"(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)", re.IGNORECASE)
     blocos = []
     bloco_atual = []
-    titulo_pendente = ""
 
     for _, row in df_raw.iterrows():
         col_a = str(row[0]).strip() if pd.notna(row[0]) else ""
-        if padrao_mes.match(col_a):
+        # Verifica se a célula da coluna A é um mês (e não um cabeçalho longo de frase)
+        if col_a and len(col_a) <= 15 and padrao_mes.search(col_a):
             bloco_atual.append({
                 "mes": col_a,
                 "meta": converter_numero_pt(row[1]) if len(row) > 1 else None,
@@ -314,31 +318,14 @@ def carregar_indicadores_a3():
                 "ytd": converter_numero_pt(row[4]) if len(row) > 4 else None,
             })
         else:
-            if bloco_atual:
-                blocos.append((titulo_pendente, pd.DataFrame(bloco_atual)))
-                bloco_atual = []
-            # Captura texto de cabeçalho acima do bloco para identificar qual gráfico é
-            linha_texto = " ".join([str(x).strip() for x in row if pd.notna(x)]).upper()
-            if any(k in linha_texto for k in ["GERAL", "DOA", "LABORAT"]):
-                titulo_pendente = linha_texto
+            if len(bloco_atual) >= 2:
+                blocos.append(pd.DataFrame(bloco_atual))
+            bloco_atual = []
 
-    if bloco_atual:
-        blocos.append((titulo_pendente, pd.DataFrame(bloco_atual)))
+    if len(bloco_atual) >= 2:
+        blocos.append(pd.DataFrame(bloco_atual))
 
-    # Mapeia os 3 blocos (por palavra-chave no título ou pela ordem 1=Geral, 2=DOA, 3=Lab)
-    resultado = {}
-    for idx, (titulo, df_b) in enumerate(blocos):
-        if "GERAL" in titulo or "DOA+LAB" in titulo:
-            resultado["GERAL"] = df_b
-        elif "DOA" in titulo and "LAB" not in titulo:
-            resultado["DOA"] = df_b
-        elif "LABORAT" in titulo:
-            resultado["LAB"] = df_b
-        else:
-            chave_ordem = ["GERAL", "DOA", "LAB"][idx] if idx < 3 else f"BLOCO_{idx}"
-            resultado[chave_ordem] = df_b
-
-    return resultado
+    return blocos
 
 def encontrar_coluna(df, candidatos):
     cols_lower = {c.lower(): c for c in df.columns}
@@ -450,21 +437,20 @@ st.markdown(f"<hr style='margin: 6px 0 10px 0; border-color: {COR_CARD_BORDA};'>
 # ==========================================
 if pagina == "Compromisso":
     def formatar_rotulo(v):
-        if v is None or pd.isna(v):
+        if v is None or pd.isna(v) or v == 0:
             return ""
         val_fmt = f"{v:.2f}".rstrip("0").rstrip(".")
         return val_fmt.replace(".", ",")
 
-    def criar_grafico_tmr_df(titulo, df_ind, incluir_linha_tendencia=False, altura=285):
+    def criar_grafico_tmr_df(titulo, df_ind, incluir_linha_tendencia=False, altura=330):
         meses = df_ind["mes"].tolist()
         metas = df_ind["meta"].tolist()
         reais = df_ind["real"].tolist()
-        meta_acum = df_ind["meta_acum"].tolist()
-        ytd = df_ind["ytd"].tolist()
+        meta_acum = [v if (v is not None and not pd.isna(v) and v != 0) else None for v in df_ind["meta_acum"].tolist()]
+        ytd = [v if (v is not None and not pd.isna(v) and v != 0) else None for v in df_ind["ytd"].tolist()]
 
-        # Calcula teto dinâmico do eixo Y com folga de 20% para os números não cortarem
         todos_vals = [v for v in (metas + reais + meta_acum + ytd) if v is not None and not pd.isna(v)]
-        y_max = max(todos_vals) * 1.22 if todos_vals else 10
+        y_max = max(todos_vals) * 1.25 if todos_vals else 10
 
         fig = go.Figure()
 
@@ -476,34 +462,40 @@ if pagina == "Compromisso":
             marker_color="#F5D061",
             text=[formatar_rotulo(v) for v in metas],
             textposition="outside",
-            textfont=dict(color=COR_TEXTO_GERAL, size=10, weight="bold")
+            textangle=0,
+            cliponaxis=False,
+            textfont=dict(color=COR_TEXTO_GERAL, size=11, weight="bold")
         ))
 
         # Barra 2: Mensal Realizado
         fig.add_trace(go.Bar(
-            name="Mensal Realizado",
+            name="Realizado",
             x=meses,
             y=reais,
             marker_color="#00A8E8" if not st.session_state["tema_escuro"] else "#38BDF8",
             text=[formatar_rotulo(v) for v in reais],
             textposition="outside",
-            textfont=dict(color=COR_TEXTO_GERAL, size=10, weight="bold")
+            textangle=0,
+            cliponaxis=False,
+            textfont=dict(color=COR_TEXTO_GERAL, size=11, weight="bold")
         ))
 
-        # Barra 3: Meta Acumulado (exibida apenas nos meses preenchidos na planilha)
-        if any(v is not None and not pd.isna(v) for v in meta_acum):
+        # Barra 3: Meta Acumulado (só adiciona trace se houver algum valor > 0)
+        if any(v is not None for v in meta_acum):
             fig.add_trace(go.Bar(
-                name="Meta Acumulado",
+                name="Meta Acum.",
                 x=meses,
                 y=meta_acum,
                 marker_color="#B47B00",
                 text=[formatar_rotulo(v) for v in meta_acum],
                 textposition="outside",
-                textfont=dict(color="#F5B800" if st.session_state["tema_escuro"] else "#854D0E", size=10, weight="bold")
+                textangle=0,
+                cliponaxis=False,
+                textfont=dict(color="#F5B800" if st.session_state["tema_escuro"] else "#854D0E", size=11, weight="bold")
             ))
 
-        # Barra 4: YTD (exibida se estiver preenchida na coluna E)
-        if any(v is not None and not pd.isna(v) for v in ytd):
+        # Barra 4: YTD (só adiciona trace se houver algum valor > 0)
+        if any(v is not None for v in ytd):
             fig.add_trace(go.Bar(
                 name="YTD",
                 x=meses,
@@ -511,7 +503,9 @@ if pagina == "Compromisso":
                 marker_color="#0284C7",
                 text=[formatar_rotulo(v) for v in ytd],
                 textposition="outside",
-                textfont=dict(color=COR_TEXTO_GERAL, size=10, weight="bold")
+                textangle=0,
+                cliponaxis=False,
+                textfont=dict(color=COR_TEXTO_GERAL, size=11, weight="bold")
             ))
 
         if incluir_linha_tendencia:
@@ -528,28 +522,29 @@ if pagina == "Compromisso":
             title=dict(
                 text=f"<b>{titulo}</b>",
                 font=dict(size=13 if is_mobile else 14, color=COR_TEXTO_GERAL),
-                x=0.5, xanchor="center", y=0.96
+                x=0.5, xanchor="center", y=0.97
             ),
             barmode="group",
-            bargap=0.20,
+            bargap=0.18,
+            bargroupgap=0.05,
             height=altura,
-            margin=dict(l=10, r=10, t=58, b=35),
+            margin=dict(l=15, r=15, t=65, b=40),
             plot_bgcolor=COR_PLOT_BG,
             paper_bgcolor=COR_PLOT_BG,
             yaxis=dict(
                 range=[0, y_max],
                 gridcolor=COR_CARD_BORDA,
-                tickfont=dict(color=COR_TEXTO_GERAL, size=10)
+                tickfont=dict(color=COR_TEXTO_GERAL, size=11)
             ),
             xaxis=dict(
-                tickangle=-45,
-                tickfont=dict(color=COR_TEXTO_GERAL, size=10)
+                tickangle=-35,
+                tickfont=dict(color=COR_TEXTO_GERAL, size=11, weight="bold")
             ),
             legend=dict(
                 orientation="h",
-                yanchor="bottom", y=1.01,
+                yanchor="bottom", y=1.02,
                 xanchor="center", x=0.5,
-                font=dict(color=COR_TEXTO_GERAL, size=10)
+                font=dict(color=COR_TEXTO_GERAL, size=11)
             )
         )
         return fig
@@ -584,31 +579,31 @@ if pagina == "Compromisso":
     st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
     st.markdown('<div class="section-title">HISTÓRICO DE INDICADORES (TMR - DIAS)</div>', unsafe_allow_html=True)
 
-    # Bloco Inferior: Os 3 Gráficos puxados da aba INDICADORES (A1:E45)
+    # Bloco Inferior: Os 3 Gráficos puxados da aba INDICADORES (A1:E45) na ordem vertical
     try:
         blocos_ind = carregar_indicadores_a3()
-        df_geral = blocos_ind.get("GERAL")
-        df_doa = blocos_ind.get("DOA")
-        df_lab = blocos_ind.get("LAB")
+        titulos_graficos = [
+            "1. TMR GERAL (DOA + LAB / 2)",
+            "2. TMR - DOA",
+            "3. TMR - LABORATÓRIO"
+        ]
 
-        if is_mobile:
-            if df_geral is not None:
-                st.plotly_chart(criar_grafico_tmr_df("1. TMR GERAL (DOA+LAB/2)", df_geral, True, altura=270), use_container_width=True, key="hist_geral")
-            if df_doa is not None:
-                st.plotly_chart(criar_grafico_tmr_df("2. TMR - DOA", df_doa, False, altura=270), use_container_width=True, key="hist_doa")
-            if df_lab is not None:
-                st.plotly_chart(criar_grafico_tmr_df("3. TMR - LABORATÓRIO", df_lab, False, altura=270), use_container_width=True, key="hist_lab")
+        if not blocos_ind:
+            st.warning("Nenhuma tabela de meses encontrada no intervalo A1:E45 da aba INDICADORES.")
+        elif is_mobile:
+            for i, df_bloco in enumerate(blocos_ind[:3]):
+                st.plotly_chart(
+                    criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=310),
+                    use_container_width=True, key=f"hist_mob_{i}"
+                )
         else:
-            g1, g2, g3 = st.columns(3)
-            with g1:
-                if df_geral is not None:
-                    st.plotly_chart(criar_grafico_tmr_df("1. TMR (Tempo médio de resolução - DIAS) GERAL (DOA+LAB/2)", df_geral, True, altura=285), use_container_width=True, key="hist_geral")
-            with g2:
-                if df_doa is not None:
-                    st.plotly_chart(criar_grafico_tmr_df("2. TMR (Tempo médio de resolução - DIAS) - DOA", df_doa, False, altura=285), use_container_width=True, key="hist_doa")
-            with g3:
-                if df_lab is not None:
-                    st.plotly_chart(criar_grafico_tmr_df("3. TMR (Tempo médio de resolução - DIAS) LABORATÓRIO", df_lab, False, altura=285), use_container_width=True, key="hist_lab")
+            colunas_graficos = st.columns(len(blocos_ind[:3]))
+            for i, df_bloco in enumerate(blocos_ind[:3]):
+                with colunas_graficos[i]:
+                    st.plotly_chart(
+                        criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=335),
+                        use_container_width=True, key=f"hist_desk_{i}"
+                    )
 
     except Exception as e:
         st.error(f"Erro ao carregar a aba INDICADORES do A3: {e}")
