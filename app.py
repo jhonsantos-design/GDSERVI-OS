@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.express as px
+import plotly.graph_objects as go
 import re
 import urllib.request
 import urllib.parse
@@ -124,7 +125,6 @@ st.markdown(f"""
     [data-baseweb="button-group"] button[aria-checked="true"] p {{
         color: #F5B800 !important;
     }}
-    /* Estilização da Tabela no padrão Azul Escuro (#030A26) */
     [data-testid="stDataFrame"] {{
         border: 2px solid #030A26;
         border-radius: 6px;
@@ -171,6 +171,33 @@ st.markdown(f"""
         color: {COR_KPI_VALOR};
         line-height: 1.05;
     }}
+    /* Cartões de Compromisso (Diretrizes Estratégicas) */
+    .comp-box {{
+        background-color: {COR_CARD_FUNDO};
+        border: 1px solid {COR_CARD_BORDA};
+        border-left: 5px solid #030A26;
+        border-radius: 6px;
+        padding: 10px 14px;
+        margin-bottom: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        font-size: 13px;
+        line-height: 1.45;
+        color: {COR_TEXTO_GERAL};
+    }}
+    .comp-box-gold {{
+        border-left-color: #F5B800;
+    }}
+    .comp-box-red {{
+        border-left-color: #DC2626;
+    }}
+    .comp-label {{
+        font-weight: 800;
+        color: {"#F5B800" if st.session_state["tema_escuro"] else "#030A26"};
+        text-transform: uppercase;
+        font-size: 12px;
+        letter-spacing: 0.4px;
+        margin-bottom: 3px;
+    }}
     .atraso-box {{
         background-color: {COR_ATRASO_BG};
         border: 1px solid {COR_ATRASO_BORDA};
@@ -202,11 +229,13 @@ SHEET_ID = "1cVPTnNjHplHsHaXUTfLDWQuN6jVsEww8Jr7GMD9piA4"
 NOMES_ABAS = {
     "OS": "3 - OS",
     "RECLAMACOES": "1 - RECLAMAÇÕES",
+    "HISTORICO": "",  # Informe aqui o nome exato da aba de Histórico de Indicadores quando quiser vincular
 }
 
 GIDS_ABAS = {
     "OS": "",
     "RECLAMACOES": "",
+    "HISTORICO": "",  # Ou cole o GID numérico da aba de Histórico aqui
 }
 
 @st.cache_data(ttl=180)
@@ -219,7 +248,9 @@ def carregar_aba(chave_aba):
     if gid:
         url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv&gid={gid}"
     else:
-        nome_real = NOMES_ABAS.get(chave_aba, chave_aba)
+        nome_real = NOMES_ABAS.get(chave_aba, chave_aba).strip()
+        if not nome_real:
+            raise ValueError("Aba não configurada.")
         aba_encoded = urllib.parse.quote(nome_real)
         url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
 
@@ -231,7 +262,7 @@ def carregar_aba(chave_aba):
         raise ValueError("O Google Sheets pediu login. Verifique se a planilha está como 'Qualquer pessoa com o link'.")
 
     if not conteudo.strip():
-        raise ValueError(f"A aba '{NOMES_ABAS.get(chave_aba, chave_aba)}' retornou vazia. Confira o nome exato na planilha.")
+        raise ValueError(f"A aba '{NOMES_ABAS.get(chave_aba, chave_aba)}' retornou vazia.")
 
     df = pd.read_csv(io.StringIO(conteudo))
     df.columns = df.columns.str.strip()
@@ -279,10 +310,10 @@ def calcular_dias_uteis(serie_datas, data_ref):
 # ==========================================
 # CONTROLE DO MODO TV, TEMA, CELULAR E NAVEGAÇÃO
 # ==========================================
-opcoes_menu = ["Início", "Laboratório", "Suporte Técnico", "Custos", "Apontamentos", "3W"]
+opcoes_menu = ["Compromisso", "Laboratório", "Suporte Técnico", "Custos", "Apontamentos", "3W"]
 
-if "pagina_atual" not in st.session_state:
-    st.session_state["pagina_atual"] = "Laboratório"
+if "pagina_atual" not in st.session_state or st.session_state["pagina_atual"] not in opcoes_menu:
+    st.session_state["pagina_atual"] = "Compromisso"
 if "ultimo_tick" not in st.session_state:
     st.session_state["ultimo_tick"] = 0
 
@@ -343,22 +374,171 @@ pagina = st.session_state["pagina_atual"]
 st.markdown(f"<hr style='margin: 6px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
 
 # ==========================================
-# PÁGINA 1: INÍCIO
+# PÁGINA 1: COMPROMISSO (DIRETRIZES + HISTÓRICO DE INDICADORES)
 # ==========================================
-if pagina == "Início":
-    st.subheader("Gestão à Vista - Diretrizes Estratégicas")
-    col1, col2 = st.columns(2)
-    with col1:
-        st.info("**Propósito do GD de Serviços:** Assegurar a estabilidade e o ritmo do fluxo de reparos e trocas em garantia, eliminando gargalos no Gemba para garantir a disponibilidade de equipamentos reparados e o cumprimento dos prazos prometidos aos clientes.")
-        st.success("**Conexão Estratégica A3E#1 VALOR (Hoshin Kanri):** Reduzir o tempo médio de resolução (TMR) para os equipamentos em garantia no laboratório e casos de falha em produtos com menos de 7 dias de uso (DOA).")
-    with col2:
-        st.warning("""
-        **Variáveis e Metrificação SMART:**
-        * Atingir o resultado em um TMR combinado (DOA+Laboratório) de **6 dias** em dez/26.
-        * Ter uma redução do tempo médio de resolução do DOA de **12 dias para 10 dias** até dez/26.
-        * Ter uma redução do tempo médio de consertos no laboratório de **3 para 2 dias** até dez/26.
-        """)
-        st.error("**Mecanismo de Reação:** Contenção imediata de desvios via apontamentos, 3W e abertura de A3 para falhas reincidentes, acionando a Cadeia de Ajuda em caso de bloqueio.")
+if pagina == "Compromisso":
+    # Dados de referência do Histórico de Indicadores (jan/26 a dez/26)
+    meses_hist = ["jan./26", "fev./26", "mar./26", "abr./26", "mai./26", "jun./26",
+                  "jul./26", "ago./26", "set./26", "out./26", "nov./26", "dez./26"]
+
+    # 1. TMR GERAL (DOA + LAB / 2)
+    geral_meta = [7.5, 7.5, 7.5, 7.5, 7.25, 7.25, 7.0, 6.75, 6.5, 6.25, 6.25, 6.0]
+    geral_real = [3.7, 4.4, 4.7, 6.0, 5.8, 3.2, 3.9, 5.0, 3.0, 4.5, 4.6, 4.44]
+    geral_meta_acum = 6.94
+
+    # 2. TMR DOA
+    doa_meta = [12, 12, 12, 12, 11.5, 11.5, 11.5, 11, 10.5, 10.5, 10.5, 10]
+    doa_real = [5.9, 7.7, 8.0, 10.5, 10.0, 5.0, 6.25, 9.0, 5.25, 7.6, 8.4, 7.6]
+    doa_meta_acum = 11.3
+
+    # 3. TMR LABORATÓRIO
+    lab_meta = [3, 3, 3, 3, 3, 3, 2.5, 2.5, 2.5, 2.0, 2.0, 2.0]
+    lab_real = [1.5, 1.1, 1.3, 1.4, 1.6, 1.3, 1.5, 1.1, 0.8, 1.3, 0.9, 1.25]
+    lab_meta_acum = 2.6
+
+    def criar_grafico_tmr(titulo, metas, realizados, meta_acum_dez, y_max, incluir_linha_tendencia=False, altura=275):
+        fig = go.Figure()
+
+        # Barra 1: Meta Mensal (Dourado/Bege claro)
+        fig.add_trace(go.Bar(
+            name="Meta Mensal",
+            x=meses_hist,
+            y=metas,
+            marker_color="#F5D061",
+            text=[str(v).replace(".", ",") for v in metas],
+            textposition="outside",
+            textfont=dict(color=COR_TEXTO_GERAL, size=10, weight="bold")
+        ))
+
+        # Barra 2: Mensal Realizado (Azul Ciano / Azul Padrão)
+        fig.add_trace(go.Bar(
+            name="Mensal Realizado",
+            x=meses_hist,
+            y=realizados,
+            marker_color="#00A8E8" if not st.session_state["tema_escuro"] else "#38BDF8",
+            text=[str(v).replace(".", ",") for v in realizados],
+            textposition="outside",
+            textfont=dict(color=COR_TEXTO_GERAL, size=10, weight="bold")
+        ))
+
+        # Barra 3: Meta Acumulado (apenas em dez./26 conforme layout original)
+        vals_meta_acum = [None]*11 + [meta_acum_dez]
+        fig.add_trace(go.Bar(
+            name="Meta Acumulado",
+            x=meses_hist,
+            y=vals_meta_acum,
+            marker_color="#B47B00",
+            text=[""]*11 + [str(meta_acum_dez).replace(".", ",")],
+            textposition="outside",
+            textfont=dict(color="#F5B800" if st.session_state["tema_escuro"] else "#854D0E", size=10, weight="bold")
+        ))
+
+        # Linha de tendência da Meta no gráfico Geral
+        if incluir_linha_tendencia:
+            fig.add_trace(go.Scatter(
+                name="Tendência Meta",
+                x=meses_hist,
+                y=metas,
+                mode="lines",
+                line=dict(color="#F87171", width=2.5),
+                showlegend=False
+            ))
+
+        fig.update_layout(
+            title=dict(
+                text=f"<b>{titulo}</b>",
+                font=dict(size=13 if is_mobile else 14, color=COR_TEXTO_GERAL),
+                x=0.5, xanchor="center", y=0.96
+            ),
+            barmode="group",
+            bargap=0.22,
+            height=altura,
+            margin=dict(l=10, r=10, t=55, b=35),
+            plot_bgcolor=COR_PLOT_BG,
+            paper_bgcolor=COR_PLOT_BG,
+            yaxis=dict(
+                range=[0, y_max],
+                gridcolor=COR_CARD_BORDA,
+                tickfont=dict(color=COR_TEXTO_GERAL, size=10)
+            ),
+            xaxis=dict(
+                tickangle=-45,
+                tickfont=dict(color=COR_TEXTO_GERAL, size=10)
+            ),
+            legend=dict(
+                orientation="h",
+                yanchor="bottom", y=1.01,
+                xanchor="center", x=0.5,
+                font=dict(color=COR_TEXTO_GERAL, size=10)
+            )
+        )
+        return fig
+
+    # Bloco Superior: Diretrizes Estratégicas (Propósito, Conexão, Variáveis SMART e Reação)
+    def render_diretrizes():
+        c_dir1, c_dir2 = st.columns(2) if not is_mobile else (st.container(), st.container())
+        with c_dir1:
+            st.markdown("""
+                <div class="comp-box">
+                    <div class="comp-label">🎯 Propósito do GD de Serviços</div>
+                    Assegurar a estabilidade e o ritmo do fluxo de reparos e trocas em garantia, eliminando gargalos no Gemba para garantir a disponibilidade de equipamentos reparados e o cumprimento dos prazos prometidos aos clientes.
+                </div>
+                <div class="comp-box comp-box-gold">
+                    <div class="comp-label">🧭 Conexão Estratégica A3E#1 VALOR (Hoshin Kanri)</div>
+                    Reduzir o tempo médio de resolução (TMR) para os equipamentos em garantia no laboratório e casos de falha em produtos com menos de 7 dias de uso (DOA).
+                </div>
+            """, unsafe_allow_html=True)
+        with c_dir2:
+            st.markdown("""
+                <div class="comp-box comp-box-gold">
+                    <div class="comp-label">📊 Variáveis e Metrificação SMART</div>
+                    • Atingir o resultado em um TMR combinado (DOA+Laboratório) de <b>6 dias</b> em dez/26.<br>
+                    • Ter uma redução do tempo médio de resolução do DOA de <b>12 dias para 10 dias</b> até dez/26.<br>
+                    • Ter uma redução do tempo médio de consertos no laboratório de <b>3 para 2 dias</b> até dez/26.
+                </div>
+                <div class="comp-box comp-box-red">
+                    <div class="comp-label">⚡ Mecanismo de Reação</div>
+                    Contenção imediata de desvios via apontamentos, 3W e abertura de A3 para falhas reincidentes, acionando a Cadeia de Ajuda em caso de bloqueio.
+                </div>
+            """, unsafe_allow_html=True)
+
+    # Bloco Inferior: Os 3 Gráficos de Histórico de Indicadores
+    def render_graficos_historico():
+        st.markdown('<div class="section-title">HISTÓRICO DE INDICADORES (TMR - DIAS)</div>', unsafe_allow_html=True)
+        if is_mobile:
+            st.plotly_chart(
+                criar_grafico_tmr("1. TMR GERAL (DOA+LAB/2)", geral_meta, geral_real, geral_meta_acum, 9.2, True, altura=270),
+                use_container_width=True, key="hist_geral"
+            )
+            st.plotly_chart(
+                criar_grafico_tmr("2. TMR - DOA", doa_meta, doa_real, doa_meta_acum, 14.5, False, altura=270),
+                use_container_width=True, key="hist_doa"
+            )
+            st.plotly_chart(
+                criar_grafico_tmr("3. TMR - LABORATÓRIO", lab_meta, lab_real, lab_meta_acum, 3.8, False, altura=270),
+                use_container_width=True, key="hist_lab"
+            )
+        else:
+            g1, g2, g3 = st.columns(3)
+            with g1:
+                st.plotly_chart(
+                    criar_grafico_tmr("1. TMR (Tempo médio de resolução - DIAS) GERAL (DOA+LAB/2)", geral_meta, geral_real, geral_meta_acum, 9.2, True, altura=285),
+                    use_container_width=True, key="hist_geral"
+                )
+            with g2:
+                st.plotly_chart(
+                    criar_grafico_tmr("2. TMR (Tempo médio de resolução - DIAS) - DOA", doa_meta, doa_real, doa_meta_acum, 14.5, False, altura=285),
+                    use_container_width=True, key="hist_doa"
+                )
+            with g3:
+                st.plotly_chart(
+                    criar_grafico_tmr("3. TMR (Tempo médio de resolução - DIAS) LABORATÓRIO", lab_meta, lab_real, lab_meta_acum, 3.8, False, altura=285),
+                    use_container_width=True, key="hist_lab"
+                )
+
+    render_diretrizes()
+    st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+    render_graficos_historico()
 
 # ==========================================
 # PÁGINA 2: LABORATÓRIO
@@ -521,7 +701,6 @@ elif pagina == "Laboratório":
             df_exibir = df_filtrado[cols_existentes].copy().reset_index(drop=True)
             atrasos_idx = df_filtrado["_atrasada"].reset_index(drop=True)
 
-            # Aplica fundo azul escuro (#030A26) padrão em todas as linhas e vermelho nas atrasadas
             def estilizar_linhas(row):
                 if atrasos_idx.loc[row.name]:
                     return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold;"] * len(row)
@@ -623,7 +802,6 @@ elif pagina == "Laboratório":
                 cont_cli = df_g_cli[col_cliente].value_counts().head(8 if is_mobile else 10).reset_index()
                 cont_cli.columns = ["Cliente", "Quantidade"]
 
-                # Destaca em amarelo (#F5B800) a fatia selecionada, mantendo a paleta azul escuro nas demais
                 cores_pizza = [
                     "#F5B800" if cli == st.session_state["filtro_cli"] else PALETA_AZUL_ESCURO[i % len(PALETA_AZUL_ESCURO)]
                     for i, cli in enumerate(cont_cli["Cliente"])
