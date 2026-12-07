@@ -19,8 +19,13 @@ if "modo_celular" not in st.session_state:
     st.session_state["modo_celular"] = False
 
 # ==========================================
-# PALETA DE CORES CALIBRADA (ALTO CONTRASTE)
+# PALETA DE CORES CALIBRADA (PADRÃO AZUL ESCURO #030A26)
 # ==========================================
+PALETA_AZUL_ESCURO = [
+    "#030A26", "#0A194E", "#132A7A", "#1E3F9E", "#2B56C2",
+    "#3B6EE0", "#5487F5", "#729FFF", "#94B8FF", "#B8D0FF"
+]
+
 if st.session_state["tema_escuro"]:
     COR_FUNDO_APP = "#0B1120"
     COR_TEXTO_GERAL = "#F8FAFC"
@@ -39,6 +44,8 @@ if st.session_state["tema_escuro"]:
     COR_ATRASO_BORDA = "#991B1B"
     COR_ATRASO_TITULO = "#FCA5A5"
     COR_ATRASO_TEXTO = "#FECACA"
+    COR_TABELA_FUNDO = "#030A26"
+    COR_TABELA_TEXTO = "#F8FAFC"
     COR_TABELA_ATRASO_BG = "#7F1D1D"
     COR_TABELA_ATRASO_TXT = "#FFFFFF"
     COR_CONTROLE_BG = "#1E293B"
@@ -61,8 +68,10 @@ else:
     COR_ATRASO_BORDA = "#FECACA"
     COR_ATRASO_TITULO = "#B91C1C"
     COR_ATRASO_TEXTO = "#7F1D1D"
-    COR_TABELA_ATRASO_BG = "#FEE2E2"
-    COR_TABELA_ATRASO_TXT = "#7F1D1D"
+    COR_TABELA_FUNDO = "#030A26"
+    COR_TABELA_TEXTO = "#FFFFFF"
+    COR_TABELA_ATRASO_BG = "#991B1B"
+    COR_TABELA_ATRASO_TXT = "#FFFFFF"
     COR_CONTROLE_BG = "#FFFFFF"
     COR_CONTROLE_BORDA = "#CBD5E1"
 
@@ -114,6 +123,12 @@ st.markdown(f"""
     }}
     [data-baseweb="button-group"] button[aria-checked="true"] p {{
         color: #F5B800 !important;
+    }}
+    /* Estilização da Tabela no padrão Azul Escuro (#030A26) */
+    [data-testid="stDataFrame"] {{
+        border: 2px solid #030A26;
+        border-radius: 6px;
+        background-color: #030A26;
     }}
     .top-navbar {{
         background-color: #030A26;
@@ -251,7 +266,6 @@ def converter_data_pt(valor):
     return pd.NaT
 
 def calcular_dias_uteis(serie_datas, data_ref):
-    """Calcula a diferença em dias úteis (segunda a sexta), ignorando sábados e domingos."""
     def _calc(dt):
         if pd.isna(dt):
             return np.nan
@@ -358,6 +372,23 @@ elif pagina == "Laboratório":
         for key in ["filtro_sit", "filtro_custo", "filtro_mod", "filtro_cli", "filtro_os"]:
             st.session_state[key] = None
 
+    bar_c1, bar_c2, bar_c3 = st.columns([2.2, 1.0, 0.8])
+    with bar_c1:
+        filtros_ativos = [v for v in [
+            st.session_state["filtro_sit"], st.session_state["filtro_custo"],
+            st.session_state["filtro_mod"], st.session_state["filtro_cli"],
+            st.session_state["filtro_os"]
+        ] if v is not None]
+        if filtros_ativos:
+            st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_ativos])}</span>", unsafe_allow_html=True)
+        else:
+            st.caption("📅 Prazo calculado em dias úteis (segunda a sexta).")
+    with bar_c2:
+        so_atrasadas = st.toggle("🚨 Apenas fora do prazo", value=False)
+    with bar_c3:
+        if filtros_ativos:
+            st.button("🔄 Limpar Filtros", on_click=limpar_filtros, type="primary", use_container_width=True)
+
     try:
         df_base = carregar_aba("OS")
         
@@ -368,7 +399,6 @@ elif pagina == "Laboratório":
         col_cliente = encontrar_coluna(df_base, ["Cliente", "CLIENTE", "Razão Social"])
         col_emissao = encontrar_coluna(df_base, ["Emissão", "Emissao", "EMISSÃO", "Data", "Data Emissão"])
 
-        # Calcula dias ÚTEIS (ignorando sábados e domingos)
         hoje = pd.Timestamp.now().normalize()
         if col_emissao:
             datas_dt = df_base[col_emissao].apply(converter_data_pt)
@@ -383,7 +413,6 @@ elif pagina == "Laboratório":
             custo = str(row[col_custo]).strip().lower() if col_custo and pd.notna(row.get(col_custo)) else ""
             dias = row["Dias Úteis"]
             
-            # Regras baseadas em dias úteis (segunda a sexta)
             if sit in ["aguardando_manu", "orcamento"] and dias >= 2:
                 return True
             if sit == "manutencao" and custo == "garantia" and dias >= 2:
@@ -398,26 +427,8 @@ elif pagina == "Laboratório":
 
         df_base["_atrasada"] = df_base.apply(verificar_atraso, axis=1)
 
-                # Aplica o filtro de fora do prazo se o toggle estiver ativo OU se um status específico atrasado foi escolhido
-        if sel_atraso_status != "Filtrar atrasos: Todos" and col_situacao:
-            df_base = df_base[df_base["_atrasada"] & (df_base[col_situacao] == sel_atraso_status)]
-        elif so_atrasadas:
+        if so_atrasadas:
             df_base = df_base[df_base["_atrasada"]]
-
-        with bar_c1:
-            filtros_ativos = [v for v in [
-                st.session_state["filtro_sit"], st.session_state["filtro_custo"],
-                st.session_state["filtro_mod"], st.session_state["filtro_cli"],
-                st.session_state["filtro_os"]
-            ] if v is not None]
-            if filtros_ativos:
-                st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_ativos])}</span>", unsafe_allow_html=True)
-            else:
-                st.caption("📅 Prazo calculado em dias úteis (segunda a sexta).")
-
-        with bar_c4:
-            if filtros_ativos:
-                st.button("🔄 Limpar", on_click=limpar_filtros, type="primary", use_container_width=True)
 
         def filtrar_exceto(excluir_chave=None):
             df_temp = df_base.copy()
@@ -435,7 +446,6 @@ elif pagina == "Laboratório":
 
         df_filtrado = filtrar_exceto(excluir_chave=None)
 
-        # Funções de renderização reutilizáveis
         def render_kpi():
             total_os = len(df_filtrado)
             df_atrasadas = df_filtrado[df_filtrado["_atrasada"]]
@@ -449,7 +459,7 @@ elif pagina == "Laboratório":
                 ])
                 detalhe_html = f"""
                 <div class="atraso-box">
-                    <div class="atraso-header">🚨 {total_atrasadas} fora do prazo (úteis)</div>
+                    <div class="atraso-header">🚨 {total_atrasadas} fora do prazo</div>
                     {itens}
                 </div>
                 """
@@ -511,13 +521,23 @@ elif pagina == "Laboratório":
             df_exibir = df_filtrado[cols_existentes].copy().reset_index(drop=True)
             atrasos_idx = df_filtrado["_atrasada"].reset_index(drop=True)
 
-            def destacar_linhas(row):
+            # Aplica fundo azul escuro (#030A26) padrão em todas as linhas e vermelho nas atrasadas
+            def estilizar_linhas(row):
                 if atrasos_idx.loc[row.name]:
                     return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold;"] * len(row)
-                return [""] * len(row)
+                bg_linha = "#030A26" if row.name % 2 == 0 else "#0A153A"
+                return [f"background-color: {bg_linha}; color: #FFFFFF;"] * len(row)
+
+            styler = (
+                df_exibir.style
+                .apply(estilizar_linhas, axis=1)
+                .set_table_styles([
+                    {"selector": "th", "props": [("background-color", "#030A26"), ("color", "#F5B800"), ("font-weight", "bold")]}
+                ])
+            )
 
             evento_tabela = st.dataframe(
-                df_exibir.style.apply(destacar_linhas, axis=1),
+                styler,
                 height=altura, use_container_width=True, hide_index=True,
                 on_select="rerun", selection_mode="single-row", key="tabela_os"
             )
@@ -603,12 +623,20 @@ elif pagina == "Laboratório":
                 cont_cli = df_g_cli[col_cliente].value_counts().head(8 if is_mobile else 10).reset_index()
                 cont_cli.columns = ["Cliente", "Quantidade"]
 
-                paleta_rosca = px.colors.sequential.Tealgrn_r if st.session_state["tema_escuro"] else px.colors.sequential.Blues_r
+                # Destaca em amarelo (#F5B800) a fatia selecionada, mantendo a paleta azul escuro nas demais
+                cores_pizza = [
+                    "#F5B800" if cli == st.session_state["filtro_cli"] else PALETA_AZUL_ESCURO[i % len(PALETA_AZUL_ESCURO)]
+                    for i, cli in enumerate(cont_cli["Cliente"])
+                ]
+
                 fig_cli = px.pie(
-                    cont_cli, values="Quantidade", names="Cliente", hole=0.45,
-                    color_discrete_sequence=paleta_rosca
+                    cont_cli, values="Quantidade", names="Cliente", hole=0.45
                 )
-                fig_cli.update_traces(textinfo="value", textfont_size=13, textfont_weight="bold")
+                fig_cli.update_traces(
+                    marker=dict(colors=cores_pizza, line=dict(color="#FFFFFF", width=1.5)),
+                    textinfo="value",
+                    textfont=dict(color="#FFFFFF", size=13, weight="bold")
+                )
                 
                 legenda_cfg = (
                     dict(orientation="h", yanchor="top", y=-0.05, xanchor="center", x=0.5, font=dict(color=COR_TEXTO_GERAL, size=10))
@@ -626,9 +654,6 @@ elif pagina == "Laboratório":
                     st.session_state["filtro_cli"] = None if st.session_state["filtro_cli"] == clicado else clicado
                     st.rerun()
 
-        # ==========================================
-        # DISTRIBUIÇÃO DE LAYOUT: CELULAR VS TV/DESKTOP
-        # ==========================================
         if is_mobile:
             render_kpi()
             render_grafico_situacao(altura=240)
