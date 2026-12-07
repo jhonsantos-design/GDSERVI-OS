@@ -1,5 +1,6 @@
 import streamlit as st
 import pandas as pd
+import numpy as np
 import plotly.express as px
 import re
 import urllib.request
@@ -65,7 +66,6 @@ else:
     COR_CONTROLE_BG = "#FFFFFF"
     COR_CONTROLE_BORDA = "#CBD5E1"
 
-# Ajustes dinâmicos de espaçamento para TV vs Celular
 is_mobile = st.session_state["modo_celular"]
 PADDING_LATERAL = "0.6rem" if is_mobile else "1.5rem"
 FONT_TITULO = "19px" if is_mobile else "24px"
@@ -250,6 +250,18 @@ def converter_data_pt(valor):
             return pd.to_datetime(f"{int(dia):02d}/{mes_num}/{ano}", format="%d/%m/%Y", errors="coerce")
     return pd.NaT
 
+def calcular_dias_uteis(serie_datas, data_ref):
+    """Calcula a diferença em dias úteis (segunda a sexta), ignorando sábados e domingos."""
+    def _calc(dt):
+        if pd.isna(dt):
+            return np.nan
+        d_ini = np.datetime64(dt.date(), 'D')
+        d_fim = np.datetime64(data_ref.date(), 'D')
+        if d_ini > d_fim:
+            return 0
+        return int(np.busday_count(d_ini, d_fim))
+    return serie_datas.apply(_calc)
+
 # ==========================================
 # CONTROLE DO MODO TV, TEMA, CELULAR E NAVEGAÇÃO
 # ==========================================
@@ -269,7 +281,6 @@ st.markdown(f"""
     </div>
 """, unsafe_allow_html=True)
 
-# Barra de controles (Menu + Tema + Celular + TV)
 nav_c1, nav_c2, nav_c3, nav_c4, nav_c5 = st.columns([2.0, 0.55, 0.6, 0.6, 0.5])
 
 with nav_c2:
@@ -347,21 +358,6 @@ elif pagina == "Laboratório":
         for key in ["filtro_sit", "filtro_custo", "filtro_mod", "filtro_cli", "filtro_os"]:
             st.session_state[key] = None
 
-    bar_c1, bar_c2, bar_c3 = st.columns([2.2, 1.0, 0.8])
-    with bar_c1:
-        filtros_ativos = [v for v in [
-            st.session_state["filtro_sit"], st.session_state["filtro_custo"],
-            st.session_state["filtro_mod"], st.session_state["filtro_cli"],
-            st.session_state["filtro_os"]
-        ] if v is not None]
-        if filtros_ativos:
-            st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_ativos])}</span>", unsafe_allow_html=True)
-    with bar_c2:
-        so_atrasadas = st.toggle("🚨 Apenas fora do prazo", value=False)
-    with bar_c3:
-        if filtros_ativos:
-            st.button("🔄 Limpar Filtros", on_click=limpar_filtros, type="primary", use_container_width=True)
-
     try:
         df_base = carregar_aba("OS")
         
@@ -372,20 +368,22 @@ elif pagina == "Laboratório":
         col_cliente = encontrar_coluna(df_base, ["Cliente", "CLIENTE", "Razão Social"])
         col_emissao = encontrar_coluna(df_base, ["Emissão", "Emissao", "EMISSÃO", "Data", "Data Emissão"])
 
+        # Calcula dias ÚTEIS (ignorando sábados e domingos)
         hoje = pd.Timestamp.now().normalize()
         if col_emissao:
             datas_dt = df_base[col_emissao].apply(converter_data_pt)
-            df_base["Dias"] = (hoje - datas_dt).dt.days
+            df_base["Dias Úteis"] = calcular_dias_uteis(datas_dt, hoje)
         else:
-            df_base["Dias"] = 0
+            df_base["Dias Úteis"] = 0
 
         def verificar_atraso(row):
-            if not col_situacao or pd.isna(row.get("Dias")):
+            if not col_situacao or pd.isna(row.get("Dias Úteis")):
                 return False
             sit = str(row[col_situacao]).strip().lower()
             custo = str(row[col_custo]).strip().lower() if col_custo and pd.notna(row.get(col_custo)) else ""
-            dias = row["Dias"]
+            dias = row["Dias Úteis"]
             
+            # Regras baseadas em dias úteis (segunda a sexta)
             if sit in ["aguardando_manu", "orcamento"] and dias >= 2:
                 return True
             if sit == "manutencao" and custo == "garantia" and dias >= 2:
@@ -400,8 +398,48 @@ elif pagina == "Laboratório":
 
         df_base["_atrasada"] = df_base.apply(verificar_atraso, axis=1)
 
-        if so_atrasadas:
+        # Barra de controles e filtro da lista de itens fora do prazo
+        bar_c1, bar_c2, bar_c3, bar_c4 = st.columns([1.6, 0.9, 1.0, 0.7])
+        
+        with bar_c2:
+            so_atrasadas = st.toggle("🚨 Apenas fora do prazo", value=False)
+            
+        with bar_c3:
+            # Filtro específico para escolher qual status atrasado visualizar
+            if col_situacao:
+                status_atrasados_disponiveis = sorted(
+                    df_base[df_base["_atrasada"]][col_situacao].dropna().unique().tolist()
+                )
+                opcoes_atraso = ["Filtrar atrasos: Todos"] + status_atrasados_disponiveis
+                sel_atraso_status = st.selectbox(
+                    "Filtro de atrasados",
+                    options=opcoes_atraso,
+                    label_visibility="collapsed",
+                    disabled=len(status_atrasados_disponiveis) == 0
+                )
+            else:
+                sel_atraso_status = "Filtrar atrasos: Todos"
+
+        # Aplica o filtro de fora do prazo se o toggle estiver ativo OU se um status específico atrasado foi escolhido
+        if sel_atraso_status != "Filtrar atrasos: Todos" and col_situacao:
+            df_base = df_base[df_base["_atrasada"] & (df_base[col_situacao] == sel_atraso_status)]
+        elif so_atrasadas:
             df_base = df_base[df_base["_atrasada"]]
+
+        with bar_c1:
+            filtros_ativos = [v for v in [
+                st.session_state["filtro_sit"], st.session_state["filtro_custo"],
+                st.session_state["filtro_mod"], st.session_state["filtro_cli"],
+                st.session_state["filtro_os"]
+            ] if v is not None]
+            if filtros_ativos:
+                st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_ativos])}</span>", unsafe_allow_html=True)
+            else:
+                st.caption("📅 Prazo calculado em dias úteis (segunda a sexta).")
+
+        with bar_c4:
+            if filtros_ativos:
+                st.button("🔄 Limpar", on_click=limpar_filtros, type="primary", use_container_width=True)
 
         def filtrar_exceto(excluir_chave=None):
             df_temp = df_base.copy()
@@ -419,7 +457,7 @@ elif pagina == "Laboratório":
 
         df_filtrado = filtrar_exceto(excluir_chave=None)
 
-        # Funções de renderização reutilizáveis para TV (Grid) e Celular (Empilhado)
+        # Funções de renderização reutilizáveis
         def render_kpi():
             total_os = len(df_filtrado)
             df_atrasadas = df_filtrado[df_filtrado["_atrasada"]]
@@ -433,7 +471,7 @@ elif pagina == "Laboratório":
                 ])
                 detalhe_html = f"""
                 <div class="atraso-box">
-                    <div class="atraso-header">🚨 {total_atrasadas} fora do prazo</div>
+                    <div class="atraso-header">🚨 {total_atrasadas} fora do prazo (úteis)</div>
                     {itens}
                 </div>
                 """
@@ -487,9 +525,9 @@ elif pagina == "Laboratório":
         def render_tabela(altura=300):
             st.markdown('<div class="section-title">DETALHAMENTO DAS OS</div>', unsafe_allow_html=True)
             if is_mobile:
-                cols_desejadas = [col_num, "Dias", col_situacao, col_custo, col_modelo]
+                cols_desejadas = [col_num, "Dias Úteis", col_situacao, col_custo, col_modelo]
             else:
-                cols_desejadas = [col_num, col_emissao, "Dias", col_situacao, col_custo, col_modelo, "Problemas", "Liberação"]
+                cols_desejadas = [col_num, col_emissao, "Dias Úteis", col_situacao, col_custo, col_modelo, "Problemas", "Liberação"]
             cols_existentes = [c for c in cols_desejadas if c and c in df_filtrado.columns]
             
             df_exibir = df_filtrado[cols_existentes].copy().reset_index(drop=True)
@@ -547,7 +585,6 @@ elif pagina == "Laboratório":
                 df_g_mod = filtrar_exceto("filtro_mod")
                 cont_mod = df_g_mod[col_modelo].value_counts().head(8 if is_mobile else 10).reset_index()
                 cont_mod.columns = ["Modelo", "Quantidade"]
-                # Encurta nomes longos no celular para não esmagar as barras
                 if is_mobile:
                     cont_mod["Modelo_Exib"] = cont_mod["Modelo"].astype(str).str.slice(0, 22) + "..."
                 else:
@@ -595,7 +632,6 @@ elif pagina == "Laboratório":
                 )
                 fig_cli.update_traces(textinfo="value", textfont_size=13, textfont_weight="bold")
                 
-                # Legenda abaixo do gráfico no celular para dar largura total à rosca
                 legenda_cfg = (
                     dict(orientation="h", yanchor="top", y=-0.05, xanchor="center", x=0.5, font=dict(color=COR_TEXTO_GERAL, size=10))
                     if is_mobile else
@@ -616,7 +652,6 @@ elif pagina == "Laboratório":
         # DISTRIBUIÇÃO DE LAYOUT: CELULAR VS TV/DESKTOP
         # ==========================================
         if is_mobile:
-            # Layout vertical otimizado para smartphone (KPI primeiro)
             render_kpi()
             render_grafico_situacao(altura=240)
             render_tabela(altura=260)
@@ -624,7 +659,6 @@ elif pagina == "Laboratório":
             render_grafico_modelo(altura=280)
             render_grafico_cliente(altura=360)
         else:
-            # Layout em grade panorâmica para TV e Desktop
             top_c1, top_c2, top_c3 = st.columns([1.05, 0.8, 2.15])
             with top_c1:
                 render_grafico_situacao(altura=300)
