@@ -14,6 +14,8 @@ st.set_page_config(page_title="GD - SERVIÇOS", layout="wide", initial_sidebar_s
 
 if "tema_escuro" not in st.session_state:
     st.session_state["tema_escuro"] = False
+if "modo_celular" not in st.session_state:
+    st.session_state["modo_celular"] = False
 
 # ==========================================
 # PALETA DE CORES CALIBRADA (ALTO CONTRASTE)
@@ -26,10 +28,10 @@ if st.session_state["tema_escuro"]:
     COR_CARD_BORDA = "#334155"
     COR_KPI_VALOR = "#F5B800"
     COR_PLOT_BG = "#1E293B"
-    COR_BARRA_PADRAO = "#38BDF8"       # Ciano claro
-    COR_TXT_DENTRO_PADRAO = "#030A26"  # Texto escuro sobre barra ciano
-    COR_BARRA_SELECIONADA = "#F5B800"  # Amarelo ouro
-    COR_TXT_DENTRO_SEL = "#030A26"     # Texto escuro sobre barra amarela
+    COR_BARRA_PADRAO = "#38BDF8"
+    COR_TXT_DENTRO_PADRAO = "#030A26"
+    COR_BARRA_SELECIONADA = "#F5B800"
+    COR_TXT_DENTRO_SEL = "#030A26"
     COR_CUSTO_BARRA = "#F5B800"
     COR_CUSTO_TXT_FORA = "#F8FAFC"
     COR_ATRASO_BG = "#450A0A"
@@ -48,10 +50,10 @@ else:
     COR_CARD_BORDA = "#CBD5E1"
     COR_KPI_VALOR = "#030A26"
     COR_PLOT_BG = "#FFFFFF"
-    COR_BARRA_PADRAO = "#030A26"       # Azul marinho profundo
-    COR_TXT_DENTRO_PADRAO = "#FFFFFF"  # Texto branco puro sobre barra azul marinho
-    COR_BARRA_SELECIONADA = "#F5B800"  # Amarelo ouro
-    COR_TXT_DENTRO_SEL = "#030A26"     # Texto escuro sobre barra amarela
+    COR_BARRA_PADRAO = "#030A26"
+    COR_TXT_DENTRO_PADRAO = "#FFFFFF"
+    COR_BARRA_SELECIONADA = "#F5B800"
+    COR_TXT_DENTRO_SEL = "#030A26"
     COR_CUSTO_BARRA = "#F5B800"
     COR_CUSTO_TXT_FORA = "#0F172A"
     COR_ATRASO_BG = "#FEF2F2"
@@ -63,7 +65,12 @@ else:
     COR_CONTROLE_BG = "#FFFFFF"
     COR_CONTROLE_BORDA = "#CBD5E1"
 
-# Estilo CSS sem conflitos de contraste
+# Ajustes dinâmicos de espaçamento para TV vs Celular
+is_mobile = st.session_state["modo_celular"]
+PADDING_LATERAL = "0.6rem" if is_mobile else "1.5rem"
+FONT_TITULO = "19px" if is_mobile else "24px"
+FONT_KPI = "44px" if is_mobile else "56px"
+
 st.markdown(f"""
     <style>
     .stApp {{
@@ -71,30 +78,29 @@ st.markdown(f"""
         color: {COR_TEXTO_GERAL};
     }}
     .block-container {{
-        padding-top: 0.8rem;
-        padding-bottom: 0.5rem;
-        padding-left: 1.5rem;
-        padding-right: 1.5rem;
+        padding-top: 0.6rem;
+        padding-bottom: 0.8rem;
+        padding-left: {PADDING_LATERAL};
+        padding-right: {PADDING_LATERAL};
     }}
     [data-testid="collapsedControl"], header[data-testid="stHeader"] {{
         display: none;
     }}
-    /* Títulos e textos gerais sem sobrescrever botões internos */
     h1, h2, h3, .section-title {{
         color: {COR_TEXTO_GERAL};
     }}
     .section-title {{
         font-size: 14px;
         font-weight: 700;
+        margin-top: 6px;
         margin-bottom: 4px;
         letter-spacing: 0.3px;
     }}
-    /* Corrige cor do texto nos toggles e labels */
     [data-testid="stWidgetLabel"] p {{
         color: {COR_TEXTO_GERAL};
         font-weight: 600;
+        font-size: 13px;
     }}
-    /* Estilo do menu horizontal (segmented_control) */
     [data-baseweb="button-group"] button {{
         background-color: {COR_CONTROLE_BG};
         color: {COR_TEXTO_GERAL};
@@ -112,22 +118,22 @@ st.markdown(f"""
     .top-navbar {{
         background-color: #030A26;
         border: 1px solid #1E293B;
-        padding: 10px 20px;
+        padding: 8px 14px;
         border-radius: 6px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
     }}
     .brand-title {{
         color: #F5B800;
-        font-size: 24px;
+        font-size: {FONT_TITULO};
         font-weight: bold;
         letter-spacing: 1px;
     }}
     .clock-info {{
         color: #FFFFFF;
-        font-size: 14px;
+        font-size: 12px;
         font-weight: 500;
     }}
     .kpi-card {{
@@ -137,6 +143,7 @@ st.markdown(f"""
         text-align: center;
         background-color: {COR_CARD_FUNDO};
         box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+        margin-bottom: 8px;
     }}
     .kpi-title {{
         font-size: 14px;
@@ -144,7 +151,7 @@ st.markdown(f"""
         color: {COR_TEXTO_SECUNDARIO};
     }}
     .kpi-value {{
-        font-size: 56px;
+        font-size: {FONT_KPI};
         font-weight: bold;
         color: {COR_KPI_VALOR};
         line-height: 1.05;
@@ -244,7 +251,7 @@ def converter_data_pt(valor):
     return pd.NaT
 
 # ==========================================
-# CONTROLE DO MODO TV, TEMA E NAVEGAÇÃO
+# CONTROLE DO MODO TV, TEMA, CELULAR E NAVEGAÇÃO
 # ==========================================
 opcoes_menu = ["Início", "Laboratório", "Suporte Técnico", "Custos", "Apontamentos", "3W"]
 
@@ -253,16 +260,17 @@ if "pagina_atual" not in st.session_state:
 if "ultimo_tick" not in st.session_state:
     st.session_state["ultimo_tick"] = 0
 
-agora_str = datetime.now().strftime("%d/%m/%Y • %H:%M")
+agora_str = datetime.now().strftime("%d/%m %H:%M")
 
 st.markdown(f"""
     <div class="top-navbar">
         <div class="brand-title">GD - SERVIÇOS</div>
-        <div class="clock-info">🕒 Atualizado: {agora_str}</div>
+        <div class="clock-info">🕒 {agora_str}</div>
     </div>
 """, unsafe_allow_html=True)
 
-nav_c1, nav_c2, nav_c3, nav_c4 = st.columns([2.2, 0.65, 0.65, 0.55])
+# Barra de controles (Menu + Tema + Celular + TV)
+nav_c1, nav_c2, nav_c3, nav_c4, nav_c5 = st.columns([2.0, 0.55, 0.6, 0.6, 0.5])
 
 with nav_c2:
     tema_sel = st.toggle("🌙 Escuro", value=st.session_state["tema_escuro"])
@@ -271,9 +279,15 @@ with nav_c2:
         st.rerun()
 
 with nav_c3:
-    modo_tv = st.toggle("📺 Modo TV", value=False)
+    cel_sel = st.toggle("📱 Celular", value=st.session_state["modo_celular"])
+    if cel_sel != st.session_state["modo_celular"]:
+        st.session_state["modo_celular"] = cel_sel
+        st.rerun()
 
 with nav_c4:
+    modo_tv = st.toggle("📺 TV", value=False)
+
+with nav_c5:
     segundos_troca = st.selectbox(
         "Tempo", [15, 30, 45, 60], index=1,
         format_func=lambda x: f"⏱️ {x}s", label_visibility="collapsed",
@@ -301,7 +315,7 @@ with nav_c1:
         st.rerun()
 
 pagina = st.session_state["pagina_atual"]
-st.markdown(f"<hr style='margin: 6px 0 12px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+st.markdown(f"<hr style='margin: 6px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
 
 # ==========================================
 # PÁGINA 1: INÍCIO
@@ -341,7 +355,7 @@ elif pagina == "Laboratório":
             st.session_state["filtro_os"]
         ] if v is not None]
         if filtros_ativos:
-            st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold;'>🔍 Filtros ativos: {' | '.join([str(f) for f in filtros_ativos])}</span>", unsafe_allow_html=True)
+            st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_ativos])}</span>", unsafe_allow_html=True)
     with bar_c2:
         so_atrasadas = st.toggle("🚨 Apenas fora do prazo", value=False)
     with bar_c3:
@@ -405,47 +419,8 @@ elif pagina == "Laboratório":
 
         df_filtrado = filtrar_exceto(excluir_chave=None)
 
-        # --- LINHA SUPERIOR ---
-        top_c1, top_c2, top_c3 = st.columns([1.05, 0.8, 2.15])
-
-        with top_c1:
-            st.markdown('<div class="section-title">OS - POR SITUAÇÃO</div>', unsafe_allow_html=True)
-            if col_situacao:
-                df_g_sit = filtrar_exceto("filtro_sit")
-                cont_sit = df_g_sit[col_situacao].value_counts().reset_index()
-                cont_sit.columns = ["Situação", "Quantidade"]
-                cont_sit = cont_sit.sort_values("Quantidade", ascending=True)
-                
-                cores_sit = [
-                    COR_BARRA_SELECIONADA if val == st.session_state["filtro_sit"] else COR_BARRA_PADRAO
-                    for val in cont_sit["Situação"]
-                ]
-                cores_txt_sit = [
-                    COR_TXT_DENTRO_SEL if val == st.session_state["filtro_sit"] else COR_TXT_DENTRO_PADRAO
-                    for val in cont_sit["Situação"]
-                ]
-                
-                fig_sit = px.bar(cont_sit, x="Quantidade", y="Situação", orientation="h", text="Quantidade")
-                fig_sit.update_traces(
-                    marker_color=cores_sit,
-                    textposition="auto",
-                    insidetextfont=dict(color=cores_txt_sit, weight="bold"),
-                    outsidetextfont=dict(color=COR_TEXTO_GERAL, weight="bold")
-                )
-                fig_sit.update_layout(
-                    height=300, margin=dict(l=0, r=25, t=5, b=5),
-                    xaxis_visible=False, yaxis_title=None,
-                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=12)),
-                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG,
-                    clickmode="event+select"
-                )
-                evento_sit = st.plotly_chart(fig_sit, use_container_width=True, on_select="rerun", key="chart_sit")
-                if evento_sit and evento_sit.selection.points:
-                    clicado = evento_sit.selection.points[0]["y"]
-                    st.session_state["filtro_sit"] = None if st.session_state["filtro_sit"] == clicado else clicado
-                    st.rerun()
-
-        with top_c2:
+        # Funções de renderização reutilizáveis para TV (Grid) e Celular (Empilhado)
+        def render_kpi():
             total_os = len(df_filtrado)
             df_atrasadas = df_filtrado[df_filtrado["_atrasada"]]
             total_atrasadas = len(df_atrasadas)
@@ -474,9 +449,47 @@ elif pagina == "Laboratório":
                 </div>
             """, unsafe_allow_html=True)
 
-        with top_c3:
+        def render_grafico_situacao(altura=300):
+            st.markdown('<div class="section-title">OS - POR SITUAÇÃO</div>', unsafe_allow_html=True)
+            if col_situacao:
+                df_g_sit = filtrar_exceto("filtro_sit")
+                cont_sit = df_g_sit[col_situacao].value_counts().reset_index()
+                cont_sit.columns = ["Situação", "Quantidade"]
+                cont_sit = cont_sit.sort_values("Quantidade", ascending=True)
+                
+                cores_sit = [
+                    COR_BARRA_SELECIONADA if val == st.session_state["filtro_sit"] else COR_BARRA_PADRAO
+                    for val in cont_sit["Situação"]
+                ]
+                cores_txt_sit = [
+                    COR_TXT_DENTRO_SEL if val == st.session_state["filtro_sit"] else COR_TXT_DENTRO_PADRAO
+                    for val in cont_sit["Situação"]
+                ]
+                
+                fig_sit = px.bar(cont_sit, x="Quantidade", y="Situação", orientation="h", text="Quantidade")
+                fig_sit.update_traces(
+                    marker_color=cores_sit, textposition="auto",
+                    insidetextfont=dict(color=cores_txt_sit, weight="bold"),
+                    outsidetextfont=dict(color=COR_TEXTO_GERAL, weight="bold")
+                )
+                fig_sit.update_layout(
+                    height=altura, margin=dict(l=0, r=25, t=5, b=5),
+                    xaxis_visible=False, yaxis_title=None,
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=11 if is_mobile else 12)),
+                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
+                )
+                evento_sit = st.plotly_chart(fig_sit, use_container_width=True, on_select="rerun", key="chart_sit")
+                if evento_sit and evento_sit.selection.points:
+                    clicado = evento_sit.selection.points[0]["y"]
+                    st.session_state["filtro_sit"] = None if st.session_state["filtro_sit"] == clicado else clicado
+                    st.rerun()
+
+        def render_tabela(altura=300):
             st.markdown('<div class="section-title">DETALHAMENTO DAS OS</div>', unsafe_allow_html=True)
-            cols_desejadas = [col_num, col_emissao, "Dias", col_situacao, col_custo, col_modelo, "Problemas", "Liberação"]
+            if is_mobile:
+                cols_desejadas = [col_num, "Dias", col_situacao, col_custo, col_modelo]
+            else:
+                cols_desejadas = [col_num, col_emissao, "Dias", col_situacao, col_custo, col_modelo, "Problemas", "Liberação"]
             cols_existentes = [c for c in cols_desejadas if c and c in df_filtrado.columns]
             
             df_exibir = df_filtrado[cols_existentes].copy().reset_index(drop=True)
@@ -489,7 +502,7 @@ elif pagina == "Laboratório":
 
             evento_tabela = st.dataframe(
                 df_exibir.style.apply(destacar_linhas, axis=1),
-                height=300, use_container_width=True, hide_index=True,
+                height=altura, use_container_width=True, hide_index=True,
                 on_select="rerun", selection_mode="single-row", key="tabela_os"
             )
             if evento_tabela and evento_tabela.selection.rows and col_num:
@@ -498,12 +511,7 @@ elif pagina == "Laboratório":
                 st.session_state["filtro_os"] = None if st.session_state["filtro_os"] == os_clicada else os_clicada
                 st.rerun()
 
-        st.markdown(f"<hr style='margin: 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-
-        # --- LINHA INFERIOR ---
-        bot_c1, bot_c2, bot_c3 = st.columns([1.05, 1.45, 1.3])
-
-        with bot_c1:
+        def render_grafico_custo(altura=315):
             st.markdown('<div class="section-title">OS - TIPO DE CUSTO</div>', unsafe_allow_html=True)
             if col_custo:
                 df_g_custo = filtrar_exceto("filtro_custo")
@@ -518,16 +526,14 @@ elif pagina == "Laboratório":
 
                 fig_custo = px.bar(cont_custo, x="Quantidade", y="Tipo de Custo", orientation="h", text="Quantidade")
                 fig_custo.update_traces(
-                    marker_color=cores_custo,
-                    textposition="outside",
+                    marker_color=cores_custo, textposition="outside",
                     outsidetextfont=dict(color=COR_CUSTO_TXT_FORA, weight="bold")
                 )
                 fig_custo.update_layout(
-                    height=315, margin=dict(l=0, r=35, t=5, b=5),
+                    height=altura, margin=dict(l=0, r=35, t=5, b=5),
                     xaxis_visible=False, yaxis_title=None,
-                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=12)),
-                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG,
-                    clickmode="event+select"
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=11 if is_mobile else 12)),
+                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
                 ev_custo = st.plotly_chart(fig_custo, use_container_width=True, on_select="rerun", key="chart_custo")
                 if ev_custo and ev_custo.selection.points:
@@ -535,12 +541,17 @@ elif pagina == "Laboratório":
                     st.session_state["filtro_custo"] = None if st.session_state["filtro_custo"] == clicado else clicado
                     st.rerun()
 
-        with bot_c2:
+        def render_grafico_modelo(altura=315):
             st.markdown('<div class="section-title">OS - POR MODELO DE PRODUTO</div>', unsafe_allow_html=True)
             if col_modelo:
                 df_g_mod = filtrar_exceto("filtro_mod")
-                cont_mod = df_g_mod[col_modelo].value_counts().head(10).reset_index()
+                cont_mod = df_g_mod[col_modelo].value_counts().head(8 if is_mobile else 10).reset_index()
                 cont_mod.columns = ["Modelo", "Quantidade"]
+                # Encurta nomes longos no celular para não esmagar as barras
+                if is_mobile:
+                    cont_mod["Modelo_Exib"] = cont_mod["Modelo"].astype(str).str.slice(0, 22) + "..."
+                else:
+                    cont_mod["Modelo_Exib"] = cont_mod["Modelo"]
                 cont_mod = cont_mod.sort_values("Quantidade", ascending=True)
 
                 cores_mod = [
@@ -552,31 +563,29 @@ elif pagina == "Laboratório":
                     for val in cont_mod["Modelo"]
                 ]
 
-                fig_mod = px.bar(cont_mod, x="Quantidade", y="Modelo", orientation="h", text="Quantidade")
+                fig_mod = px.bar(cont_mod, x="Quantidade", y="Modelo_Exib", orientation="h", text="Quantidade", custom_data=["Modelo"])
                 fig_mod.update_traces(
-                    marker_color=cores_mod,
-                    textposition="auto",
+                    marker_color=cores_mod, textposition="auto",
                     insidetextfont=dict(color=cores_txt_mod, weight="bold"),
                     outsidetextfont=dict(color=COR_TEXTO_GERAL, weight="bold")
                 )
                 fig_mod.update_layout(
-                    height=315, margin=dict(l=0, r=25, t=5, b=5),
+                    height=altura, margin=dict(l=0, r=25, t=5, b=5),
                     xaxis_visible=False, yaxis_title=None,
-                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=11)),
-                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG,
-                    clickmode="event+select"
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=10 if is_mobile else 11)),
+                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
                 ev_mod = st.plotly_chart(fig_mod, use_container_width=True, on_select="rerun", key="chart_mod")
                 if ev_mod and ev_mod.selection.points:
-                    clicado = ev_mod.selection.points[0]["y"]
+                    clicado = ev_mod.selection.points[0]["customdata"][0]
                     st.session_state["filtro_mod"] = None if st.session_state["filtro_mod"] == clicado else clicado
                     st.rerun()
 
-        with bot_c3:
+        def render_grafico_cliente(altura=315):
             st.markdown('<div class="section-title">OS - POR CLIENTE</div>', unsafe_allow_html=True)
             if col_cliente:
                 df_g_cli = filtrar_exceto("filtro_cli")
-                cont_cli = df_g_cli[col_cliente].value_counts().head(10).reset_index()
+                cont_cli = df_g_cli[col_cliente].value_counts().head(8 if is_mobile else 10).reset_index()
                 cont_cli.columns = ["Cliente", "Quantidade"]
 
                 paleta_rosca = px.colors.sequential.Tealgrn_r if st.session_state["tema_escuro"] else px.colors.sequential.Blues_r
@@ -585,20 +594,54 @@ elif pagina == "Laboratório":
                     color_discrete_sequence=paleta_rosca
                 )
                 fig_cli.update_traces(textinfo="value", textfont_size=13, textfont_weight="bold")
+                
+                # Legenda abaixo do gráfico no celular para dar largura total à rosca
+                legenda_cfg = (
+                    dict(orientation="h", yanchor="top", y=-0.05, xanchor="center", x=0.5, font=dict(color=COR_TEXTO_GERAL, size=10))
+                    if is_mobile else
+                    dict(orientation="v", yanchor="middle", y=0.5, xanchor="left", x=1.0, font=dict(color=COR_TEXTO_GERAL, size=11))
+                )
                 fig_cli.update_layout(
-                    height=315, margin=dict(l=0, r=0, t=5, b=5),
+                    height=altura, margin=dict(l=0, r=0, t=5, b=5),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG,
-                    legend=dict(
-                        orientation="v", yanchor="middle", y=0.5, xanchor="left", x=1.0,
-                        font=dict(color=COR_TEXTO_GERAL, size=11)
-                    ),
-                    clickmode="event+select"
+                    legend=legenda_cfg, clickmode="event+select"
                 )
                 ev_cli = st.plotly_chart(fig_cli, use_container_width=True, on_select="rerun", key="chart_cli")
                 if ev_cli and ev_cli.selection.points:
                     clicado = ev_cli.selection.points[0]["label"]
                     st.session_state["filtro_cli"] = None if st.session_state["filtro_cli"] == clicado else clicado
                     st.rerun()
+
+        # ==========================================
+        # DISTRIBUIÇÃO DE LAYOUT: CELULAR VS TV/DESKTOP
+        # ==========================================
+        if is_mobile:
+            # Layout vertical otimizado para smartphone (KPI primeiro)
+            render_kpi()
+            render_grafico_situacao(altura=240)
+            render_tabela(altura=260)
+            render_grafico_custo(altura=230)
+            render_grafico_modelo(altura=280)
+            render_grafico_cliente(altura=360)
+        else:
+            # Layout em grade panorâmica para TV e Desktop
+            top_c1, top_c2, top_c3 = st.columns([1.05, 0.8, 2.15])
+            with top_c1:
+                render_grafico_situacao(altura=300)
+            with top_c2:
+                render_kpi()
+            with top_c3:
+                render_tabela(altura=300)
+
+            st.markdown(f"<hr style='margin: 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+
+            bot_c1, bot_c2, bot_c3 = st.columns([1.05, 1.45, 1.3])
+            with bot_c1:
+                render_grafico_custo(altura=315)
+            with bot_c2:
+                render_grafico_modelo(altura=315)
+            with bot_c3:
+                render_grafico_cliente(altura=315)
 
     except Exception as e:
         st.error(f"Erro ao carregar a aba OS: {e}")
