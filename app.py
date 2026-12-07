@@ -27,7 +27,7 @@ if st.session_state["tema_escuro"]:
     COR_KPI_TITULO = "#CBD5E1"
     COR_KPI_VALOR = "#F5B800"
     COR_PLOT_BG = "#1E293B"
-    COR_BARRA_PADRAO = "#38BDF8"      # Azul claro para contrastar no fundo escuro
+    COR_BARRA_PADRAO = "#38BDF8"
     COR_BARRA_TEXTO = "#0F172A"
     COR_BARRA_SELECIONADA = "#F5B800"
     COR_CUSTO_TEXTO = "#F8FAFC"
@@ -45,7 +45,7 @@ else:
     COR_KPI_TITULO = "#333333"
     COR_KPI_VALOR = "#030A26"
     COR_PLOT_BG = "#FFFFFF"
-    COR_BARRA_PADRAO = "#030A26"      # Azul marinho padrão
+    COR_BARRA_PADRAO = "#030A26"
     COR_BARRA_TEXTO = "#FFFFFF"
     COR_BARRA_SELECIONADA = "#F5B800"
     COR_CUSTO_TEXTO = "#030A26"
@@ -72,7 +72,6 @@ st.markdown(f"""
     [data-testid="collapsedControl"], header[data-testid="stHeader"] {{
         display: none;
     }}
-    /* Garante legibilidade dos textos e labels no tema escolhido */
     .stMarkdown, p, label, .stCaption {{
         color: {COR_TEXTO_GERAL} !important;
     }}
@@ -234,4 +233,350 @@ nav_c1, nav_c2, nav_c3, nav_c4 = st.columns([2.2, 0.65, 0.65, 0.55])
 with nav_c2:
     tema_sel = st.toggle("🌙 Escuro", value=st.session_state["tema_escuro"])
     if tema_sel != st.session_state["tema_escuro"]:
-        st.
+        st.session_state["tema_escuro"] = tema_sel
+        st.rerun()
+
+with nav_c3:
+    modo_tv = st.toggle("📺 Modo TV", value=False)
+
+with nav_c4:
+    segundos_troca = st.selectbox(
+        "Tempo", [15, 30, 45, 60], index=1,
+        format_func=lambda x: f"⏱️ {x}s", label_visibility="collapsed",
+        disabled=not modo_tv
+    )
+
+if modo_tv:
+    tick = st_autorefresh(interval=segundos_troca * 1000, key="tv_rotacao")
+    if tick > st.session_state["ultimo_tick"]:
+        st.session_state["ultimo_tick"] = tick
+        idx_atual = opcoes_menu.index(st.session_state["pagina_atual"])
+        proximo_idx = (idx_atual + 1) % len(opcoes_menu)
+        st.session_state["pagina_atual"] = opcoes_menu[proximo_idx]
+
+with nav_c1:
+    escolha = st.segmented_control(
+        "Navegação",
+        options=opcoes_menu,
+        default=st.session_state["pagina_atual"],
+        key=f"nav_{st.session_state['pagina_atual']}",
+        label_visibility="collapsed"
+    )
+    if escolha and escolha != st.session_state["pagina_atual"]:
+        st.session_state["pagina_atual"] = escolha
+        st.rerun()
+
+pagina = st.session_state["pagina_atual"]
+st.markdown(f"<hr style='margin: 6px 0 12px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+
+# ==========================================
+# PÁGINA 1: INÍCIO
+# ==========================================
+if pagina == "Início":
+    st.subheader("Gestão à Vista - Diretrizes Estratégicas")
+    col1, col2 = st.columns(2)
+    with col1:
+        st.info("**Propósito do GD de Serviços:** Assegurar a estabilidade e o ritmo do fluxo de reparos e trocas em garantia, eliminando gargalos no Gemba para garantir a disponibilidade de equipamentos reparados e o cumprimento dos prazos prometidos aos clientes.")
+        st.success("**Conexão Estratégica A3E#1 VALOR (Hoshin Kanri):** Reduzir o tempo médio de resolução (TMR) para os equipamentos em garantia no laboratório e casos de falha em produtos com menos de 7 dias de uso (DOA).")
+    with col2:
+        st.warning("""
+        **Variáveis e Metrificação SMART:**
+        * Atingir o resultado em um TMR combinado (DOA+Laboratório) de **6 dias** em dez/26.
+        * Ter uma redução do tempo médio de resolução do DOA de **12 dias para 10 dias** até dez/26.
+        * Ter uma redução do tempo médio de consertos no laboratório de **3 para 2 dias** até dez/26.
+        """)
+        st.error("**Mecanismo de Reação:** Contenção imediata de desvios via apontamentos, 3W e abertura de A3 para falhas reincidentes, acionando a Cadeia de Ajuda em caso de bloqueio.")
+
+# ==========================================
+# PÁGINA 2: LABORATÓRIO
+# ==========================================
+elif pagina == "Laboratório":
+    for key in ["filtro_sit", "filtro_custo", "filtro_mod", "filtro_cli", "filtro_os"]:
+        if key not in st.session_state:
+            st.session_state[key] = None
+
+    def limpar_filtros():
+        for key in ["filtro_sit", "filtro_custo", "filtro_mod", "filtro_cli", "filtro_os"]:
+            st.session_state[key] = None
+
+    bar_c1, bar_c2, bar_c3 = st.columns([2.2, 1.0, 0.8])
+    with bar_c1:
+        filtros_ativos = [v for v in [
+            st.session_state["filtro_sit"], st.session_state["filtro_custo"],
+            st.session_state["filtro_mod"], st.session_state["filtro_cli"],
+            st.session_state["filtro_os"]
+        ] if v is not None]
+        if filtros_ativos:
+            st.markdown(f"🔍 **Filtros ativos:** `{'` | `'.join([str(f) for f in filtros_ativos])}`")
+    with bar_c2:
+        so_atrasadas = st.toggle("🚨 Apenas fora do prazo", value=False)
+    with bar_c3:
+        if filtros_ativos:
+            st.button("🔄 Limpar Filtros", on_click=limpar_filtros, type="primary", use_container_width=True)
+
+    try:
+        df_base = carregar_aba("OS")
+        
+        col_num = encontrar_coluna(df_base, ["Número", "Numero", "NÚMERO", "OS"])
+        col_situacao = encontrar_coluna(df_base, ["Situação", "Situacao", "SITUAÇÃO", "SITUACAO", "Status"])
+        col_custo = encontrar_coluna(df_base, ["Tipo de custo", "Tipo de Custo", "TIPO DE CUSTO", "Custo"])
+        col_modelo = encontrar_coluna(df_base, ["Desc. modelo base", "Modelo", "Produto", "DESC. MODELO BASE"])
+        col_cliente = encontrar_coluna(df_base, ["Cliente", "CLIENTE", "Razão Social"])
+        col_emissao = encontrar_coluna(df_base, ["Emissão", "Emissao", "EMISSÃO", "Data", "Data Emissão"])
+
+        hoje = pd.Timestamp.now().normalize()
+        if col_emissao:
+            datas_dt = df_base[col_emissao].apply(converter_data_pt)
+            df_base["Dias"] = (hoje - datas_dt).dt.days
+        else:
+            df_base["Dias"] = 0
+
+        def verificar_atraso(row):
+            if not col_situacao or pd.isna(row.get("Dias")):
+                return False
+            sit = str(row[col_situacao]).strip().lower()
+            custo = str(row[col_custo]).strip().lower() if col_custo and pd.notna(row.get(col_custo)) else ""
+            dias = row["Dias"]
+            
+            if sit in ["aguardando_manu", "orcamento"] and dias >= 2:
+                return True
+            if sit == "manutencao" and custo == "garantia" and dias >= 2:
+                return True
+            if sit == "aguardando_aprov" and dias > 30:
+                return True
+            if sit in ["liberado", "liberada"] and dias > 60:
+                return True
+            if sit == "aberta" and dias > 90:
+                return True
+            return False
+
+        df_base["_atrasada"] = df_base.apply(verificar_atraso, axis=1)
+
+        if so_atrasadas:
+            df_base = df_base[df_base["_atrasada"]]
+
+        def filtrar_exceto(excluir_chave=None):
+            df_temp = df_base.copy()
+            if excluir_chave != "filtro_sit" and st.session_state["filtro_sit"] and col_situacao:
+                df_temp = df_temp[df_temp[col_situacao] == st.session_state["filtro_sit"]]
+            if excluir_chave != "filtro_custo" and st.session_state["filtro_custo"] and col_custo:
+                df_temp = df_temp[df_temp[col_custo] == st.session_state["filtro_custo"]]
+            if excluir_chave != "filtro_mod" and st.session_state["filtro_mod"] and col_modelo:
+                df_temp = df_temp[df_temp[col_modelo] == st.session_state["filtro_mod"]]
+            if excluir_chave != "filtro_cli" and st.session_state["filtro_cli"] and col_cliente:
+                df_temp = df_temp[df_temp[col_cliente] == st.session_state["filtro_cli"]]
+            if excluir_chave != "filtro_os" and st.session_state["filtro_os"] and col_num:
+                df_temp = df_temp[df_temp[col_num].astype(str) == str(st.session_state["filtro_os"])]
+            return df_temp
+
+        df_filtrado = filtrar_exceto(excluir_chave=None)
+
+        # --- LINHA SUPERIOR ---
+        top_c1, top_c2, top_c3 = st.columns([1.05, 0.8, 2.15])
+
+        with top_c1:
+            st.markdown("**OS - POR SITUAÇÃO**")
+            if col_situacao:
+                df_g_sit = filtrar_exceto("filtro_sit")
+                cont_sit = df_g_sit[col_situacao].value_counts().reset_index()
+                cont_sit.columns = ["Situação", "Quantidade"]
+                cont_sit = cont_sit.sort_values("Quantidade", ascending=True)
+                
+                cores_sit = [
+                    COR_BARRA_SELECIONADA if val == st.session_state["filtro_sit"] else COR_BARRA_PADRAO
+                    for val in cont_sit["Situação"]
+                ]
+                
+                fig_sit = px.bar(cont_sit, x="Quantidade", y="Situação", orientation="h", text="Quantidade")
+                fig_sit.update_traces(
+                    marker_color=cores_sit, textposition="inside",
+                    textfont_color=["#030A26" if c == COR_BARRA_SELECIONADA else COR_BARRA_TEXTO for c in cores_sit]
+                )
+                fig_sit.update_layout(
+                    height=300, margin=dict(l=0, r=10, t=5, b=5),
+                    xaxis_visible=False, yaxis_title=None,
+                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG,
+                    font_color=COR_TEXTO_GERAL, clickmode="event+select"
+                )
+                evento_sit = st.plotly_chart(fig_sit, use_container_width=True, on_select="rerun", key="chart_sit")
+                if evento_sit and evento_sit.selection.points:
+                    clicado = evento_sit.selection.points[0]["y"]
+                    st.session_state["filtro_sit"] = None if st.session_state["filtro_sit"] == clicado else clicado
+                    st.rerun()
+
+        with top_c2:
+            total_os = len(df_filtrado)
+            df_atrasadas = df_filtrado[df_filtrado["_atrasada"]]
+            total_atrasadas = len(df_atrasadas)
+            
+            if total_atrasadas > 0 and col_situacao:
+                cont_atraso = df_atrasadas[col_situacao].value_counts()
+                itens = "".join([
+                    f'<div class="atraso-item"><span>{st_nome}:</span><b>{qtd}</b></div>'
+                    for st_nome, qtd in cont_atraso.items()
+                ])
+                detalhe_html = f"""
+                <div class="atraso-box">
+                    <div class="atraso-header">🚨 {total_atrasadas} fora do prazo</div>
+                    {itens}
+                </div>
+                """
+            else:
+                cor_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#2E7D32"
+                detalhe_html = f'<div style="color: {cor_ok}; font-weight: bold; font-size: 13px; margin-top: 8px;">✅ Nenhuma OS atrasada</div>'
+
+            st.markdown(f"""
+                <div class="kpi-card">
+                    <div class="kpi-title">OS - TOTAL</div>
+                    <div class="kpi-value">{total_os}</div>
+                    {detalhe_html}
+                </div>
+            """, unsafe_allow_html=True)
+
+        with top_c3:
+            st.markdown("**DETALHAMENTO DAS OS**")
+            cols_desejadas = [col_num, col_emissao, "Dias", col_situacao, col_custo, col_modelo, "Problemas", "Liberação"]
+            cols_existentes = [c for c in cols_desejadas if c and c in df_filtrado.columns]
+            
+            df_exibir = df_filtrado[cols_existentes].copy().reset_index(drop=True)
+            atrasos_idx = df_filtrado["_atrasada"].reset_index(drop=True)
+
+            def destacar_linhas(row):
+                if atrasos_idx.loc[row.name]:
+                    return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold;"] * len(row)
+                return [""] * len(row)
+
+            evento_tabela = st.dataframe(
+                df_exibir.style.apply(destacar_linhas, axis=1),
+                height=300, use_container_width=True, hide_index=True,
+                on_select="rerun", selection_mode="single-row", key="tabela_os"
+            )
+            if evento_tabela and evento_tabela.selection.rows and col_num:
+                linha_idx = evento_tabela.selection.rows[0]
+                os_clicada = str(df_exibir.loc[linha_idx, col_num])
+                st.session_state["filtro_os"] = None if st.session_state["filtro_os"] == os_clicada else os_clicada
+                st.rerun()
+
+        st.markdown(f"<hr style='margin: 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+
+        # --- LINHA INFERIOR ---
+        bot_c1, bot_c2, bot_c3 = st.columns([1.05, 1.45, 1.3])
+
+        with bot_c1:
+            st.markdown("**OS - TIPO DE CUSTO**")
+            if col_custo:
+                df_g_custo = filtrar_exceto("filtro_custo")
+                cont_custo = df_g_custo[col_custo].value_counts().reset_index()
+                cont_custo.columns = ["Tipo de Custo", "Quantidade"]
+                cont_custo = cont_custo.sort_values("Quantidade", ascending=True)
+
+                cores_custo = [
+                    "#38BDF8" if val == st.session_state["filtro_custo"] else "#F5B800"
+                    for val in cont_custo["Tipo de Custo"]
+                ]
+
+                fig_custo = px.bar(cont_custo, x="Quantidade", y="Tipo de Custo", orientation="h", text="Quantidade")
+                fig_custo.update_traces(marker_color=cores_custo, textposition="outside", textfont_color=COR_CUSTO_TEXTO)
+                fig_custo.update_layout(
+                    height=315, margin=dict(l=0, r=30, t=5, b=5),
+                    xaxis_visible=False, yaxis_title=None,
+                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG,
+                    font_color=COR_TEXTO_GERAL, clickmode="event+select"
+                )
+                ev_custo = st.plotly_chart(fig_custo, use_container_width=True, on_select="rerun", key="chart_custo")
+                if ev_custo and ev_custo.selection.points:
+                    clicado = ev_custo.selection.points[0]["y"]
+                    st.session_state["filtro_custo"] = None if st.session_state["filtro_custo"] == clicado else clicado
+                    st.rerun()
+
+        with bot_c2:
+            st.markdown("**OS - POR MODELO DE PRODUTO**")
+            if col_modelo:
+                df_g_mod = filtrar_exceto("filtro_mod")
+                cont_mod = df_g_mod[col_modelo].value_counts().head(10).reset_index()
+                cont_mod.columns = ["Modelo", "Quantidade"]
+                cont_mod = cont_mod.sort_values("Quantidade", ascending=True)
+
+                cores_mod = [
+                    COR_BARRA_SELECIONADA if val == st.session_state["filtro_mod"] else COR_BARRA_PADRAO
+                    for val in cont_mod["Modelo"]
+                ]
+
+                fig_mod = px.bar(cont_mod, x="Quantidade", y="Modelo", orientation="h", text="Quantidade")
+                fig_mod.update_traces(
+                    marker_color=cores_mod, textposition="inside",
+                    textfont_color=["#030A26" if c == COR_BARRA_SELECIONADA else COR_BARRA_TEXTO for c in cores_mod]
+                )
+                fig_mod.update_layout(
+                    height=315, margin=dict(l=0, r=10, t=5, b=5),
+                    xaxis_visible=False, yaxis_title=None,
+                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG,
+                    font_color=COR_TEXTO_GERAL, clickmode="event+select"
+                )
+                ev_mod = st.plotly_chart(fig_mod, use_container_width=True, on_select="rerun", key="chart_mod")
+                if ev_mod and ev_mod.selection.points:
+                    clicado = ev_mod.selection.points[0]["y"]
+                    st.session_state["filtro_mod"] = None if st.session_state["filtro_mod"] == clicado else clicado
+                    st.rerun()
+
+        with bot_c3:
+            st.markdown("**OS - POR CLIENTE**")
+            if col_cliente:
+                df_g_cli = filtrar_exceto("filtro_cli")
+                cont_cli = df_g_cli[col_cliente].value_counts().head(10).reset_index()
+                cont_cli.columns = ["Cliente", "Quantidade"]
+
+                paleta_rosca = px.colors.sequential.Tealgrn_r if st.session_state["tema_escuro"] else px.colors.sequential.Blues_r
+                fig_cli = px.pie(
+                    cont_cli, values="Quantidade", names="Cliente", hole=0.45,
+                    color_discrete_sequence=paleta_rosca
+                )
+                fig_cli.update_traces(textinfo="value", textfont_size=14)
+                fig_cli.update_layout(
+                    height=315, margin=dict(l=0, r=0, t=5, b=5),
+                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG,
+                    font_color=COR_TEXTO_GERAL,
+                    legend=dict(orientation="v", yanchor="middle", y=0.5, xanchor="left", x=1.0),
+                    clickmode="event+select"
+                )
+                ev_cli = st.plotly_chart(fig_cli, use_container_width=True, on_select="rerun", key="chart_cli")
+                if ev_cli and ev_cli.selection.points:
+                    clicado = ev_cli.selection.points[0]["label"]
+                    st.session_state["filtro_cli"] = None if st.session_state["filtro_cli"] == clicado else clicado
+                    st.rerun()
+
+    except Exception as e:
+        st.error(f"Erro ao carregar a aba OS: {e}")
+
+# ==========================================
+# PÁGINA 3: SUPORTE TÉCNICO
+# ==========================================
+elif pagina == "Suporte Técnico":
+    try:
+        df_reclamacoes = carregar_aba("RECLAMACOES")
+        
+        col_f1, col_f2 = st.columns(2)
+        with col_f1:
+            regioes = ["Todas"] + list(df_reclamacoes["REGIÃO"].dropna().unique())
+            regiao_sel = st.selectbox("Filtrar por Região:", regioes)
+        with col_f2:
+            status_list = ["Todos"] + list(df_reclamacoes["STATUS"].dropna().unique())
+            status_sel = st.selectbox("Filtrar por Status:", status_list)
+            
+        df_filtrado = df_reclamacoes.copy()
+        if regiao_sel != "Todas":
+            df_filtrado = df_filtrado[df_filtrado["REGIÃO"] == regiao_sel]
+        if status_sel != "Todos":
+            df_filtrado = df_filtrado[df_filtrado["STATUS"] == status_sel]
+
+        st.subheader("RECLAMAÇÕES")
+        st.dataframe(df_filtrado, use_container_width=True, hide_index=True)
+        
+    except Exception as e:
+        st.error(f"Erro ao carregar a aba RECLAMAÇÕES: {e}")
+
+# ==========================================
+# DEMAIS PÁGINAS
+# ==========================================
+else:
+    st.info(f"Estrutura da página **{pagina}** pronta para receber os gráficos e tabelas.")
