@@ -20,7 +20,7 @@ if "modo_celular" not in st.session_state:
     st.session_state["modo_celular"] = False
 
 # ==========================================
-# PALETA DE CORES CALIBRADA (PADRÃO AZUL ESCURO #030A26)
+# PALETA DE CORES CALIBRADA (PADRÃO AZUL ESCURO #030A26 + AMARELO OURO #F5B800)
 # ==========================================
 PALETA_AZUL_ESCURO = [
     "#030A26", "#0A194E", "#132A7A", "#1E3F9E", "#2B56C2",
@@ -51,9 +51,18 @@ if st.session_state["tema_escuro"]:
     COR_TABELA_ATRASO_TXT = "#FFFFFF"
     COR_CONTROLE_BG = "#1E293B"
     COR_CONTROLE_BORDA = "#475569"
+    # Cores específicas para os gráficos de Histórico (Modo Escuro)
+    COR_HIST_META_BAR = "#F5B800"
+    COR_HIST_META_TXT = "#F5B800"
+    COR_HIST_REAL_BAR = "#38BDF8"
+    COR_HIST_REAL_TXT = "#38BDF8"
+    COR_HIST_ACUM_BAR = "#D97706"
+    COR_HIST_ACUM_TXT = "#FCD34D"
+    COR_HIST_YTD_BAR = "#0284C7"
+    COR_HIST_YTD_TXT = "#7DD3FC"
 else:
     COR_FUNDO_APP = "#F8FAFC"
-    COR_TEXTO_GERAL = "#0F172A"
+    COR_TEXTO_GERAL = "#030A26"
     COR_TEXTO_SECUNDARIO = "#334155"
     COR_CARD_FUNDO = "#FFFFFF"
     COR_CARD_BORDA = "#CBD5E1"
@@ -64,7 +73,7 @@ else:
     COR_BARRA_SELECIONADA = "#F5B800"
     COR_TXT_DENTRO_SEL = "#030A26"
     COR_CUSTO_BARRA = "#F5B800"
-    COR_CUSTO_TXT_FORA = "#0F172A"
+    COR_CUSTO_TXT_FORA = "#030A26"
     COR_ATRASO_BG = "#FEF2F2"
     COR_ATRASO_BORDA = "#FECACA"
     COR_ATRASO_TITULO = "#B91C1C"
@@ -75,6 +84,15 @@ else:
     COR_TABELA_ATRASO_TXT = "#FFFFFF"
     COR_CONTROLE_BG = "#FFFFFF"
     COR_CONTROLE_BORDA = "#CBD5E1"
+    # Cores específicas para os gráficos de Histórico (Modo Claro - Padrão #030A26 e #F5B800)
+    COR_HIST_META_BAR = "#F5B800"
+    COR_HIST_META_TXT = "#92400E"
+    COR_HIST_REAL_BAR = "#030A26"
+    COR_HIST_REAL_TXT = "#030A26"
+    COR_HIST_ACUM_BAR = "#B45309"
+    COR_HIST_ACUM_TXT = "#78350F"
+    COR_HIST_YTD_BAR = "#1E3A8A"
+    COR_HIST_YTD_TXT = "#1E3A8A"
 
 is_mobile = st.session_state["modo_celular"]
 PADDING_LATERAL = "0.6rem" if is_mobile else "1.5rem"
@@ -230,11 +248,13 @@ SHEET_ID_A3 = "1Tqxt0js4MXRJpcArj1yDTIgtefmmb_oQE2XJbdfsQh0"
 NOMES_ABAS = {
     "OS": "3 - OS",
     "RECLAMACOES": "1 - RECLAMAÇÕES",
+    "MATRIZ": "MATRIZ DE RESPONSABILIDADE",
 }
 
 GIDS_ABAS = {
     "OS": "",
     "RECLAMACOES": "",
+    "MATRIZ": "",
 }
 
 @st.cache_data(ttl=180)
@@ -264,6 +284,21 @@ def carregar_aba(chave_aba):
     df = pd.read_csv(io.StringIO(conteudo))
     df.columns = df.columns.str.strip()
     return df
+
+@st.cache_data(ttl=180)
+def carregar_matriz_responsabilidade():
+    """Carrega e limpa a aba MATRIZ DE RESPONSABILIDADE da planilha Base dados GD rev2."""
+    df = carregar_aba("MATRIZ").copy()
+    # Remove linhas e colunas completamente vazias
+    df = df.dropna(how="all").dropna(axis=1, how="all")
+    # Renomeia eventuais colunas sem título ('Unnamed: X') para vazio limpo
+    df.columns = [
+        "" if str(c).startswith("Unnamed:") else str(c).strip()
+        for c in df.columns
+    ]
+    # Substitui NaN por string vazia para visualização limpa na tabela
+    df = df.fillna("")
+    return df.reset_index(drop=True)
 
 def converter_numero_pt(valor):
     if pd.isna(valor):
@@ -311,7 +346,6 @@ def carregar_indicadores_a3():
                 blocos.append(pd.DataFrame(bloco_atual))
                 bloco_atual = []
 
-            # Abrevia o mês (ex: "jan./26" -> "jan") para dar mais espaço aos números
             mes_curto = col_a[:3].lower()
             bloco_atual.append({
                 "mes": mes_curto,
@@ -437,7 +471,7 @@ pagina = st.session_state["pagina_atual"]
 st.markdown(f"<hr style='margin: 6px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
 
 # ==========================================
-# PÁGINA 1: COMPROMISSO (DIRETRIZES + INDICADORES DO A3)
+# PÁGINA 1: COMPROMISSO (DIRETRIZES + INDICADORES DO A3 + MATRIZ DE RESPONSABILIDADE)
 # ==========================================
 if pagina == "Compromisso":
     def formatar_rotulo(v):
@@ -447,7 +481,7 @@ if pagina == "Compromisso":
         val_fmt = val_fmt.rstrip("0").rstrip(".")
         return val_fmt.replace(".", ",")
 
-    def criar_grafico_tmr_df(titulo, df_ind, incluir_linha_tendencia=False, altura=355):
+    def criar_grafico_tmr_df(titulo, df_ind, incluir_linha_tendencia=False, altura=365):
         meses = df_ind["mes"].tolist()
         metas = df_ind["meta"].tolist()
         reais = df_ind["real"].tolist()
@@ -459,32 +493,30 @@ if pagina == "Compromisso":
 
         fig = go.Figure()
 
-        # Barra 1: Meta Mensal (número grande acima da barra)
+        # Barra 1: Meta Mensal
         fig.add_trace(go.Bar(
             name="Meta",
             x=meses,
             y=metas,
-            marker_color="#F5B800",
+            marker=dict(color=COR_HIST_META_BAR, line=dict(color="#030A26", width=0.8)),
             text=[formatar_rotulo(v) for v in metas],
             textposition="outside",
             textangle=0,
             cliponaxis=False,
-            textfont=dict(color=COR_TEXTO_GERAL, size=13, weight="bold")
+            textfont=dict(color=COR_HIST_META_TXT, size=12, weight="bold")
         ))
 
-        # Barra 2: Mensal Realizado (número grande dentro da barra em alto contraste)
-        cor_barra_real = "#030A26" if not st.session_state["tema_escuro"] else "#38BDF8"
-        cor_txt_real = "#FFFFFF" if not st.session_state["tema_escuro"] else "#030A26"
+        # Barra 2: Mensal Realizado
         fig.add_trace(go.Bar(
             name="Realizado",
             x=meses,
             y=reais,
-            marker_color=cor_barra_real,
+            marker=dict(color=COR_HIST_REAL_BAR, line=dict(color="#F5B800", width=0.8)),
             text=[formatar_rotulo(v) for v in reais],
-            textposition="inside",
-            insidetextanchor="middle",
+            textposition="outside",
             textangle=0,
-            textfont=dict(color=cor_txt_real, size=13, weight="bold")
+            cliponaxis=False,
+            textfont=dict(color=COR_HIST_REAL_TXT, size=12, weight="bold")
         ))
 
         # Barra 3: Meta Acumulado
@@ -493,12 +525,12 @@ if pagina == "Compromisso":
                 name="Meta Acum.",
                 x=meses,
                 y=meta_acum,
-                marker_color="#B45309",
+                marker=dict(color=COR_HIST_ACUM_BAR),
                 text=[formatar_rotulo(v) for v in meta_acum],
                 textposition="outside",
                 textangle=0,
                 cliponaxis=False,
-                textfont=dict(color="#F5B800" if st.session_state["tema_escuro"] else "#92400E", size=12, weight="bold")
+                textfont=dict(color=COR_HIST_ACUM_TXT, size=12, weight="bold")
             ))
 
         # Barra 4: YTD
@@ -507,12 +539,12 @@ if pagina == "Compromisso":
                 name="YTD",
                 x=meses,
                 y=ytd,
-                marker_color="#0284C7",
+                marker=dict(color=COR_HIST_YTD_BAR),
                 text=[formatar_rotulo(v) for v in ytd],
-                textposition="inside",
-                insidetextanchor="middle",
+                textposition="outside",
                 textangle=0,
-                textfont=dict(color="#FFFFFF", size=12, weight="bold")
+                cliponaxis=False,
+                textfont=dict(color=COR_HIST_YTD_TXT, size=12, weight="bold")
             ))
 
         if incluir_linha_tendencia:
@@ -533,10 +565,10 @@ if pagina == "Compromisso":
             ),
             barmode="group",
             bargap=0.14,
-            bargroupgap=0.04,
-            uniformtext=dict(minsize=12, mode="show"),
+            bargroupgap=0.05,
+            uniformtext=dict(minsize=11, mode="show"),
             height=altura,
-            margin=dict(l=10, r=10, t=68, b=35),
+            margin=dict(l=12, r=12, t=68, b=36),
             plot_bgcolor=COR_PLOT_BG,
             paper_bgcolor=COR_PLOT_BG,
             yaxis=dict(
@@ -557,7 +589,7 @@ if pagina == "Compromisso":
         )
         return fig
 
-    # Bloco Superior: Diretrizes Estratégicas
+    # Bloco 1: Diretrizes Estratégicas
     c_dir1, c_dir2 = st.columns(2) if not is_mobile else (st.container(), st.container())
     with c_dir1:
         st.markdown("""
@@ -587,7 +619,7 @@ if pagina == "Compromisso":
     st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
     st.markdown('<div class="section-title">HISTÓRICO DE INDICADORES (TMR - DIAS)</div>', unsafe_allow_html=True)
 
-    # Bloco Inferior: Os 3 Gráficos puxados da aba INDICADORES (A1:E45)
+    # Bloco 2: Os 3 Gráficos puxados da aba INDICADORES (A1:E45)
     try:
         blocos_ind = carregar_indicadores_a3()
         titulos_graficos = [
@@ -601,7 +633,7 @@ if pagina == "Compromisso":
         elif is_mobile:
             for i, df_bloco in enumerate(blocos_ind[:3]):
                 st.plotly_chart(
-                    criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=330),
+                    criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=340),
                     use_container_width=True, key=f"hist_mob_{i}"
                 )
         else:
@@ -609,12 +641,50 @@ if pagina == "Compromisso":
             for i, df_bloco in enumerate(blocos_ind[:3]):
                 with colunas_graficos[i]:
                     st.plotly_chart(
-                        criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=360),
+                        criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=365),
                         use_container_width=True, key=f"hist_desk_{i}"
                     )
 
     except Exception as e:
         st.error(f"Erro ao carregar a aba INDICADORES do A3: {e}")
+
+    st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+    st.markdown('<div class="section-title">MATRIZ DE RESPONSABILIDADE (PAPÉIS & RESPONSABILIDADES)</div>', unsafe_allow_html=True)
+
+    # Bloco 3: Tabela MATRIZ DE RESPONSABILIDADE da planilha Base dados GD rev2
+    try:
+        df_matriz = carregar_matriz_responsabilidade()
+
+        def estilizar_matriz(row):
+            bg_linha = "#030A26" if row.name % 2 == 0 else "#0A153A"
+            estilos = []
+            for idx, val in enumerate(row):
+                txt = str(val).strip().upper()
+                if idx == 0:
+                    estilos.append(f"background-color: {bg_linha}; color: #F5B800; font-weight: bold;")
+                elif txt in ["R", "A", "RESPONSÁVEL", "APROVADOR"]:
+                    estilos.append(f"background-color: {bg_linha}; color: #4ADE80; font-weight: bold;")
+                else:
+                    estilos.append(f"background-color: {bg_linha}; color: #FFFFFF;")
+            return estilos
+
+        styler_matriz = (
+            df_matriz.style
+            .apply(estilizar_matriz, axis=1)
+            .set_table_styles([
+                {"selector": "th", "props": [("background-color", "#030A26"), ("color", "#F5B800"), ("font-weight", "bold")]}
+            ])
+        )
+
+        altura_matriz = min(460, max(220, (len(df_matriz) + 1) * 36))
+        st.dataframe(
+            styler_matriz,
+            height=altura_matriz,
+            use_container_width=True,
+            hide_index=True
+        )
+    except Exception as e:
+        st.error(f"Erro ao carregar a aba MATRIZ DE RESPONSABILIDADE: {e}")
 
 # ==========================================
 # PÁGINA 2: LABORATÓRIO
