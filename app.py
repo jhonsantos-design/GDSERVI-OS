@@ -171,7 +171,6 @@ st.markdown(f"""
         color: {COR_KPI_VALOR};
         line-height: 1.05;
     }}
-    /* Cartões de Compromisso (Diretrizes Estratégicas) */
     .comp-box {{
         background-color: {COR_CARD_FUNDO};
         border: 1px solid {COR_CARD_BORDA};
@@ -224,18 +223,18 @@ st.markdown(f"""
     </style>
 """, unsafe_allow_html=True)
 
+# Planilhas conectadas
 SHEET_ID = "1cVPTnNjHplHsHaXUTfLDWQuN6jVsEww8Jr7GMD9piA4"
+SHEET_ID_A3 = "1Tqxt0js4MXRJpcArj1yDTIgtefmmb_oQE2XJbdfsQh0"
 
 NOMES_ABAS = {
     "OS": "3 - OS",
     "RECLAMACOES": "1 - RECLAMAÇÕES",
-    "HISTORICO": "",  # Informe aqui o nome exato da aba de Histórico de Indicadores quando quiser vincular
 }
 
 GIDS_ABAS = {
     "OS": "",
     "RECLAMACOES": "",
-    "HISTORICO": "",  # Ou cole o GID numérico da aba de Histórico aqui
 }
 
 @st.cache_data(ttl=180)
@@ -249,8 +248,6 @@ def carregar_aba(chave_aba):
         url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv&gid={gid}"
     else:
         nome_real = NOMES_ABAS.get(chave_aba, chave_aba).strip()
-        if not nome_real:
-            raise ValueError("Aba não configurada.")
         aba_encoded = urllib.parse.quote(nome_real)
         url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
 
@@ -267,6 +264,81 @@ def carregar_aba(chave_aba):
     df = pd.read_csv(io.StringIO(conteudo))
     df.columns = df.columns.str.strip()
     return df
+
+def converter_numero_pt(valor):
+    if pd.isna(valor):
+        return None
+    texto = str(valor).strip()
+    if not texto or texto.lower() in ["nan", "none", "-", ""]:
+        return None
+    texto = texto.replace(",", ".")
+    try:
+        return float(texto)
+    except ValueError:
+        return None
+
+@st.cache_data(ttl=180)
+def carregar_indicadores_a3():
+    """Lê a aba INDICADORES (A1:E45) da planilha A3 e extrai os 3 blocos de TMR."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+
+    aba_encoded = urllib.parse.quote("INDICADORES")
+    range_encoded = urllib.parse.quote("A1:E45")
+    url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID_A3}/gviz/tq?tqx=out:csv&sheet={aba_encoded}&range={range_encoded}"
+
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
+        conteudo = response.read().decode("utf-8", errors="replace")
+
+    if conteudo.strip().startswith("<!DOCTYPE html") or "<html" in conteudo[:200].lower():
+        raise ValueError("A planilha do A3 pediu login. Configure-a como 'Qualquer pessoa com o link'.")
+
+    df_raw = pd.read_csv(io.StringIO(conteudo), header=None)
+
+    # Separa os blocos contínuos de linhas contendo meses (ex: jan./26, fev/26, jan, etc.)
+    padrao_mes = re.compile(r"^(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)", re.IGNORECASE)
+    blocos = []
+    bloco_atual = []
+    titulo_pendente = ""
+
+    for _, row in df_raw.iterrows():
+        col_a = str(row[0]).strip() if pd.notna(row[0]) else ""
+        if padrao_mes.match(col_a):
+            bloco_atual.append({
+                "mes": col_a,
+                "meta": converter_numero_pt(row[1]) if len(row) > 1 else None,
+                "real": converter_numero_pt(row[2]) if len(row) > 2 else None,
+                "meta_acum": converter_numero_pt(row[3]) if len(row) > 3 else None,
+                "ytd": converter_numero_pt(row[4]) if len(row) > 4 else None,
+            })
+        else:
+            if bloco_atual:
+                blocos.append((titulo_pendente, pd.DataFrame(bloco_atual)))
+                bloco_atual = []
+            # Captura texto de cabeçalho acima do bloco para identificar qual gráfico é
+            linha_texto = " ".join([str(x).strip() for x in row if pd.notna(x)]).upper()
+            if any(k in linha_texto for k in ["GERAL", "DOA", "LABORAT"]):
+                titulo_pendente = linha_texto
+
+    if bloco_atual:
+        blocos.append((titulo_pendente, pd.DataFrame(bloco_atual)))
+
+    # Mapeia os 3 blocos (por palavra-chave no título ou pela ordem 1=Geral, 2=DOA, 3=Lab)
+    resultado = {}
+    for idx, (titulo, df_b) in enumerate(blocos):
+        if "GERAL" in titulo or "DOA+LAB" in titulo:
+            resultado["GERAL"] = df_b
+        elif "DOA" in titulo and "LAB" not in titulo:
+            resultado["DOA"] = df_b
+        elif "LABORAT" in titulo:
+            resultado["LAB"] = df_b
+        else:
+            chave_ordem = ["GERAL", "DOA", "LAB"][idx] if idx < 3 else f"BLOCO_{idx}"
+            resultado[chave_ordem] = df_b
+
+    return resultado
 
 def encontrar_coluna(df, candidatos):
     cols_lower = {c.lower(): c for c in df.columns}
@@ -374,70 +446,78 @@ pagina = st.session_state["pagina_atual"]
 st.markdown(f"<hr style='margin: 6px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
 
 # ==========================================
-# PÁGINA 1: COMPROMISSO (DIRETRIZES + HISTÓRICO DE INDICADORES)
+# PÁGINA 1: COMPROMISSO (DIRETRIZES + INDICADORES DO A3)
 # ==========================================
 if pagina == "Compromisso":
-    # Dados de referência do Histórico de Indicadores (jan/26 a dez/26)
-    meses_hist = ["jan./26", "fev./26", "mar./26", "abr./26", "mai./26", "jun./26",
-                  "jul./26", "ago./26", "set./26", "out./26", "nov./26", "dez./26"]
+    def formatar_rotulo(v):
+        if v is None or pd.isna(v):
+            return ""
+        val_fmt = f"{v:.2f}".rstrip("0").rstrip(".")
+        return val_fmt.replace(".", ",")
 
-    # 1. TMR GERAL (DOA + LAB / 2)
-    geral_meta = [7.5, 7.5, 7.5, 7.5, 7.25, 7.25, 7.0, 6.75, 6.5, 6.25, 6.25, 6.0]
-    geral_real = [3.7, 4.4, 4.7, 6.0, 5.8, 3.2, 3.9, 5.0, 3.0, 4.5, 4.6, 4.44]
-    geral_meta_acum = 6.94
+    def criar_grafico_tmr_df(titulo, df_ind, incluir_linha_tendencia=False, altura=285):
+        meses = df_ind["mes"].tolist()
+        metas = df_ind["meta"].tolist()
+        reais = df_ind["real"].tolist()
+        meta_acum = df_ind["meta_acum"].tolist()
+        ytd = df_ind["ytd"].tolist()
 
-    # 2. TMR DOA
-    doa_meta = [12, 12, 12, 12, 11.5, 11.5, 11.5, 11, 10.5, 10.5, 10.5, 10]
-    doa_real = [5.9, 7.7, 8.0, 10.5, 10.0, 5.0, 6.25, 9.0, 5.25, 7.6, 8.4, 7.6]
-    doa_meta_acum = 11.3
+        # Calcula teto dinâmico do eixo Y com folga de 20% para os números não cortarem
+        todos_vals = [v for v in (metas + reais + meta_acum + ytd) if v is not None and not pd.isna(v)]
+        y_max = max(todos_vals) * 1.22 if todos_vals else 10
 
-    # 3. TMR LABORATÓRIO
-    lab_meta = [3, 3, 3, 3, 3, 3, 2.5, 2.5, 2.5, 2.0, 2.0, 2.0]
-    lab_real = [1.5, 1.1, 1.3, 1.4, 1.6, 1.3, 1.5, 1.1, 0.8, 1.3, 0.9, 1.25]
-    lab_meta_acum = 2.6
-
-    def criar_grafico_tmr(titulo, metas, realizados, meta_acum_dez, y_max, incluir_linha_tendencia=False, altura=275):
         fig = go.Figure()
 
-        # Barra 1: Meta Mensal (Dourado/Bege claro)
+        # Barra 1: Meta Mensal
         fig.add_trace(go.Bar(
             name="Meta Mensal",
-            x=meses_hist,
+            x=meses,
             y=metas,
             marker_color="#F5D061",
-            text=[str(v).replace(".", ",") for v in metas],
+            text=[formatar_rotulo(v) for v in metas],
             textposition="outside",
             textfont=dict(color=COR_TEXTO_GERAL, size=10, weight="bold")
         ))
 
-        # Barra 2: Mensal Realizado (Azul Ciano / Azul Padrão)
+        # Barra 2: Mensal Realizado
         fig.add_trace(go.Bar(
             name="Mensal Realizado",
-            x=meses_hist,
-            y=realizados,
+            x=meses,
+            y=reais,
             marker_color="#00A8E8" if not st.session_state["tema_escuro"] else "#38BDF8",
-            text=[str(v).replace(".", ",") for v in realizados],
+            text=[formatar_rotulo(v) for v in reais],
             textposition="outside",
             textfont=dict(color=COR_TEXTO_GERAL, size=10, weight="bold")
         ))
 
-        # Barra 3: Meta Acumulado (apenas em dez./26 conforme layout original)
-        vals_meta_acum = [None]*11 + [meta_acum_dez]
-        fig.add_trace(go.Bar(
-            name="Meta Acumulado",
-            x=meses_hist,
-            y=vals_meta_acum,
-            marker_color="#B47B00",
-            text=[""]*11 + [str(meta_acum_dez).replace(".", ",")],
-            textposition="outside",
-            textfont=dict(color="#F5B800" if st.session_state["tema_escuro"] else "#854D0E", size=10, weight="bold")
-        ))
+        # Barra 3: Meta Acumulado (exibida apenas nos meses preenchidos na planilha)
+        if any(v is not None and not pd.isna(v) for v in meta_acum):
+            fig.add_trace(go.Bar(
+                name="Meta Acumulado",
+                x=meses,
+                y=meta_acum,
+                marker_color="#B47B00",
+                text=[formatar_rotulo(v) for v in meta_acum],
+                textposition="outside",
+                textfont=dict(color="#F5B800" if st.session_state["tema_escuro"] else "#854D0E", size=10, weight="bold")
+            ))
 
-        # Linha de tendência da Meta no gráfico Geral
+        # Barra 4: YTD (exibida se estiver preenchida na coluna E)
+        if any(v is not None and not pd.isna(v) for v in ytd):
+            fig.add_trace(go.Bar(
+                name="YTD",
+                x=meses,
+                y=ytd,
+                marker_color="#0284C7",
+                text=[formatar_rotulo(v) for v in ytd],
+                textposition="outside",
+                textfont=dict(color=COR_TEXTO_GERAL, size=10, weight="bold")
+            ))
+
         if incluir_linha_tendencia:
             fig.add_trace(go.Scatter(
                 name="Tendência Meta",
-                x=meses_hist,
+                x=meses,
                 y=metas,
                 mode="lines",
                 line=dict(color="#F87171", width=2.5),
@@ -451,9 +531,9 @@ if pagina == "Compromisso":
                 x=0.5, xanchor="center", y=0.96
             ),
             barmode="group",
-            bargap=0.22,
+            bargap=0.20,
             height=altura,
-            margin=dict(l=10, r=10, t=55, b=35),
+            margin=dict(l=10, r=10, t=58, b=35),
             plot_bgcolor=COR_PLOT_BG,
             paper_bgcolor=COR_PLOT_BG,
             yaxis=dict(
@@ -474,71 +554,64 @@ if pagina == "Compromisso":
         )
         return fig
 
-    # Bloco Superior: Diretrizes Estratégicas (Propósito, Conexão, Variáveis SMART e Reação)
-    def render_diretrizes():
-        c_dir1, c_dir2 = st.columns(2) if not is_mobile else (st.container(), st.container())
-        with c_dir1:
-            st.markdown("""
-                <div class="comp-box">
-                    <div class="comp-label">🎯 Propósito do GD de Serviços</div>
-                    Assegurar a estabilidade e o ritmo do fluxo de reparos e trocas em garantia, eliminando gargalos no Gemba para garantir a disponibilidade de equipamentos reparados e o cumprimento dos prazos prometidos aos clientes.
-                </div>
-                <div class="comp-box comp-box-gold">
-                    <div class="comp-label">🧭 Conexão Estratégica A3E#1 VALOR (Hoshin Kanri)</div>
-                    Reduzir o tempo médio de resolução (TMR) para os equipamentos em garantia no laboratório e casos de falha em produtos com menos de 7 dias de uso (DOA).
-                </div>
-            """, unsafe_allow_html=True)
-        with c_dir2:
-            st.markdown("""
-                <div class="comp-box comp-box-gold">
-                    <div class="comp-label">📊 Variáveis e Metrificação SMART</div>
-                    • Atingir o resultado em um TMR combinado (DOA+Laboratório) de <b>6 dias</b> em dez/26.<br>
-                    • Ter uma redução do tempo médio de resolução do DOA de <b>12 dias para 10 dias</b> até dez/26.<br>
-                    • Ter uma redução do tempo médio de consertos no laboratório de <b>3 para 2 dias</b> até dez/26.
-                </div>
-                <div class="comp-box comp-box-red">
-                    <div class="comp-label">⚡ Mecanismo de Reação</div>
-                    Contenção imediata de desvios via apontamentos, 3W e abertura de A3 para falhas reincidentes, acionando a Cadeia de Ajuda em caso de bloqueio.
-                </div>
-            """, unsafe_allow_html=True)
+    # Bloco Superior: Diretrizes Estratégicas
+    c_dir1, c_dir2 = st.columns(2) if not is_mobile else (st.container(), st.container())
+    with c_dir1:
+        st.markdown("""
+            <div class="comp-box">
+                <div class="comp-label">🎯 Propósito do GD de Serviços</div>
+                Assegurar a estabilidade e o ritmo do fluxo de reparos e trocas em garantia, eliminando gargalos no Gemba para garantir a disponibilidade de equipamentos reparados e o cumprimento dos prazos prometidos aos clientes.
+            </div>
+            <div class="comp-box comp-box-gold">
+                <div class="comp-label">🧭 Conexão Estratégica A3E#1 VALOR (Hoshin Kanri)</div>
+                Reduzir o tempo médio de resolução (TMR) para os equipamentos em garantia no laboratório e casos de falha em produtos com menos de 7 dias de uso (DOA).
+            </div>
+        """, unsafe_allow_html=True)
+    with c_dir2:
+        st.markdown("""
+            <div class="comp-box comp-box-gold">
+                <div class="comp-label">📊 Variáveis e Metrificação SMART</div>
+                • Atingir o resultado em um TMR combinado (DOA+Laboratório) de <b>6 dias</b> em dez/26.<br>
+                • Ter uma redução do tempo médio de resolução do DOA de <b>12 dias para 10 dias</b> até dez/26.<br>
+                • Ter uma redução do tempo médio de consertos no laboratório de <b>3 para 2 dias</b> até dez/26.
+            </div>
+            <div class="comp-box comp-box-red">
+                <div class="comp-label">⚡ Mecanismo de Reação</div>
+                Contenção imediata de desvios via apontamentos, 3W e abertura de A3 para falhas reincidentes, acionando a Cadeia de Ajuda em caso de bloqueio.
+            </div>
+        """, unsafe_allow_html=True)
 
-    # Bloco Inferior: Os 3 Gráficos de Histórico de Indicadores
-    def render_graficos_historico():
-        st.markdown('<div class="section-title">HISTÓRICO DE INDICADORES (TMR - DIAS)</div>', unsafe_allow_html=True)
+    st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+    st.markdown('<div class="section-title">HISTÓRICO DE INDICADORES (TMR - DIAS)</div>', unsafe_allow_html=True)
+
+    # Bloco Inferior: Os 3 Gráficos puxados da aba INDICADORES (A1:E45)
+    try:
+        blocos_ind = carregar_indicadores_a3()
+        df_geral = blocos_ind.get("GERAL")
+        df_doa = blocos_ind.get("DOA")
+        df_lab = blocos_ind.get("LAB")
+
         if is_mobile:
-            st.plotly_chart(
-                criar_grafico_tmr("1. TMR GERAL (DOA+LAB/2)", geral_meta, geral_real, geral_meta_acum, 9.2, True, altura=270),
-                use_container_width=True, key="hist_geral"
-            )
-            st.plotly_chart(
-                criar_grafico_tmr("2. TMR - DOA", doa_meta, doa_real, doa_meta_acum, 14.5, False, altura=270),
-                use_container_width=True, key="hist_doa"
-            )
-            st.plotly_chart(
-                criar_grafico_tmr("3. TMR - LABORATÓRIO", lab_meta, lab_real, lab_meta_acum, 3.8, False, altura=270),
-                use_container_width=True, key="hist_lab"
-            )
+            if df_geral is not None:
+                st.plotly_chart(criar_grafico_tmr_df("1. TMR GERAL (DOA+LAB/2)", df_geral, True, altura=270), use_container_width=True, key="hist_geral")
+            if df_doa is not None:
+                st.plotly_chart(criar_grafico_tmr_df("2. TMR - DOA", df_doa, False, altura=270), use_container_width=True, key="hist_doa")
+            if df_lab is not None:
+                st.plotly_chart(criar_grafico_tmr_df("3. TMR - LABORATÓRIO", df_lab, False, altura=270), use_container_width=True, key="hist_lab")
         else:
             g1, g2, g3 = st.columns(3)
             with g1:
-                st.plotly_chart(
-                    criar_grafico_tmr("1. TMR (Tempo médio de resolução - DIAS) GERAL (DOA+LAB/2)", geral_meta, geral_real, geral_meta_acum, 9.2, True, altura=285),
-                    use_container_width=True, key="hist_geral"
-                )
+                if df_geral is not None:
+                    st.plotly_chart(criar_grafico_tmr_df("1. TMR (Tempo médio de resolução - DIAS) GERAL (DOA+LAB/2)", df_geral, True, altura=285), use_container_width=True, key="hist_geral")
             with g2:
-                st.plotly_chart(
-                    criar_grafico_tmr("2. TMR (Tempo médio de resolução - DIAS) - DOA", doa_meta, doa_real, doa_meta_acum, 14.5, False, altura=285),
-                    use_container_width=True, key="hist_doa"
-                )
+                if df_doa is not None:
+                    st.plotly_chart(criar_grafico_tmr_df("2. TMR (Tempo médio de resolução - DIAS) - DOA", df_doa, False, altura=285), use_container_width=True, key="hist_doa")
             with g3:
-                st.plotly_chart(
-                    criar_grafico_tmr("3. TMR (Tempo médio de resolução - DIAS) LABORATÓRIO", lab_meta, lab_real, lab_meta_acum, 3.8, False, altura=285),
-                    use_container_width=True, key="hist_lab"
-                )
+                if df_lab is not None:
+                    st.plotly_chart(criar_grafico_tmr_df("3. TMR (Tempo médio de resolução - DIAS) LABORATÓRIO", df_lab, False, altura=285), use_container_width=True, key="hist_lab")
 
-    render_diretrizes()
-    st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-    render_graficos_historico()
+    except Exception as e:
+        st.error(f"Erro ao carregar a aba INDICADORES do A3: {e}")
 
 # ==========================================
 # PÁGINA 2: LABORATÓRIO
