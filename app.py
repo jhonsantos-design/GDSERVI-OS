@@ -398,29 +398,7 @@ elif pagina == "Laboratório":
 
         df_base["_atrasada"] = df_base.apply(verificar_atraso, axis=1)
 
-        # Barra de controles e filtro da lista de itens fora do prazo
-        bar_c1, bar_c2, bar_c3, bar_c4 = st.columns([1.6, 0.9, 1.0, 0.7])
-        
-        with bar_c2:
-            so_atrasadas = st.toggle("🚨 Apenas fora do prazo", value=False)
-            
-        with bar_c3:
-            # Filtro específico para escolher qual status atrasado visualizar
-            if col_situacao:
-                status_atrasados_disponiveis = sorted(
-                    df_base[df_base["_atrasada"]][col_situacao].dropna().unique().tolist()
-                )
-                opcoes_atraso = ["Filtrar atrasos: Todos"] + status_atrasados_disponiveis
-                sel_atraso_status = st.selectbox(
-                    "Filtro de atrasados",
-                    options=opcoes_atraso,
-                    label_visibility="collapsed",
-                    disabled=len(status_atrasados_disponiveis) == 0
-                )
-            else:
-                sel_atraso_status = "Filtrar atrasos: Todos"
-
-        # Aplica o filtro de fora do prazo se o toggle estiver ativo OU se um status específico atrasado foi escolhido
+                # Aplica o filtro de fora do prazo se o toggle estiver ativo OU se um status específico atrasado foi escolhido
         if sel_atraso_status != "Filtrar atrasos: Todos" and col_situacao:
             df_base = df_base[df_base["_atrasada"] & (df_base[col_situacao] == sel_atraso_status)]
         elif so_atrasadas:
