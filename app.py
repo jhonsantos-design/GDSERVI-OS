@@ -361,7 +361,6 @@ def carregar_matriz_responsabilidade():
 def renderizar_matriz_html(df_matriz):
     """Gera tabela HTML estilizada que exibe o texto completo da coluna de responsabilidade sem cortes."""
     colunas = list(df_matriz.columns)
-    # Identifica qual coluna descreve a responsabilidade (pelo nome ou pela maior média de caracteres)
     idx_desc = None
     for idx, col in enumerate(colunas):
         if any(k in col.lower() for k in ["responsabilidade", "descri", "atividade", "atribui", "papel", "função", "funcao"]):
@@ -580,7 +579,7 @@ if pagina == "Compromisso":
         val_fmt = val_fmt.rstrip("0").rstrip(".")
         return val_fmt.replace(".", ",")
 
-    def criar_grafico_tmr_df(titulo, df_ind, incluir_linha_tendencia=False, altura=385):
+    def criar_grafico_tmr_df(titulo, df_ind, incluir_linha_tendencia=False, altura=365):
         meses = df_ind["mes"].tolist()
         metas = df_ind["meta"].tolist()
         reais = df_ind["real"].tolist()
@@ -588,7 +587,22 @@ if pagina == "Compromisso":
         ytd = [v if (v is not None and not pd.isna(v) and v != 0) else None for v in df_ind["ytd"].tolist()]
 
         todos_vals = [v for v in (metas + reais + meta_acum + ytd) if v is not None and not pd.isna(v)]
-        y_max = max(todos_vals) * 1.38 if todos_vals else 10
+        y_max = max(todos_vals) * 1.28 if todos_vals else 10
+
+        # Avalia o status geral do gráfico (1 único rosto por gráfico com base no último mês realizado)
+        pares_validos = [
+            (m, r) for m, r in zip(metas, reais)
+            if m is not None and not pd.isna(m) and m > 0
+            and r is not None and not pd.isna(r) and r > 0
+        ]
+        meta_batida_geral = True
+        if pares_validos:
+            ultima_meta, ultimo_real = pares_validos[-1]
+            meta_batida_geral = ultimo_real <= ultima_meta
+
+        rosto_icone = "😊" if meta_batida_geral else "😟"
+        rosto_bg = "rgba(22, 163, 74, 0.16)" if meta_batida_geral else "rgba(220, 38, 38, 0.16)"
+        rosto_borda = "#16A34A" if meta_batida_geral else "#DC2626"
 
         fig = go.Figure()
 
@@ -607,7 +621,7 @@ if pagina == "Compromisso":
 
         # Barra 2: Mensal Realizado
         fig.add_trace(go.Bar(
-            name="Realizado (😊 = Meta batida)",
+            name="Realizado",
             x=meses,
             y=reais,
             marker=dict(color=COR_HIST_REAL_BAR, line=dict(color="#F5B800", width=0.8)),
@@ -617,31 +631,6 @@ if pagina == "Compromisso":
             cliponaxis=False,
             textfont=dict(color=COR_HIST_REAL_TXT, size=12, weight="bold")
         ))
-
-        # Rostinho feliz verde acima das barras onde Realizado <= Meta (meta batida)
-        x_feliz = []
-        y_feliz = []
-        for m_nome, v_meta, v_real in zip(meses, metas, reais):
-            if (
-                v_meta is not None and not pd.isna(v_meta) and v_meta > 0
-                and v_real is not None and not pd.isna(v_real) and v_real > 0
-                and v_real <= v_meta
-            ):
-                x_feliz.append(m_nome)
-                y_feliz.append(v_real + (y_max * 0.11))
-
-        if x_feliz:
-            fig.add_trace(go.Scatter(
-                name="Meta Batida",
-                x=x_feliz,
-                y=y_feliz,
-                mode="text",
-                text=["😊"] * len(x_feliz),
-                textposition="top center",
-                textfont=dict(size=15, color="#16A34A"),
-                showlegend=False,
-                hoverinfo="skip"
-            ))
 
         # Barra 3: Meta Acumulado
         if any(v is not None for v in meta_acum):
@@ -681,18 +670,32 @@ if pagina == "Compromisso":
                 showlegend=False
             ))
 
+        # Único rosto de status no canto superior direito do gráfico
+        fig.add_annotation(
+            text=rosto_icone,
+            xref="paper", yref="paper",
+            x=0.99, y=1.15,
+            xanchor="right", yanchor="top",
+            showarrow=False,
+            font=dict(size=24),
+            bgcolor=rosto_bg,
+            bordercolor=rosto_borda,
+            borderwidth=1.5,
+            borderpad=3
+        )
+
         fig.update_layout(
             title=dict(
                 text=f"<b>{titulo}</b>",
-                font=dict(size=14 if is_mobile else 15, color=COR_TEXTO_GERAL),
-                x=0.5, xanchor="center", y=0.97
+                font=dict(size=13 if is_mobile else 14, color=COR_TEXTO_GERAL),
+                x=0.45, xanchor="center", y=0.97
             ),
             barmode="group",
             bargap=0.14,
             bargroupgap=0.05,
             uniformtext=dict(minsize=11, mode="show"),
             height=altura,
-            margin=dict(l=12, r=12, t=70, b=36),
+            margin=dict(l=12, r=12, t=72, b=36),
             plot_bgcolor=COR_PLOT_BG,
             paper_bgcolor=COR_PLOT_BG,
             yaxis=dict(
@@ -707,7 +710,7 @@ if pagina == "Compromisso":
             legend=dict(
                 orientation="h",
                 yanchor="bottom", y=1.01,
-                xanchor="center", x=0.5,
+                xanchor="center", x=0.45,
                 font=dict(color=COR_TEXTO_GERAL, size=11, weight="bold")
             )
         )
@@ -757,7 +760,7 @@ if pagina == "Compromisso":
         elif is_mobile:
             for i, df_bloco in enumerate(blocos_ind[:3]):
                 st.plotly_chart(
-                    criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=360),
+                    criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=345),
                     use_container_width=True, key=f"hist_mob_{i}"
                 )
         else:
@@ -765,7 +768,7 @@ if pagina == "Compromisso":
             for i, df_bloco in enumerate(blocos_ind[:3]):
                 with colunas_graficos[i]:
                     st.plotly_chart(
-                        criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=385),
+                        criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=365),
                         use_container_width=True, key=f"hist_desk_{i}"
                     )
 
