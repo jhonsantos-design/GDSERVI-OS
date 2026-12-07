@@ -12,51 +12,58 @@ from streamlit_autorefresh import st_autorefresh
 # Configuração da página
 st.set_page_config(page_title="GD - SERVIÇOS", layout="wide", initial_sidebar_state="collapsed")
 
-# Inicializa o estado do tema antes de aplicar o CSS
 if "tema_escuro" not in st.session_state:
     st.session_state["tema_escuro"] = False
 
 # ==========================================
-# PALETA DE CORES DINÂMICA (CLARO VS ESCURO)
+# PALETA DE CORES CALIBRADA (ALTO CONTRASTE)
 # ==========================================
 if st.session_state["tema_escuro"]:
     COR_FUNDO_APP = "#0B1120"
-    COR_TEXTO_GERAL = "#F1F5F9"
+    COR_TEXTO_GERAL = "#F8FAFC"
+    COR_TEXTO_SECUNDARIO = "#CBD5E1"
     COR_CARD_FUNDO = "#1E293B"
     COR_CARD_BORDA = "#334155"
-    COR_KPI_TITULO = "#CBD5E1"
     COR_KPI_VALOR = "#F5B800"
     COR_PLOT_BG = "#1E293B"
-    COR_BARRA_PADRAO = "#38BDF8"
-    COR_BARRA_TEXTO = "#0F172A"
-    COR_BARRA_SELECIONADA = "#F5B800"
-    COR_CUSTO_TEXTO = "#F8FAFC"
+    COR_BARRA_PADRAO = "#38BDF8"       # Ciano claro
+    COR_TXT_DENTRO_PADRAO = "#030A26"  # Texto escuro sobre barra ciano
+    COR_BARRA_SELECIONADA = "#F5B800"  # Amarelo ouro
+    COR_TXT_DENTRO_SEL = "#030A26"     # Texto escuro sobre barra amarela
+    COR_CUSTO_BARRA = "#F5B800"
+    COR_CUSTO_TXT_FORA = "#F8FAFC"
     COR_ATRASO_BG = "#450A0A"
     COR_ATRASO_BORDA = "#991B1B"
     COR_ATRASO_TITULO = "#FCA5A5"
     COR_ATRASO_TEXTO = "#FECACA"
     COR_TABELA_ATRASO_BG = "#7F1D1D"
     COR_TABELA_ATRASO_TXT = "#FFFFFF"
+    COR_CONTROLE_BG = "#1E293B"
+    COR_CONTROLE_BORDA = "#475569"
 else:
-    COR_FUNDO_APP = "#FFFFFF"
-    COR_TEXTO_GERAL = "#1E293B"
+    COR_FUNDO_APP = "#F8FAFC"
+    COR_TEXTO_GERAL = "#0F172A"
+    COR_TEXTO_SECUNDARIO = "#334155"
     COR_CARD_FUNDO = "#FFFFFF"
-    COR_CARD_BORDA = "#E0E0E0"
-    COR_KPI_TITULO = "#333333"
+    COR_CARD_BORDA = "#CBD5E1"
     COR_KPI_VALOR = "#030A26"
     COR_PLOT_BG = "#FFFFFF"
-    COR_BARRA_PADRAO = "#030A26"
-    COR_BARRA_TEXTO = "#FFFFFF"
-    COR_BARRA_SELECIONADA = "#F5B800"
-    COR_CUSTO_TEXTO = "#030A26"
-    COR_ATRASO_BG = "#FFEBEE"
-    COR_ATRASO_BORDA = "#FFCDD2"
-    COR_ATRASO_TITULO = "#B71C1C"
-    COR_ATRASO_TEXTO = "#7F0000"
-    COR_TABELA_ATRASO_BG = "#FFCDD2"
-    COR_TABELA_ATRASO_TXT = "#7F0000"
+    COR_BARRA_PADRAO = "#030A26"       # Azul marinho profundo
+    COR_TXT_DENTRO_PADRAO = "#FFFFFF"  # Texto branco puro sobre barra azul marinho
+    COR_BARRA_SELECIONADA = "#F5B800"  # Amarelo ouro
+    COR_TXT_DENTRO_SEL = "#030A26"     # Texto escuro sobre barra amarela
+    COR_CUSTO_BARRA = "#F5B800"
+    COR_CUSTO_TXT_FORA = "#0F172A"
+    COR_ATRASO_BG = "#FEF2F2"
+    COR_ATRASO_BORDA = "#FECACA"
+    COR_ATRASO_TITULO = "#B91C1C"
+    COR_ATRASO_TEXTO = "#7F1D1D"
+    COR_TABELA_ATRASO_BG = "#FEE2E2"
+    COR_TABELA_ATRASO_TXT = "#7F1D1D"
+    COR_CONTROLE_BG = "#FFFFFF"
+    COR_CONTROLE_BORDA = "#CBD5E1"
 
-# Estilo CSS otimizado para TV + Tema Dinâmico
+# Estilo CSS sem conflitos de contraste
 st.markdown(f"""
     <style>
     .stApp {{
@@ -72,8 +79,35 @@ st.markdown(f"""
     [data-testid="collapsedControl"], header[data-testid="stHeader"] {{
         display: none;
     }}
-    .stMarkdown, p, label, .stCaption {{
-        color: {COR_TEXTO_GERAL} !important;
+    /* Títulos e textos gerais sem sobrescrever botões internos */
+    h1, h2, h3, .section-title {{
+        color: {COR_TEXTO_GERAL};
+    }}
+    .section-title {{
+        font-size: 14px;
+        font-weight: 700;
+        margin-bottom: 4px;
+        letter-spacing: 0.3px;
+    }}
+    /* Corrige cor do texto nos toggles e labels */
+    [data-testid="stWidgetLabel"] p {{
+        color: {COR_TEXTO_GERAL};
+        font-weight: 600;
+    }}
+    /* Estilo do menu horizontal (segmented_control) */
+    [data-baseweb="button-group"] button {{
+        background-color: {COR_CONTROLE_BG};
+        color: {COR_TEXTO_GERAL};
+        border-color: {COR_CONTROLE_BORDA};
+    }}
+    [data-baseweb="button-group"] button[aria-checked="true"] {{
+        background-color: #030A26 !important;
+        color: #F5B800 !important;
+        border-color: #F5B800 !important;
+        font-weight: bold;
+    }}
+    [data-baseweb="button-group"] button[aria-checked="true"] p {{
+        color: #F5B800 !important;
     }}
     .top-navbar {{
         background-color: #030A26;
@@ -102,12 +136,12 @@ st.markdown(f"""
         padding: 12px;
         text-align: center;
         background-color: {COR_CARD_FUNDO};
-        box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+        box-shadow: 0 2px 4px rgba(0,0,0,0.06);
     }}
     .kpi-title {{
-        font-size: 15px;
+        font-size: 14px;
         font-weight: bold;
-        color: {COR_KPI_TITULO};
+        color: {COR_TEXTO_SECUNDARIO};
     }}
     .kpi-value {{
         font-size: 56px;
@@ -307,7 +341,7 @@ elif pagina == "Laboratório":
             st.session_state["filtro_os"]
         ] if v is not None]
         if filtros_ativos:
-            st.markdown(f"🔍 **Filtros ativos:** `{'` | `'.join([str(f) for f in filtros_ativos])}`")
+            st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold;'>🔍 Filtros ativos: {' | '.join([str(f) for f in filtros_ativos])}</span>", unsafe_allow_html=True)
     with bar_c2:
         so_atrasadas = st.toggle("🚨 Apenas fora do prazo", value=False)
     with bar_c3:
@@ -375,7 +409,7 @@ elif pagina == "Laboratório":
         top_c1, top_c2, top_c3 = st.columns([1.05, 0.8, 2.15])
 
         with top_c1:
-            st.markdown("**OS - POR SITUAÇÃO**")
+            st.markdown('<div class="section-title">OS - POR SITUAÇÃO</div>', unsafe_allow_html=True)
             if col_situacao:
                 df_g_sit = filtrar_exceto("filtro_sit")
                 cont_sit = df_g_sit[col_situacao].value_counts().reset_index()
@@ -386,17 +420,24 @@ elif pagina == "Laboratório":
                     COR_BARRA_SELECIONADA if val == st.session_state["filtro_sit"] else COR_BARRA_PADRAO
                     for val in cont_sit["Situação"]
                 ]
+                cores_txt_sit = [
+                    COR_TXT_DENTRO_SEL if val == st.session_state["filtro_sit"] else COR_TXT_DENTRO_PADRAO
+                    for val in cont_sit["Situação"]
+                ]
                 
                 fig_sit = px.bar(cont_sit, x="Quantidade", y="Situação", orientation="h", text="Quantidade")
                 fig_sit.update_traces(
-                    marker_color=cores_sit, textposition="inside",
-                    textfont_color=["#030A26" if c == COR_BARRA_SELECIONADA else COR_BARRA_TEXTO for c in cores_sit]
+                    marker_color=cores_sit,
+                    textposition="auto",
+                    insidetextfont=dict(color=cores_txt_sit, weight="bold"),
+                    outsidetextfont=dict(color=COR_TEXTO_GERAL, weight="bold")
                 )
                 fig_sit.update_layout(
-                    height=300, margin=dict(l=0, r=10, t=5, b=5),
+                    height=300, margin=dict(l=0, r=25, t=5, b=5),
                     xaxis_visible=False, yaxis_title=None,
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=12)),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG,
-                    font_color=COR_TEXTO_GERAL, clickmode="event+select"
+                    clickmode="event+select"
                 )
                 evento_sit = st.plotly_chart(fig_sit, use_container_width=True, on_select="rerun", key="chart_sit")
                 if evento_sit and evento_sit.selection.points:
@@ -422,7 +463,7 @@ elif pagina == "Laboratório":
                 </div>
                 """
             else:
-                cor_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#2E7D32"
+                cor_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
                 detalhe_html = f'<div style="color: {cor_ok}; font-weight: bold; font-size: 13px; margin-top: 8px;">✅ Nenhuma OS atrasada</div>'
 
             st.markdown(f"""
@@ -434,7 +475,7 @@ elif pagina == "Laboratório":
             """, unsafe_allow_html=True)
 
         with top_c3:
-            st.markdown("**DETALHAMENTO DAS OS**")
+            st.markdown('<div class="section-title">DETALHAMENTO DAS OS</div>', unsafe_allow_html=True)
             cols_desejadas = [col_num, col_emissao, "Dias", col_situacao, col_custo, col_modelo, "Problemas", "Liberação"]
             cols_existentes = [c for c in cols_desejadas if c and c in df_filtrado.columns]
             
@@ -463,7 +504,7 @@ elif pagina == "Laboratório":
         bot_c1, bot_c2, bot_c3 = st.columns([1.05, 1.45, 1.3])
 
         with bot_c1:
-            st.markdown("**OS - TIPO DE CUSTO**")
+            st.markdown('<div class="section-title">OS - TIPO DE CUSTO</div>', unsafe_allow_html=True)
             if col_custo:
                 df_g_custo = filtrar_exceto("filtro_custo")
                 cont_custo = df_g_custo[col_custo].value_counts().reset_index()
@@ -471,17 +512,22 @@ elif pagina == "Laboratório":
                 cont_custo = cont_custo.sort_values("Quantidade", ascending=True)
 
                 cores_custo = [
-                    "#38BDF8" if val == st.session_state["filtro_custo"] else "#F5B800"
+                    "#38BDF8" if val == st.session_state["filtro_custo"] else COR_CUSTO_BARRA
                     for val in cont_custo["Tipo de Custo"]
                 ]
 
                 fig_custo = px.bar(cont_custo, x="Quantidade", y="Tipo de Custo", orientation="h", text="Quantidade")
-                fig_custo.update_traces(marker_color=cores_custo, textposition="outside", textfont_color=COR_CUSTO_TEXTO)
+                fig_custo.update_traces(
+                    marker_color=cores_custo,
+                    textposition="outside",
+                    outsidetextfont=dict(color=COR_CUSTO_TXT_FORA, weight="bold")
+                )
                 fig_custo.update_layout(
-                    height=315, margin=dict(l=0, r=30, t=5, b=5),
+                    height=315, margin=dict(l=0, r=35, t=5, b=5),
                     xaxis_visible=False, yaxis_title=None,
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=12)),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG,
-                    font_color=COR_TEXTO_GERAL, clickmode="event+select"
+                    clickmode="event+select"
                 )
                 ev_custo = st.plotly_chart(fig_custo, use_container_width=True, on_select="rerun", key="chart_custo")
                 if ev_custo and ev_custo.selection.points:
@@ -490,7 +536,7 @@ elif pagina == "Laboratório":
                     st.rerun()
 
         with bot_c2:
-            st.markdown("**OS - POR MODELO DE PRODUTO**")
+            st.markdown('<div class="section-title">OS - POR MODELO DE PRODUTO</div>', unsafe_allow_html=True)
             if col_modelo:
                 df_g_mod = filtrar_exceto("filtro_mod")
                 cont_mod = df_g_mod[col_modelo].value_counts().head(10).reset_index()
@@ -501,17 +547,24 @@ elif pagina == "Laboratório":
                     COR_BARRA_SELECIONADA if val == st.session_state["filtro_mod"] else COR_BARRA_PADRAO
                     for val in cont_mod["Modelo"]
                 ]
+                cores_txt_mod = [
+                    COR_TXT_DENTRO_SEL if val == st.session_state["filtro_mod"] else COR_TXT_DENTRO_PADRAO
+                    for val in cont_mod["Modelo"]
+                ]
 
                 fig_mod = px.bar(cont_mod, x="Quantidade", y="Modelo", orientation="h", text="Quantidade")
                 fig_mod.update_traces(
-                    marker_color=cores_mod, textposition="inside",
-                    textfont_color=["#030A26" if c == COR_BARRA_SELECIONADA else COR_BARRA_TEXTO for c in cores_mod]
+                    marker_color=cores_mod,
+                    textposition="auto",
+                    insidetextfont=dict(color=cores_txt_mod, weight="bold"),
+                    outsidetextfont=dict(color=COR_TEXTO_GERAL, weight="bold")
                 )
                 fig_mod.update_layout(
-                    height=315, margin=dict(l=0, r=10, t=5, b=5),
+                    height=315, margin=dict(l=0, r=25, t=5, b=5),
                     xaxis_visible=False, yaxis_title=None,
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=11)),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG,
-                    font_color=COR_TEXTO_GERAL, clickmode="event+select"
+                    clickmode="event+select"
                 )
                 ev_mod = st.plotly_chart(fig_mod, use_container_width=True, on_select="rerun", key="chart_mod")
                 if ev_mod and ev_mod.selection.points:
@@ -520,7 +573,7 @@ elif pagina == "Laboratório":
                     st.rerun()
 
         with bot_c3:
-            st.markdown("**OS - POR CLIENTE**")
+            st.markdown('<div class="section-title">OS - POR CLIENTE</div>', unsafe_allow_html=True)
             if col_cliente:
                 df_g_cli = filtrar_exceto("filtro_cli")
                 cont_cli = df_g_cli[col_cliente].value_counts().head(10).reset_index()
@@ -531,12 +584,14 @@ elif pagina == "Laboratório":
                     cont_cli, values="Quantidade", names="Cliente", hole=0.45,
                     color_discrete_sequence=paleta_rosca
                 )
-                fig_cli.update_traces(textinfo="value", textfont_size=14)
+                fig_cli.update_traces(textinfo="value", textfont_size=13, textfont_weight="bold")
                 fig_cli.update_layout(
                     height=315, margin=dict(l=0, r=0, t=5, b=5),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG,
-                    font_color=COR_TEXTO_GERAL,
-                    legend=dict(orientation="v", yanchor="middle", y=0.5, xanchor="left", x=1.0),
+                    legend=dict(
+                        orientation="v", yanchor="middle", y=0.5, xanchor="left", x=1.0,
+                        font=dict(color=COR_TEXTO_GERAL, size=11)
+                    ),
                     clickmode="event+select"
                 )
                 ev_cli = st.plotly_chart(fig_cli, use_container_width=True, on_select="rerun", key="chart_cli")
