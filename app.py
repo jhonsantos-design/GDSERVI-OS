@@ -237,7 +237,7 @@ st.markdown(f"""
         border-bottom: 1px dashed {COR_ATRASO_BORDA};
         padding: 2px 4px;
     }}
-    /* Tabela HTML customizada da Matriz de Responsabilidade (todas as colunas + quebra de linha) */
+    /* Tabela HTML customizada da Matriz de Responsabilidade */
     .matriz-wrapper {{
         width: 100%;
         overflow-x: auto;
@@ -298,6 +298,15 @@ st.markdown(f"""
         border-radius: 4px;
         text-align: center;
     }}
+    .matriz-celula-asterisco {{
+        background-color: #991B1B !important;
+        color: #FFFFFF !important;
+        font-weight: 900 !important;
+        text-align: center !important;
+        vertical-align: middle !important;
+        font-size: 16px !important;
+        border: 1px solid #EF4444 !important;
+    }}
     </style>
 """, unsafe_allow_html=True)
 
@@ -316,6 +325,23 @@ GIDS_ABAS = {
     "RECLAMACOES": "",
     "MATRIZ": "",
 }
+
+def limpar_celula_texto(valor):
+    """Remove o '.0' de números inteiros lidos como float e trata valores nulos."""
+    if valor is None or pd.isna(valor):
+        return ""
+    if isinstance(valor, (int, np.integer)):
+        return str(valor)
+    if isinstance(valor, (float, np.floating)):
+        if valor.is_integer():
+            return str(int(valor))
+        return str(valor)
+    texto = str(valor).strip()
+    if texto.lower() in ["nan", "none", "<na>"]:
+        return ""
+    # Remove '.0' ao final de strings puramente numéricas (ex: "12.0" -> "12")
+    texto = re.sub(r"^(\-?\d+)\.0$", r"\1", texto)
+    return texto
 
 @st.cache_data(ttl=180)
 def carregar_aba(chave_aba):
@@ -347,7 +373,7 @@ def carregar_aba(chave_aba):
 
 @st.cache_data(ttl=180)
 def carregar_matriz_responsabilidade():
-    """Carrega todas as colunas da aba MATRIZ DE RESPONSABILIDADE sem omitir nenhuma coluna."""
+    """Carrega todas as colunas da aba MATRIZ DE RESPONSABILIDADE removendo '.0' dos números."""
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
@@ -360,19 +386,17 @@ def carregar_matriz_responsabilidade():
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
         conteudo = response.read().decode("utf-8", errors="replace")
 
-    df_raw = pd.read_csv(io.StringIO(conteudo), header=None)
-    # Remove apenas linhas totalmente em branco, preservando TODAS as colunas
+    df_raw = pd.read_csv(io.StringIO(conteudo), header=None, dtype=str)
     df_raw = df_raw.dropna(how="all").reset_index(drop=True)
 
-    # Identifica a primeira linha não vazia como cabeçalho
-    cabecalho = [str(v).strip() if pd.notna(v) else "" for v in df_raw.iloc[0]]
+    cabecalho = [limpar_celula_texto(v) for v in df_raw.iloc[0]]
     df_dados = df_raw.iloc[1:].copy().reset_index(drop=True)
     df_dados.columns = cabecalho
-    df_dados = df_dados.fillna("")
+    df_dados = df_dados.map(limpar_celula_texto)
     return df_dados
 
 def renderizar_matriz_html(df_matriz):
-    """Gera tabela HTML estilizada exibindo todas as colunas e o texto completo sem cortes."""
+    """Gera tabela HTML estilizada: remove '.0', exibe todas as colunas e destaca '*' em vermelho."""
     colunas = list(df_matriz.columns)
     idx_desc = None
     for idx, col in enumerate(colunas):
@@ -383,14 +407,16 @@ def renderizar_matriz_html(df_matriz):
         comprimentos = [df_matriz.iloc[:, i].astype(str).str.len().mean() for i in range(len(colunas))]
         idx_desc = int(np.argmax(comprimentos))
 
-    ths = "".join([f"<th>{html.escape(str(c))}</th>" for c in colunas])
+    ths = "".join([f"<th>{html.escape(limpar_celula_texto(c))}</th>" for c in colunas])
     linhas_html = []
     for _, row in df_matriz.iterrows():
         tds = []
         for idx in range(len(colunas)):
-            texto_bruto = str(row.iloc[idx]).strip()
+            texto_bruto = limpar_celula_texto(row.iloc[idx])
             texto_seguro = html.escape(texto_bruto).replace("\n", "<br>")
-            if idx == 0:
+            if texto_bruto == "*" or "*" in texto_bruto and len(texto_bruto) <= 3:
+                tds.append(f'<td class="matriz-celula-asterisco">{texto_seguro}</td>')
+            elif idx == 0:
                 tds.append(f'<td class="matriz-col-papel">{texto_seguro}</td>')
             elif idx == idx_desc:
                 tds.append(f'<td class="matriz-col-desc">{texto_seguro}</td>')
@@ -789,7 +815,7 @@ if pagina == "Compromisso":
     st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
     st.markdown('<div class="section-title">MATRIZ DE RESPONSABILIDADE (PAPÉIS & RESPONSABILIDADES)</div>', unsafe_allow_html=True)
 
-    # Bloco 3: Tabela MATRIZ DE RESPONSABILIDADE mostrando todas as colunas e texto completo
+    # Bloco 3: Tabela MATRIZ DE RESPONSABILIDADE mostrando todas as colunas, sem '.0' e '*' em vermelho
     try:
         df_matriz = carregar_matriz_responsabilidade()
         renderizar_matriz_html(df_matriz)
@@ -955,6 +981,7 @@ elif pagina == "Laboratório":
                 cols_existentes = [c for c in df_filtrado.columns if not str(c).startswith("_")]
             
             df_exibir = df_filtrado[cols_existentes].copy().reset_index(drop=True)
+            df_exibir = df_exibir.map(limpar_celula_texto)
             atrasos_idx = df_filtrado["_atrasada"].reset_index(drop=True)
 
             def estilizar_linhas(row):
