@@ -3,6 +3,7 @@ import pandas as pd
 import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
+import html
 import re
 import urllib.request
 import urllib.parse
@@ -51,7 +52,6 @@ if st.session_state["tema_escuro"]:
     COR_TABELA_ATRASO_TXT = "#FFFFFF"
     COR_CONTROLE_BG = "#1E293B"
     COR_CONTROLE_BORDA = "#475569"
-    # Cores específicas para os gráficos de Histórico (Modo Escuro)
     COR_HIST_META_BAR = "#F5B800"
     COR_HIST_META_TXT = "#F5B800"
     COR_HIST_REAL_BAR = "#38BDF8"
@@ -84,7 +84,6 @@ else:
     COR_TABELA_ATRASO_TXT = "#FFFFFF"
     COR_CONTROLE_BG = "#FFFFFF"
     COR_CONTROLE_BORDA = "#CBD5E1"
-    # Cores específicas para os gráficos de Histórico (Modo Claro - Padrão #030A26 e #F5B800)
     COR_HIST_META_BAR = "#F5B800"
     COR_HIST_META_TXT = "#92400E"
     COR_HIST_REAL_BAR = "#030A26"
@@ -238,6 +237,68 @@ st.markdown(f"""
         border-bottom: 1px dashed {COR_ATRASO_BORDA};
         padding: 2px 4px;
     }}
+    /* Tabela HTML customizada da Matriz de Responsabilidade (quebra de linha sem cortes) */
+    .matriz-wrapper {{
+        width: 100%;
+        overflow-x: auto;
+        border: 2px solid #030A26;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }}
+    .matriz-table {{
+        width: 100%;
+        border-collapse: collapse;
+        font-size: {"12px" if is_mobile else "13px"};
+        background-color: #030A26;
+        color: #FFFFFF;
+    }}
+    .matriz-table th {{
+        background-color: #030A26;
+        color: #F5B800;
+        font-weight: 800;
+        text-align: left;
+        padding: 10px 12px;
+        border-bottom: 2px solid #F5B800;
+        border-right: 1px solid #1E293B;
+        white-space: nowrap;
+    }}
+    .matriz-table td {{
+        padding: 9px 12px;
+        border-bottom: 1px solid #1E293B;
+        border-right: 1px solid #1E293B;
+        vertical-align: top;
+        line-height: 1.45;
+        white-space: normal;
+        word-wrap: break-word;
+    }}
+    .matriz-table tr:nth-child(even) td {{
+        background-color: #0A153A;
+    }}
+    .matriz-table tr:nth-child(odd) td {{
+        background-color: #030A26;
+    }}
+    .matriz-col-papel {{
+        color: #F5B800;
+        font-weight: 700;
+        min-width: 150px;
+        width: 18%;
+    }}
+    .matriz-col-desc {{
+        color: #F8FAFC;
+        min-width: 300px;
+        width: 48%;
+        white-space: normal !important;
+    }}
+    .matriz-badge-raci {{
+        display: inline-block;
+        background-color: #14532D;
+        color: #4ADE80;
+        border: 1px solid #22C55E;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 4px;
+        text-align: center;
+    }}
     </style>
 """, unsafe_allow_html=True)
 
@@ -289,16 +350,54 @@ def carregar_aba(chave_aba):
 def carregar_matriz_responsabilidade():
     """Carrega e limpa a aba MATRIZ DE RESPONSABILIDADE da planilha Base dados GD rev2."""
     df = carregar_aba("MATRIZ").copy()
-    # Remove linhas e colunas completamente vazias
     df = df.dropna(how="all").dropna(axis=1, how="all")
-    # Renomeia eventuais colunas sem título ('Unnamed: X') para vazio limpo
     df.columns = [
         "" if str(c).startswith("Unnamed:") else str(c).strip()
         for c in df.columns
     ]
-    # Substitui NaN por string vazia para visualização limpa na tabela
     df = df.fillna("")
     return df.reset_index(drop=True)
+
+def renderizar_matriz_html(df_matriz):
+    """Gera tabela HTML estilizada que exibe o texto completo da coluna de responsabilidade sem cortes."""
+    colunas = list(df_matriz.columns)
+    # Identifica qual coluna descreve a responsabilidade (pelo nome ou pela maior média de caracteres)
+    idx_desc = None
+    for idx, col in enumerate(colunas):
+        if any(k in col.lower() for k in ["responsabilidade", "descri", "atividade", "atribui", "papel", "função", "funcao"]):
+            if idx > 0:
+                idx_desc = idx
+                break
+    if idx_desc is None and len(colunas) > 1:
+        comprimentos = [df_matriz[c].astype(str).str.len().mean() for c in colunas]
+        idx_desc = int(np.argmax(comprimentos))
+
+    ths = "".join([f"<th>{html.escape(str(c))}</th>" for c in colunas])
+    linhas_html = []
+    for _, row in df_matriz.iterrows():
+        tds = []
+        for idx, val in enumerate(row):
+            texto_bruto = str(val).strip()
+            texto_seguro = html.escape(texto_bruto).replace("\n", "<br>")
+            if idx == 0:
+                tds.append(f'<td class="matriz-col-papel">{texto_seguro}</td>')
+            elif idx == idx_desc:
+                tds.append(f'<td class="matriz-col-desc">{texto_seguro}</td>')
+            elif texto_bruto.upper() in ["R", "A", "C", "I", "RESPONSÁVEL", "APROVADOR"]:
+                tds.append(f'<td style="text-align:center;"><span class="matriz-badge-raci">{texto_seguro}</span></td>')
+            else:
+                tds.append(f"<td>{texto_seguro}</td>")
+        linhas_html.append(f"<tr>{''.join(tds)}</tr>")
+
+    tabela_html = f"""
+    <div class="matriz-wrapper">
+        <table class="matriz-table">
+            <thead><tr>{ths}</tr></thead>
+            <tbody>{''.join(linhas_html)}</tbody>
+        </table>
+    </div>
+    """
+    st.markdown(tabela_html, unsafe_allow_html=True)
 
 def converter_numero_pt(valor):
     if pd.isna(valor):
@@ -481,7 +580,7 @@ if pagina == "Compromisso":
         val_fmt = val_fmt.rstrip("0").rstrip(".")
         return val_fmt.replace(".", ",")
 
-    def criar_grafico_tmr_df(titulo, df_ind, incluir_linha_tendencia=False, altura=365):
+    def criar_grafico_tmr_df(titulo, df_ind, incluir_linha_tendencia=False, altura=385):
         meses = df_ind["mes"].tolist()
         metas = df_ind["meta"].tolist()
         reais = df_ind["real"].tolist()
@@ -489,7 +588,7 @@ if pagina == "Compromisso":
         ytd = [v if (v is not None and not pd.isna(v) and v != 0) else None for v in df_ind["ytd"].tolist()]
 
         todos_vals = [v for v in (metas + reais + meta_acum + ytd) if v is not None and not pd.isna(v)]
-        y_max = max(todos_vals) * 1.28 if todos_vals else 10
+        y_max = max(todos_vals) * 1.38 if todos_vals else 10
 
         fig = go.Figure()
 
@@ -508,7 +607,7 @@ if pagina == "Compromisso":
 
         # Barra 2: Mensal Realizado
         fig.add_trace(go.Bar(
-            name="Realizado",
+            name="Realizado (😊 = Meta batida)",
             x=meses,
             y=reais,
             marker=dict(color=COR_HIST_REAL_BAR, line=dict(color="#F5B800", width=0.8)),
@@ -518,6 +617,31 @@ if pagina == "Compromisso":
             cliponaxis=False,
             textfont=dict(color=COR_HIST_REAL_TXT, size=12, weight="bold")
         ))
+
+        # Rostinho feliz verde acima das barras onde Realizado <= Meta (meta batida)
+        x_feliz = []
+        y_feliz = []
+        for m_nome, v_meta, v_real in zip(meses, metas, reais):
+            if (
+                v_meta is not None and not pd.isna(v_meta) and v_meta > 0
+                and v_real is not None and not pd.isna(v_real) and v_real > 0
+                and v_real <= v_meta
+            ):
+                x_feliz.append(m_nome)
+                y_feliz.append(v_real + (y_max * 0.11))
+
+        if x_feliz:
+            fig.add_trace(go.Scatter(
+                name="Meta Batida",
+                x=x_feliz,
+                y=y_feliz,
+                mode="text",
+                text=["😊"] * len(x_feliz),
+                textposition="top center",
+                textfont=dict(size=15, color="#16A34A"),
+                showlegend=False,
+                hoverinfo="skip"
+            ))
 
         # Barra 3: Meta Acumulado
         if any(v is not None for v in meta_acum):
@@ -568,7 +692,7 @@ if pagina == "Compromisso":
             bargroupgap=0.05,
             uniformtext=dict(minsize=11, mode="show"),
             height=altura,
-            margin=dict(l=12, r=12, t=68, b=36),
+            margin=dict(l=12, r=12, t=70, b=36),
             plot_bgcolor=COR_PLOT_BG,
             paper_bgcolor=COR_PLOT_BG,
             yaxis=dict(
@@ -584,7 +708,7 @@ if pagina == "Compromisso":
                 orientation="h",
                 yanchor="bottom", y=1.01,
                 xanchor="center", x=0.5,
-                font=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
+                font=dict(color=COR_TEXTO_GERAL, size=11, weight="bold")
             )
         )
         return fig
@@ -633,7 +757,7 @@ if pagina == "Compromisso":
         elif is_mobile:
             for i, df_bloco in enumerate(blocos_ind[:3]):
                 st.plotly_chart(
-                    criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=340),
+                    criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=360),
                     use_container_width=True, key=f"hist_mob_{i}"
                 )
         else:
@@ -641,7 +765,7 @@ if pagina == "Compromisso":
             for i, df_bloco in enumerate(blocos_ind[:3]):
                 with colunas_graficos[i]:
                     st.plotly_chart(
-                        criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=365),
+                        criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=385),
                         use_container_width=True, key=f"hist_desk_{i}"
                     )
 
@@ -651,38 +775,10 @@ if pagina == "Compromisso":
     st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
     st.markdown('<div class="section-title">MATRIZ DE RESPONSABILIDADE (PAPÉIS & RESPONSABILIDADES)</div>', unsafe_allow_html=True)
 
-    # Bloco 3: Tabela MATRIZ DE RESPONSABILIDADE da planilha Base dados GD rev2
+    # Bloco 3: Tabela MATRIZ DE RESPONSABILIDADE com quebra de linha completa
     try:
         df_matriz = carregar_matriz_responsabilidade()
-
-        def estilizar_matriz(row):
-            bg_linha = "#030A26" if row.name % 2 == 0 else "#0A153A"
-            estilos = []
-            for idx, val in enumerate(row):
-                txt = str(val).strip().upper()
-                if idx == 0:
-                    estilos.append(f"background-color: {bg_linha}; color: #F5B800; font-weight: bold;")
-                elif txt in ["R", "A", "RESPONSÁVEL", "APROVADOR"]:
-                    estilos.append(f"background-color: {bg_linha}; color: #4ADE80; font-weight: bold;")
-                else:
-                    estilos.append(f"background-color: {bg_linha}; color: #FFFFFF;")
-            return estilos
-
-        styler_matriz = (
-            df_matriz.style
-            .apply(estilizar_matriz, axis=1)
-            .set_table_styles([
-                {"selector": "th", "props": [("background-color", "#030A26"), ("color", "#F5B800"), ("font-weight", "bold")]}
-            ])
-        )
-
-        altura_matriz = min(460, max(220, (len(df_matriz) + 1) * 36))
-        st.dataframe(
-            styler_matriz,
-            height=altura_matriz,
-            use_container_width=True,
-            hide_index=True
-        )
+        renderizar_matriz_html(df_matriz)
     except Exception as e:
         st.error(f"Erro ao carregar a aba MATRIZ DE RESPONSABILIDADE: {e}")
 
