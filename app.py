@@ -237,7 +237,7 @@ st.markdown(f"""
         border-bottom: 1px dashed {COR_ATRASO_BORDA};
         padding: 2px 4px;
     }}
-    /* Tabela HTML customizada da Matriz de Responsabilidade (quebra de linha sem cortes) */
+    /* Tabela HTML customizada da Matriz de Responsabilidade (todas as colunas + quebra de linha) */
     .matriz-wrapper {{
         width: 100%;
         overflow-x: auto;
@@ -257,13 +257,14 @@ st.markdown(f"""
         color: #F5B800;
         font-weight: 800;
         text-align: left;
-        padding: 10px 12px;
+        padding: 10px 10px;
         border-bottom: 2px solid #F5B800;
         border-right: 1px solid #1E293B;
-        white-space: nowrap;
+        white-space: normal;
+        vertical-align: bottom;
     }}
     .matriz-table td {{
-        padding: 9px 12px;
+        padding: 9px 10px;
         border-bottom: 1px solid #1E293B;
         border-right: 1px solid #1E293B;
         vertical-align: top;
@@ -280,13 +281,11 @@ st.markdown(f"""
     .matriz-col-papel {{
         color: #F5B800;
         font-weight: 700;
-        min-width: 150px;
-        width: 18%;
+        min-width: 140px;
     }}
     .matriz-col-desc {{
         color: #F8FAFC;
-        min-width: 300px;
-        width: 48%;
+        min-width: 280px;
         white-space: normal !important;
     }}
     .matriz-badge-raci {{
@@ -348,41 +347,54 @@ def carregar_aba(chave_aba):
 
 @st.cache_data(ttl=180)
 def carregar_matriz_responsabilidade():
-    """Carrega e limpa a aba MATRIZ DE RESPONSABILIDADE da planilha Base dados GD rev2."""
-    df = carregar_aba("MATRIZ").copy()
-    df = df.dropna(how="all").dropna(axis=1, how="all")
-    df.columns = [
-        "" if str(c).startswith("Unnamed:") else str(c).strip()
-        for c in df.columns
-    ]
-    df = df.fillna("")
-    return df.reset_index(drop=True)
+    """Carrega todas as colunas da aba MATRIZ DE RESPONSABILIDADE sem omitir nenhuma coluna."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+
+    nome_real = NOMES_ABAS["MATRIZ"]
+    aba_encoded = urllib.parse.quote(nome_real)
+    url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
+
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
+        conteudo = response.read().decode("utf-8", errors="replace")
+
+    df_raw = pd.read_csv(io.StringIO(conteudo), header=None)
+    # Remove apenas linhas totalmente em branco, preservando TODAS as colunas
+    df_raw = df_raw.dropna(how="all").reset_index(drop=True)
+
+    # Identifica a primeira linha não vazia como cabeçalho
+    cabecalho = [str(v).strip() if pd.notna(v) else "" for v in df_raw.iloc[0]]
+    df_dados = df_raw.iloc[1:].copy().reset_index(drop=True)
+    df_dados.columns = cabecalho
+    df_dados = df_dados.fillna("")
+    return df_dados
 
 def renderizar_matriz_html(df_matriz):
-    """Gera tabela HTML estilizada que exibe o texto completo da coluna de responsabilidade sem cortes."""
+    """Gera tabela HTML estilizada exibindo todas as colunas e o texto completo sem cortes."""
     colunas = list(df_matriz.columns)
     idx_desc = None
     for idx, col in enumerate(colunas):
-        if any(k in col.lower() for k in ["responsabilidade", "descri", "atividade", "atribui", "papel", "função", "funcao"]):
-            if idx > 0:
-                idx_desc = idx
-                break
+        if any(k in col.lower() for k in ["responsabilidade", "descri", "atividade", "atribui", "função", "funcao"]):
+            idx_desc = idx
+            break
     if idx_desc is None and len(colunas) > 1:
-        comprimentos = [df_matriz[c].astype(str).str.len().mean() for c in colunas]
+        comprimentos = [df_matriz.iloc[:, i].astype(str).str.len().mean() for i in range(len(colunas))]
         idx_desc = int(np.argmax(comprimentos))
 
     ths = "".join([f"<th>{html.escape(str(c))}</th>" for c in colunas])
     linhas_html = []
     for _, row in df_matriz.iterrows():
         tds = []
-        for idx, val in enumerate(row):
-            texto_bruto = str(val).strip()
+        for idx in range(len(colunas)):
+            texto_bruto = str(row.iloc[idx]).strip()
             texto_seguro = html.escape(texto_bruto).replace("\n", "<br>")
             if idx == 0:
                 tds.append(f'<td class="matriz-col-papel">{texto_seguro}</td>')
             elif idx == idx_desc:
                 tds.append(f'<td class="matriz-col-desc">{texto_seguro}</td>')
-            elif texto_bruto.upper() in ["R", "A", "C", "I", "RESPONSÁVEL", "APROVADOR"]:
+            elif texto_bruto.upper() in ["R", "A", "C", "I", "X", "RESPONSÁVEL", "APROVADOR"]:
                 tds.append(f'<td style="text-align:center;"><span class="matriz-badge-raci">{texto_seguro}</span></td>')
             else:
                 tds.append(f"<td>{texto_seguro}</td>")
@@ -589,7 +601,6 @@ if pagina == "Compromisso":
         todos_vals = [v for v in (metas + reais + meta_acum + ytd) if v is not None and not pd.isna(v)]
         y_max = max(todos_vals) * 1.28 if todos_vals else 10
 
-        # Avalia o status geral do gráfico (1 único rosto por gráfico com base no último mês realizado)
         pares_validos = [
             (m, r) for m, r in zip(metas, reais)
             if m is not None and not pd.isna(m) and m > 0
@@ -778,7 +789,7 @@ if pagina == "Compromisso":
     st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
     st.markdown('<div class="section-title">MATRIZ DE RESPONSABILIDADE (PAPÉIS & RESPONSABILIDADES)</div>', unsafe_allow_html=True)
 
-    # Bloco 3: Tabela MATRIZ DE RESPONSABILIDADE com quebra de linha completa
+    # Bloco 3: Tabela MATRIZ DE RESPONSABILIDADE mostrando todas as colunas e texto completo
     try:
         df_matriz = carregar_matriz_responsabilidade()
         renderizar_matriz_html(df_matriz)
@@ -939,9 +950,9 @@ elif pagina == "Laboratório":
             st.markdown('<div class="section-title">DETALHAMENTO DAS OS</div>', unsafe_allow_html=True)
             if is_mobile:
                 cols_desejadas = [col_num, "Dias Úteis", col_situacao, col_custo, col_modelo]
+                cols_existentes = [c for c in cols_desejadas if c and c in df_filtrado.columns]
             else:
-                cols_desejadas = [col_num, col_emissao, "Dias Úteis", col_situacao, col_custo, col_modelo, "Problemas", "Liberação"]
-            cols_existentes = [c for c in cols_desejadas if c and c in df_filtrado.columns]
+                cols_existentes = [c for c in df_filtrado.columns if not str(c).startswith("_")]
             
             df_exibir = df_filtrado[cols_existentes].copy().reset_index(drop=True)
             atrasos_idx = df_filtrado["_atrasada"].reset_index(drop=True)
