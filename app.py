@@ -1,8 +1,3 @@
-Esse `NameError` na linha 1 (`@st.cache_data`) aconteceu porque o arquivo `app.py` inteiro acabou sendo substituído apenas pelo trecho daquela função no GitHub, apagando os `import` iniciais do código.
-
-Para evitar qualquer problema de trecho faltando, cole o **arquivo `app.py` completo** abaixo (selecione tudo no editor do GitHub com `Ctrl + A`, apague e cole):
-
-```python
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -967,5 +962,3 @@ elif pagina == "Suporte Técnico":
 # ==========================================
 else:
     st.info(f"Estrutura da página **{pagina}** pronta para receber os gráficos e tabelas.")
-
-```
