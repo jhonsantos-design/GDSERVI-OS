@@ -584,6 +584,16 @@ def calcular_dias_uteis(serie_datas, data_ref):
         return int(np.busday_count(d_ini, d_fim))
     return serie_datas.apply(_calc)
 
+def contar_dias_uteis_entre(dt_inicio, dt_fim):
+    """Calcula a diferença em dias úteis (segunda a sexta) entre duas datas."""
+    if pd.isna(dt_inicio) or pd.isna(dt_fim):
+        return np.nan
+    d_ini = np.datetime64(dt_inicio.date(), 'D')
+    d_fim = np.datetime64(dt_fim.date(), 'D')
+    if d_ini > d_fim:
+        return 0
+    return int(np.busday_count(d_ini, d_fim))
+
 # ==========================================
 # CONTROLE DO MODO TV, TEMA, CELULAR E NAVEGAÇÃO
 # ==========================================
@@ -1326,24 +1336,22 @@ elif pagina == "Suporte Técnico":
             if filtros_sup_ativos:
                 st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_sup_ativos])}</span>", unsafe_allow_html=True)
             else:
-                st.caption("📋 DOA: NE 10d | CO 9d | SE 5d | S 4d • Não DOA: Data Limite.")
+                st.caption("📅 Dias úteis • DOA: NE 10d | CO 9d | SE 5d | S 4d.")
 
+        # Cálculo sempre em DIAS ÚTEIS (segunda a sexta)
         def calcular_dias_rc(idx):
             d_ini = dt_emissao_s.loc[idx]
             d_fim = dt_fim_s.loc[idx]
-            val_planilha = converter_numero_pt(df_rec.loc[idx, col_total_dias]) if col_total_dias else None
 
             if pd.notna(d_ini) and pd.notna(d_fim) and d_fim >= d_ini:
-                return int((d_fim - d_ini).days)
-            if val_planilha is not None and 0 <= val_planilha <= 3650:
-                return int(round(val_planilha))
+                return contar_dias_uteis_entre(d_ini, d_fim)
             if pd.notna(d_ini) and hoje >= d_ini:
-                return int((hoje - d_ini).days)
+                return contar_dias_uteis_entre(d_ini, hoje)
             return np.nan
 
         df_rec["Dias Resolução"] = [calcular_dias_rc(i) for i in df_rec.index]
 
-        # Regra DOA: Nordeste > 10d | Centro-Oeste > 9d | Sudeste > 5d | Sul > 4d
+        # Regra DOA (dias úteis): Nordeste > 10d | Centro-Oeste > 9d | Sudeste > 5d | Sul > 4d
         # Regra Não DOA: hoje > data limite E status ainda não concluído
         def obter_meta_regiao_doa(regiao_txt):
             reg = normalizar_texto_sem_acento(regiao_txt)
@@ -1458,7 +1466,7 @@ elif pagina == "Suporte Técnico":
         with k4:
             st.markdown(f"""
                 <div class="kpi-card">
-                    <div class="kpi-title">🎯 TMR DOA (MÉDIA)</div>
+                    <div class="kpi-title">🎯 TMR DOA (DIAS ÚTEIS)</div>
                     <div class="kpi-value">{tmr_doa_str}</div>
                     <div class="kpi-sub">Meta A3 dez/26: <b>10 dias</b></div>
                 </div>
@@ -1505,7 +1513,7 @@ elif pagina == "Suporte Técnico":
             render_grafico_barras_sup("RETORNO DO PRODUTO", col_retorno, "sup_filtro_retorno", "sup_ch_retorno", "#0284C7")
 
         st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-        st.markdown('<div class="section-title">DETALHAMENTO DAS RECLAMAÇÕES (VERMELHO = FORA DA META REGIONAL DOA / PRAZO LIMITE)</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-title">DETALHAMENTO DAS RECLAMAÇÕES (DIAS ÚTEIS • VERMELHO = FORA DA META DOA / PRAZO LIMITE)</div>', unsafe_allow_html=True)
 
         ordem_sup = [
             col_rc,
