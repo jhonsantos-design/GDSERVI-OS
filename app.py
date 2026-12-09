@@ -48,8 +48,10 @@ if st.session_state["tema_escuro"]:
     COR_ATRASO_TEXTO = "#FECACA"
     COR_TABELA_FUNDO = "#030A26"
     COR_TABELA_TEXTO = "#F8FAFC"
-    COR_TABELA_ATRASO_BG = "#7F1D1D"
+    COR_TABELA_ATRASO_BG = "#991B1B"
     COR_TABELA_ATRASO_TXT = "#FFFFFF"
+    COR_TABELA_CRITICO_BG = "#000000"
+    COR_TABELA_CRITICO_TXT = "#F5B800"
     COR_CONTROLE_BG = "#1E293B"
     COR_CONTROLE_BORDA = "#475569"
     COR_HIST_META_BAR = "#F5B800"
@@ -82,6 +84,8 @@ else:
     COR_TABELA_TEXTO = "#FFFFFF"
     COR_TABELA_ATRASO_BG = "#991B1B"
     COR_TABELA_ATRASO_TXT = "#FFFFFF"
+    COR_TABELA_CRITICO_BG = "#000000"
+    COR_TABELA_CRITICO_TXT = "#FFFFFF"
     COR_CONTROLE_BG = "#FFFFFF"
     COR_CONTROLE_BORDA = "#CBD5E1"
     COR_HIST_META_BAR = "#F5B800"
@@ -235,6 +239,29 @@ st.markdown(f"""
         display: flex;
         justify-content: space-between;
         border-bottom: 1px dashed {COR_ATRASO_BORDA};
+        padding: 2px 4px;
+    }}
+    .critico-box {{
+        background-color: #000000;
+        border: 1px solid #F5B800;
+        border-radius: 6px;
+        padding: 6px;
+        margin-top: 6px;
+        text-align: left;
+    }}
+    .critico-header {{
+        color: #F5B800;
+        font-weight: bold;
+        font-size: 13px;
+        text-align: center;
+        margin-bottom: 4px;
+    }}
+    .critico-item {{
+        font-size: 12px;
+        color: #FFFFFF;
+        display: flex;
+        justify-content: space-between;
+        border-bottom: 1px dashed #334155;
         padding: 2px 4px;
     }}
     .matriz-wrapper {{
@@ -706,7 +733,6 @@ if pagina == "Compromisso":
                 showlegend=False
             ))
 
-        # Único rosto de status no canto superior direito do gráfico
         fig.add_annotation(
             text=rosto_icone,
             xref="paper", yref="paper",
@@ -814,7 +840,7 @@ if pagina == "Compromisso":
     st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
     st.markdown('<div class="section-title">MATRIZ DE RESPONSABILIDADE (PAPÉIS & RESPONSABILIDADES)</div>', unsafe_allow_html=True)
 
-    # Bloco 3: Tabela MATRIZ DE RESPONSABILIDADE mostrando todas as colunas, sem '.0' e badge vermelho no '*'
+    # Bloco 3: Tabela MATRIZ DE RESPONSABILIDADE
     try:
         df_matriz = carregar_matriz_responsabilidade()
         renderizar_matriz_html(df_matriz)
@@ -870,26 +896,40 @@ elif pagina == "Laboratório":
         else:
             df_base["Dias Úteis"] = 0
 
-        def verificar_atraso(row):
+        def classificar_status_prazo(row):
+            """
+            Retorna:
+              'critico' -> Preto (liberada > 100 dias)
+              'atraso'  -> Vermelho (regras reformuladas)
+              'normal'  -> Padrão
+            """
             if not col_situacao or pd.isna(row.get("Dias Úteis")):
-                return False
+                return "normal"
             sit = str(row[col_situacao]).strip().lower()
-            custo = str(row[col_custo]).strip().lower() if col_custo and pd.notna(row.get(col_custo)) else ""
             dias = row["Dias Úteis"]
-            
-            if sit in ["aguardando_manu", "orcamento"] and dias >= 2:
-                return True
-            if sit == "manutencao" and custo == "garantia" and dias >= 2:
-                return True
-            if sit == "aguardando_aprov" and dias > 30:
-                return True
-            if sit in ["liberado", "liberada"] and dias > 60:
-                return True
-            if sit == "aberta" and dias > 90:
-                return True
-            return False
 
-        df_base["_atrasada"] = df_base.apply(verificar_atraso, axis=1)
+            # Regra CRÍTICO (Preto): "liberada" por mais de 100 dias após a emissão
+            if sit in ["liberada", "liberado"] and dias > 100:
+                return "critico"
+
+            # Regras ATRASO (Vermelho):
+            if sit == "aguardando_manu" and dias >= 2:
+                return "atraso"
+            if sit == "manutencao" and dias >= 3:
+                return "atraso"
+            if sit == "orcamento" and dias >= 4:
+                return "atraso"
+            if sit in ["aguardando aprov", "aguardando_aprov"] and dias > 25:
+                return "atraso"
+            if sit in ["liberada", "liberado"] and dias > 45:
+                return "atraso"
+            if sit == "aberta" and dias > 90:
+                return "atraso"
+
+            return "normal"
+
+        df_base["_nivel_prazo"] = df_base.apply(classificar_status_prazo, axis=1)
+        df_base["_atrasada"] = df_base["_nivel_prazo"].isin(["atraso", "critico"])
 
         if so_atrasadas:
             df_base = df_base[df_base["_atrasada"]]
@@ -912,21 +952,41 @@ elif pagina == "Laboratório":
 
         def render_kpi():
             total_os = len(df_filtrado)
-            df_atrasadas = df_filtrado[df_filtrado["_atrasada"]]
+            df_criticas = df_filtrado[df_filtrado["_nivel_prazo"] == "critico"]
+            df_atrasadas = df_filtrado[df_filtrado["_nivel_prazo"] == "atraso"]
+            total_criticas = len(df_criticas)
             total_atrasadas = len(df_atrasadas)
-            
+
+            blocos_alerta = []
+
+            if total_criticas > 0 and col_situacao:
+                cont_crit = df_criticas[col_situacao].value_counts()
+                itens_crit = "".join([
+                    f'<div class="critico-item"><span>{st_nome}:</span><b>{qtd}</b></div>'
+                    for st_nome, qtd in cont_crit.items()
+                ])
+                blocos_alerta.append(f"""
+                <div class="critico-box">
+                    <div class="critico-header">⚫ {total_criticas} crítico (&gt;100d)</div>
+                    {itens_crit}
+                </div>
+                """)
+
             if total_atrasadas > 0 and col_situacao:
                 cont_atraso = df_atrasadas[col_situacao].value_counts()
                 itens = "".join([
                     f'<div class="atraso-item"><span>{st_nome}:</span><b>{qtd}</b></div>'
                     for st_nome, qtd in cont_atraso.items()
                 ])
-                detalhe_html = f"""
+                blocos_alerta.append(f"""
                 <div class="atraso-box">
                     <div class="atraso-header">🚨 {total_atrasadas} fora do prazo</div>
                     {itens}
                 </div>
-                """
+                """)
+
+            if blocos_alerta:
+                detalhe_html = "".join(blocos_alerta)
             else:
                 cor_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
                 detalhe_html = f'<div style="color: {cor_ok}; font-weight: bold; font-size: 13px; margin-top: 8px;">✅ Nenhuma OS atrasada</div>'
@@ -999,10 +1059,13 @@ elif pagina == "Laboratório":
             
             df_exibir = df_filtrado[cols_existentes].copy().reset_index(drop=True)
             df_exibir = df_exibir.map(limpar_celula_texto)
-            atrasos_idx = df_filtrado["_atrasada"].reset_index(drop=True)
+            niveis_idx = df_filtrado["_nivel_prazo"].reset_index(drop=True)
 
             def estilizar_linhas(row):
-                if atrasos_idx.loc[row.name]:
+                nivel = niveis_idx.loc[row.name]
+                if nivel == "critico":
+                    return [f"background-color: {COR_TABELA_CRITICO_BG}; color: {COR_TABELA_CRITICO_TXT}; font-weight: bold;"] * len(row)
+                if nivel == "atraso":
                     return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold;"] * len(row)
                 bg_linha = "#030A26" if row.name % 2 == 0 else "#0A153A"
                 return [f"background-color: {bg_linha}; color: #FFFFFF;"] * len(row)
