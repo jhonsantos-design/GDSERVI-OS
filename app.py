@@ -182,7 +182,7 @@ st.markdown(f"""
         margin-bottom: 8px;
     }}
     .kpi-title {{
-        font-size: 14px;
+        font-size: 13px;
         font-weight: bold;
         color: {COR_TEXTO_SECUNDARIO};
     }}
@@ -191,6 +191,12 @@ st.markdown(f"""
         font-weight: bold;
         color: {COR_KPI_VALOR};
         line-height: 1.05;
+    }}
+    .kpi-sub {{
+        font-size: 12px;
+        color: {COR_TEXTO_SECUNDARIO};
+        margin-top: 4px;
+        font-weight: 600;
     }}
     .comp-box {{
         background-color: {COR_CARD_FUNDO};
@@ -340,7 +346,7 @@ st.markdown(f"""
 # Planilhas conectadas
 SHEET_ID = "1cVPTnNjHplHsHaXUTfLDWQuN6jVsEww8Jr7GMD9piA4"
 SHEET_ID_A3 = "1Tqxt0js4MXRJpcArj1yDTIgtefmmb_oQE2XJbdfsQh0"
-BASE_URL_SHEETS = "https://" + "docs.google.com/spreadsheets/d"
+BASE_URL_SHEETS = "https://" + "[docs.google.com/spreadsheets/d](https://docs.google.com/spreadsheets/d)"
 
 NOMES_ABAS = {
     "OS": "3 - OS",
@@ -913,19 +919,12 @@ elif pagina == "Laboratório":
             df_base["_dias_liberacao"] = np.nan
 
         def classificar_status_prazo(row):
-            """
-            Retorna:
-              'critico' -> Preto (liberada > 100 dias após a data de liberação)
-              'atraso'  -> Vermelho (regras reformuladas)
-              'normal'  -> Padrão
-            """
             if not col_situacao:
                 return "normal"
             sit = str(row[col_situacao]).strip().lower()
             dias_emissao = row.get("Dias Úteis")
             dias_lib = row.get("_dias_liberacao")
 
-            # Regras específicas para "liberada" baseadas na data de liberação
             if sit in ["liberada", "liberado"]:
                 if pd.notna(dias_lib):
                     if dias_lib > 100:
@@ -937,7 +936,6 @@ elif pagina == "Laboratório":
             if pd.isna(dias_emissao):
                 return "normal"
 
-            # Demais regras baseadas na data de emissão
             if sit == "aguardando_manu" and dias_emissao >= 2:
                 return "atraso"
             if sit == "manutencao" and dias_emissao >= 3:
@@ -1249,29 +1247,290 @@ elif pagina == "Laboratório":
         st.error(f"Erro ao carregar a aba OS: {e}")
 
 # ==========================================
-# PÁGINA 3: SUPORTE TÉCNICO
+# PÁGINA 3: SUPORTE TÉCNICO (1 - RECLAMAÇÕES / DOA)
 # ==========================================
 elif pagina == "Suporte Técnico":
-    try:
-        df_reclamacoes = carregar_aba("RECLAMACOES")
-        
-        col_f1, col_f2 = st.columns(2)
-        with col_f1:
-            regioes = ["Todas"] + list(df_reclamacoes["REGIÃO"].dropna().unique())
-            regiao_sel = st.selectbox("Filtrar por Região:", regioes)
-        with col_f2:
-            status_list = ["Todos"] + list(df_reclamacoes["STATUS"].dropna().unique())
-            status_sel = st.selectbox("Filtrar por Status:", status_list)
-            
-        df_filtrado = df_reclamacoes.copy()
-        if regiao_sel != "Todas":
-            df_filtrado = df_filtrado[df_filtrado["REGIÃO"] == regiao_sel]
-        if status_sel != "Todos":
-            df_filtrado = df_filtrado[df_filtrado["STATUS"] == status_sel]
+    for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc"]:
+        if key not in st.session_state:
+            st.session_state[key] = None
 
-        st.subheader("RECLAMAÇÕES")
-        st.dataframe(df_filtrado, use_container_width=True, hide_index=True)
-        
+    def limpar_filtros_sup():
+        for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc"]:
+            st.session_state[key] = None
+
+    bar_s1, bar_s2, bar_s3, bar_s4 = st.columns([1.8, 0.75, 0.85, 0.6])
+    with bar_s1:
+        filtros_sup_ativos = [v for v in [
+            st.session_state["sup_filtro_status"], st.session_state["sup_filtro_acao"],
+            st.session_state["sup_filtro_retorno"], st.session_state["sup_filtro_regiao"],
+            st.session_state["sup_filtro_rc"]
+        ] if v is not None]
+        if filtros_sup_ativos:
+            st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_sup_ativos])}</span>", unsafe_allow_html=True)
+        else:
+            st.caption("📋 Acompanhamento de Reclamações, Status de Execução e Prazo DOA.")
+    with bar_s2:
+        apenas_doa = st.toggle("🎯 Apenas DOA", value=False)
+    with bar_s3:
+        apenas_fora_prazo_sup = st.toggle("🚨 Fora do prazo", value=False)
+    with bar_s4:
+        if filtros_sup_ativos:
+            st.button("🔄 Limpar", on_click=limpar_filtros_sup, type="primary", use_container_width=True)
+
+    try:
+        df_rec = carregar_aba("RECLAMACOES")
+
+        col_rc = encontrar_coluna(df_rec, ["RC", "Número", "Numero"])
+        col_emissao_r = encontrar_coluna(df_rec, ["EMISSÃO", "EMISSAO", "Emissão", "Data"])
+        col_doa = encontrar_coluna(df_rec, ["DOA?", "DOA"])
+        col_cliente_r = encontrar_coluna(df_rec, ["CLIENTE", "Cliente"])
+        col_regiao_r = encontrar_coluna(df_rec, ["REGIÃO", "REGIAO", "Região"])
+        col_produto_r = encontrar_coluna(df_rec, ["PRODUTO", "Produto", "Modelo"])
+        col_previa = encontrar_coluna(df_rec, ["PREVIA DA FALHA", "PRÉVIA DA FALHA", "Falha", "Problemas"])
+        col_acao = encontrar_coluna(df_rec, ["AÇÃO", "ACAO", "Ação"])
+        col_status_r = encontrar_coluna(df_rec, ["STATUS", "Status", "Situação"])
+        col_nf = encontrar_coluna(df_rec, ["NF", "Nota Fiscal"])
+        col_limite = encontrar_coluna(df_rec, ["DATA LIMITE PARA RESOLUÇÃO", "DATA LIMITE", "Prazo"])
+        col_finalizacao = encontrar_coluna(df_rec, ["DATA DE FINALIZAÇÃO", "DATA FINALIZAÇÃO", "Finalização"])
+        col_total_dias = encontrar_coluna(df_rec, ["TOTAL DE DIAS", "Dias"])
+        col_retorno = encontrar_coluna(df_rec, ["RETORNO DO PRODUTO", "Retorno"])
+
+        # Remove linhas vazias sem RC e sem Cliente
+        if col_rc and col_cliente_r:
+            df_rec = df_rec[df_rec[col_rc].notna() | df_rec[col_cliente_r].notna()].copy()
+
+        hoje = pd.Timestamp.now().normalize()
+        dt_emissao_s = df_rec[col_emissao_r].apply(converter_data_pt) if col_emissao_r else pd.Series(pd.NaT, index=df_rec.index)
+        dt_limite_s = df_rec[col_limite].apply(converter_data_pt) if col_limite else pd.Series(pd.NaT, index=df_rec.index)
+        dt_fim_s = df_rec[col_finalizacao].apply(converter_data_pt) if col_finalizacao else pd.Series(pd.NaT, index=df_rec.index)
+
+        # Calcula/corrige Total de Dias (corrige valores negativos como -46356 quando ainda não finalizado)
+        def calcular_dias_rc(idx):
+            d_ini = dt_emissao_s.loc[idx]
+            d_fim = dt_fim_s.loc[idx]
+            val_planilha = converter_numero_pt(df_rec.loc[idx, col_total_dias]) if col_total_dias else None
+
+            if pd.notna(d_ini) and pd.notna(d_fim) and d_fim >= d_ini:
+                return int((d_fim - d_ini).days)
+            if val_planilha is not None and 0 <= val_planilha <= 3650:
+                return int(round(val_planilha))
+            if pd.notna(d_ini) and hoje >= d_ini:
+                return int((hoje - d_ini).days)
+            return np.nan
+
+        df_rec["Dias Resolução"] = [calcular_dias_rc(i) for i in df_rec.index]
+
+        # Classificação de Status (Em Execução vs Finalizado) e Prazo
+        def avaliar_prazo_rc(idx):
+            status_txt = str(df_rec.loc[idx, col_status_r]).strip().upper() if col_status_r and pd.notna(df_rec.loc[idx, col_status_r]) else ""
+            d_lim = dt_limite_s.loc[idx]
+            d_fim = dt_fim_s.loc[idx]
+            concluido = "CONCLU" in status_txt or "FINALIZ" in status_txt
+
+            if pd.isna(d_lim):
+                return "normal"
+            if concluido:
+                if pd.notna(d_fim) and d_fim > d_lim:
+                    return "atraso_concluido"
+                return "ok"
+            else:
+                if hoje > d_lim:
+                    return "atraso_aberto"
+                if hoje == d_lim:
+                    return "vence_hoje"
+                return "no_prazo"
+
+        df_rec["_prazo_status"] = [avaliar_prazo_rc(i) for i in df_rec.index]
+        df_rec["_fora_prazo"] = df_rec["_prazo_status"].isin(["atraso_aberto", "atraso_concluido"])
+
+        if apenas_doa and col_doa:
+            df_rec = df_rec[df_rec[col_doa].astype(str).str.strip().str.upper() == "SIM"]
+
+        if apenas_fora_prazo_sup:
+            df_rec = df_rec[df_rec["_fora_prazo"]]
+
+        def filtrar_sup_exceto(excluir_chave=None):
+            df_t = df_rec.copy()
+            if excluir_chave != "sup_filtro_status" and st.session_state["sup_filtro_status"] and col_status_r:
+                df_t = df_t[df_t[col_status_r] == st.session_state["sup_filtro_status"]]
+            if excluir_chave != "sup_filtro_acao" and st.session_state["sup_filtro_acao"] and col_acao:
+                df_t = df_t[df_t[col_acao] == st.session_state["sup_filtro_acao"]]
+            if excluir_chave != "sup_filtro_retorno" and st.session_state["sup_filtro_retorno"] and col_retorno:
+                df_t = df_t[df_t[col_retorno] == st.session_state["sup_filtro_retorno"]]
+            if excluir_chave != "sup_filtro_regiao" and st.session_state["sup_filtro_regiao"] and col_regiao_r:
+                df_t = df_t[df_t[col_regiao_r] == st.session_state["sup_filtro_regiao"]]
+            if excluir_chave != "sup_filtro_rc" and st.session_state["sup_filtro_rc"] and col_rc:
+                df_t = df_t[df_t[col_rc].astype(str) == str(st.session_state["sup_filtro_rc"])]
+            return df_t
+
+        df_sup_filtrado = filtrar_sup_exceto(excluir_chave=None)
+
+        # Métricas principais de Execução, Finalizados e TMR DOA
+        total_rcs = len(df_sup_filtrado)
+        if col_status_r:
+            st_upper = df_sup_filtrado[col_status_r].astype(str).str.strip().str.upper()
+            qtd_concluidos = int(st_upper.str.contains("CONCLU|FINALIZ", regex=True).sum())
+            qtd_execucao = total_rcs - qtd_concluidos
+        else:
+            qtd_concluidos = 0
+            qtd_execucao = total_rcs
+
+        if col_doa:
+            df_doa_only = df_sup_filtrado[df_sup_filtrado[col_doa].astype(str).str.strip().str.upper() == "SIM"]
+            qtd_doa = len(df_doa_only)
+            tmr_doa_val = df_doa_only["Dias Resolução"].dropna().mean()
+            tmr_doa_str = f"{tmr_doa_val:.1f}".replace(".", ",") + "d" if pd.notna(tmr_doa_val) else "-"
+        else:
+            qtd_doa = 0
+            tmr_doa_str = "-"
+
+        qtd_atraso_aberto = int((df_sup_filtrado["_prazo_status"] == "atraso_aberto").sum())
+        qtd_atraso_concluido = int((df_sup_filtrado["_prazo_status"] == "atraso_concluido").sum())
+
+        # Linha 1: 4 Cards KPI de Resumo
+        k1, k2, k3, k4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
+        with k1:
+            st.markdown(f"""
+                <div class="kpi-card">
+                    <div class="kpi-title">TOTAL DE RCs</div>
+                    <div class="kpi-value">{total_rcs}</div>
+                    <div class="kpi-sub">Casos DOA: <b>{qtd_doa}</b></div>
+                </div>
+            """, unsafe_allow_html=True)
+        with k2:
+            cor_exec = "#F5B800" if st.session_state["tema_escuro"] else "#B45309"
+            st.markdown(f"""
+                <div class="kpi-card">
+                    <div class="kpi-title">⏳ EM EXECUÇÃO</div>
+                    <div class="kpi-value" style="color: {cor_exec};">{qtd_execucao}</div>
+                    <div class="kpi-sub">🚨 Vencidos em aberto: <b>{qtd_atraso_aberto}</b></div>
+                </div>
+            """, unsafe_allow_html=True)
+        with k3:
+            cor_conc = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
+            st.markdown(f"""
+                <div class="kpi-card">
+                    <div class="kpi-title">✅ FINALIZADOS</div>
+                    <div class="kpi-value" style="color: {cor_conc};">{qtd_concluidos}</div>
+                    <div class="kpi-sub">⚠️ Entregues c/ atraso: <b>{qtd_atraso_concluido}</b></div>
+                </div>
+            """, unsafe_allow_html=True)
+        with k4:
+            st.markdown(f"""
+                <div class="kpi-card">
+                    <div class="kpi-title">🎯 TMR DOA (MÉDIA)</div>
+                    <div class="kpi-value">{tmr_doa_str}</div>
+                    <div class="kpi-sub">Meta A3 dez/26: <b>10 dias</b></div>
+                </div>
+            """, unsafe_allow_html=True)
+
+        # Linha 2: 3 Gráficos Clicáveis (Status, Ação, Retorno do Produto)
+        def render_grafico_barras_sup(titulo, col_alvo, chave_filtro, key_chart, cor_padrao, altura=250):
+            st.markdown(f'<div class="section-title">{titulo}</div>', unsafe_allow_html=True)
+            if col_alvo and col_alvo in df_rec.columns:
+                df_g = filtrar_sup_exceto(chave_filtro)
+                serie_limpa = df_g[col_alvo].dropna().astype(str).str.strip()
+                serie_limpa = serie_limpa[serie_limpa != ""]
+                cont = serie_limpa.value_counts().reset_index()
+                cont.columns = ["Categoria", "Quantidade"]
+                cont = cont.sort_values("Quantidade", ascending=True)
+
+                cores = [
+                    COR_BARRA_SELECIONADA if val == st.session_state[chave_filtro] else cor_padrao
+                    for val in cont["Categoria"]
+                ]
+                fig = px.bar(cont, x="Quantidade", y="Categoria", orientation="h", text="Quantidade")
+                fig.update_traces(
+                    marker_color=cores,
+                    textposition="outside",
+                    outsidetextfont=dict(color=COR_TEXTO_GERAL, weight="bold")
+                )
+                fig.update_layout(
+                    height=altura, margin=dict(l=0, r=30, t=5, b=5),
+                    xaxis_visible=False, yaxis_title=None,
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=11 if is_mobile else 12)),
+                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
+                )
+                ev = st.plotly_chart(fig, use_container_width=True, on_select="rerun", key=key_chart)
+                if ev and ev.selection.points:
+                    clicado = ev.selection.points[0]["y"]
+                    st.session_state[chave_filtro] = None if st.session_state[chave_filtro] == clicado else clicado
+                    st.rerun()
+
+        g1, g2, g3 = st.columns(3) if not is_mobile else (st.container(), st.container(), st.container())
+        with g1:
+            render_grafico_barras_sup("STATUS DAS RECLAMAÇÕES", col_status_r, "sup_filtro_status", "sup_ch_status", COR_BARRA_PADRAO)
+        with g2:
+            render_grafico_barras_sup("AÇÃO TOMADA", col_acao, "sup_filtro_acao", "sup_ch_acao", COR_CUSTO_BARRA)
+        with g3:
+            render_grafico_barras_sup("RETORNO DO PRODUTO", col_retorno, "sup_filtro_retorno", "sup_ch_retorno", "#0284C7")
+
+        st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+        st.markdown('<div class="section-title">DETALHAMENTO DAS RECLAMAÇÕES (VERMELHO = PRAZO LIMITE ESTOURADO)</div>', unsafe_allow_html=True)
+
+        # Linha 3: Tabela Completa Ordenada
+        ordem_sup = [
+            col_rc,
+            col_emissao_r,
+            col_doa,
+            col_status_r,
+            col_limite,
+            col_finalizacao,
+            "Dias Resolução",
+            col_acao,
+            col_retorno,
+            col_cliente_r,
+            col_regiao_r,
+            col_produto_r,
+            col_previa,
+            col_nf,
+        ]
+        cols_sup_principais = [c for c in ordem_sup if c and c in df_sup_filtrado.columns]
+        if is_mobile:
+            cols_sup_exibir = cols_sup_principais[:9]
+        else:
+            cols_sup_restantes = [
+                c for c in df_sup_filtrado.columns
+                if not str(c).startswith("_") and c not in cols_sup_principais and c != col_total_dias
+            ]
+            cols_sup_exibir = cols_sup_principais + cols_sup_restantes
+
+        df_sup_exibir = df_sup_filtrado[cols_sup_exibir].copy().reset_index(drop=True)
+        df_sup_exibir = df_sup_exibir.map(limpar_celula_texto)
+        prazos_sup_idx = df_sup_filtrado["_prazo_status"].reset_index(drop=True)
+
+        def estilizar_linhas_sup(row):
+            p_st = prazos_sup_idx.loc[row.name]
+            if p_st in ["atraso_aberto", "atraso_concluido"]:
+                return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold;"] * len(row)
+            if p_st == "vence_hoje":
+                return ["background-color: #92400E; color: #FFFFFF; font-weight: bold;"] * len(row)
+            bg_linha = "#030A26" if row.name % 2 == 0 else "#0A153A"
+            return [f"background-color: {bg_linha}; color: #FFFFFF;"] * len(row)
+
+        styler_sup = (
+            df_sup_exibir.style
+            .apply(estilizar_linhas_sup, axis=1)
+            .set_table_styles([
+                {"selector": "th", "props": [("background-color", "#030A26"), ("color", "#F5B800"), ("font-weight", "bold")]}
+            ])
+        )
+
+        ev_tab_sup = st.dataframe(
+            styler_sup,
+            height=340,
+            use_container_width=True,
+            hide_index=True,
+            on_select="rerun",
+            selection_mode="single-row",
+            key="tabela_reclamacoes"
+        )
+        if ev_tab_sup and ev_tab_sup.selection.rows and col_rc:
+            idx_r = ev_tab_sup.selection.rows[0]
+            rc_clicada = str(df_sup_exibir.loc[idx_r, col_rc])
+            st.session_state["sup_filtro_rc"] = None if st.session_state["sup_filtro_rc"] == rc_clicada else rc_clicada
+            st.rerun()
+
     except Exception as e:
         st.error(f"Erro ao carregar a aba RECLAMAÇÕES: {e}")
 
