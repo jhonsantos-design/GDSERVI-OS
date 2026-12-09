@@ -346,7 +346,6 @@ st.markdown(f"""
 # Planilhas conectadas
 SHEET_ID = "1cVPTnNjHplHsHaXUTfLDWQuN6jVsEww8Jr7GMD9piA4"
 SHEET_ID_A3 = "1Tqxt0js4MXRJpcArj1yDTIgtefmmb_oQE2XJbdfsQh0"
-BASE_URL_SHEETS = "https://" + "[docs.google.com/spreadsheets/d](https://docs.google.com/spreadsheets/d)"
 
 NOMES_ABAS = {
     "OS": "3 - OS",
@@ -360,13 +359,18 @@ GIDS_ABAS = {
     "MATRIZ": "",
 }
 
-def sanitizar_url(url):
-    """Remove qualquer colchete ou formatação Markdown caso o texto seja colado com auto-link."""
-    url_limpa = str(url).strip()
-    match = re.match(r"^\[([^\]]+)\]\(.*\)$", url_limpa)
-    if match:
-        url_limpa = match.group(1)
-    return url_limpa.lstrip("[").rstrip("]")
+def montar_url_sheets(sheet_id, nome_aba="", gid="", range_celulas=""):
+    """Monta a URL de exportação do Google Sheets sem strings literais que gerem auto-links."""
+    if gid:
+        path = f"/spreadsheets/d/{sheet_id}/export"
+        query = urllib.parse.urlencode({"format": "csv", "gid": gid})
+    else:
+        path = f"/spreadsheets/d/{sheet_id}/gviz/tq"
+        params = {"tqx": "out:csv", "sheet": nome_aba}
+        if range_celulas:
+            params["range"] = range_celulas
+        query = urllib.parse.urlencode(params)
+    return urllib.parse.urlunparse(("https", "docs.google.com", path, "", query, ""))
 
 def limpar_celula_texto(valor):
     """Remove o '.0' de números inteiros lidos como float e trata valores nulos."""
@@ -391,14 +395,9 @@ def carregar_aba(chave_aba):
     ctx.verify_mode = ssl.CERT_NONE
 
     gid = GIDS_ABAS.get(chave_aba, "").strip()
-    if gid:
-        url = f"{BASE_URL_SHEETS}/{SHEET_ID}/export?format=csv&gid={gid}"
-    else:
-        nome_real = NOMES_ABAS.get(chave_aba, chave_aba).strip()
-        aba_encoded = urllib.parse.quote(nome_real)
-        url = f"{BASE_URL_SHEETS}/{SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
+    nome_real = NOMES_ABAS.get(chave_aba, chave_aba).strip()
+    url = montar_url_sheets(SHEET_ID, nome_aba=nome_real, gid=gid)
 
-    url = sanitizar_url(url)
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
         conteudo = response.read().decode("utf-8", errors="replace")
@@ -407,7 +406,7 @@ def carregar_aba(chave_aba):
         raise ValueError("O Google Sheets pediu login. Verifique se a planilha está como 'Qualquer pessoa com o link'.")
 
     if not conteudo.strip():
-        raise ValueError(f"A aba '{NOMES_ABAS.get(chave_aba, chave_aba)}' retornou vazia.")
+        raise ValueError(f"A aba '{nome_real}' retornou vazia.")
 
     df = pd.read_csv(io.StringIO(conteudo))
     df.columns = df.columns.str.strip()
@@ -420,9 +419,7 @@ def carregar_matriz_responsabilidade():
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
 
-    nome_real = NOMES_ABAS["MATRIZ"]
-    aba_encoded = urllib.parse.quote(nome_real)
-    url = sanitizar_url(f"{BASE_URL_SHEETS}/{SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}")
+    url = montar_url_sheets(SHEET_ID, nome_aba=NOMES_ABAS["MATRIZ"])
 
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
@@ -500,9 +497,7 @@ def carregar_indicadores_a3():
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
 
-    aba_encoded = urllib.parse.quote("INDICADORES")
-    range_encoded = urllib.parse.quote("A1:E45")
-    url = sanitizar_url(f"{BASE_URL_SHEETS}/{SHEET_ID_A3}/gviz/tq?tqx=out:csv&sheet={aba_encoded}&range={range_encoded}")
+    url = montar_url_sheets(SHEET_ID_A3, nome_aba="INDICADORES", range_celulas="A1:E45")
 
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
@@ -1295,7 +1290,6 @@ elif pagina == "Suporte Técnico":
         col_total_dias = encontrar_coluna(df_rec, ["TOTAL DE DIAS", "Dias"])
         col_retorno = encontrar_coluna(df_rec, ["RETORNO DO PRODUTO", "Retorno"])
 
-        # Remove linhas vazias sem RC e sem Cliente
         if col_rc and col_cliente_r:
             df_rec = df_rec[df_rec[col_rc].notna() | df_rec[col_cliente_r].notna()].copy()
 
@@ -1304,7 +1298,6 @@ elif pagina == "Suporte Técnico":
         dt_limite_s = df_rec[col_limite].apply(converter_data_pt) if col_limite else pd.Series(pd.NaT, index=df_rec.index)
         dt_fim_s = df_rec[col_finalizacao].apply(converter_data_pt) if col_finalizacao else pd.Series(pd.NaT, index=df_rec.index)
 
-        # Calcula/corrige Total de Dias (corrige valores negativos como -46356 quando ainda não finalizado)
         def calcular_dias_rc(idx):
             d_ini = dt_emissao_s.loc[idx]
             d_fim = dt_fim_s.loc[idx]
@@ -1320,7 +1313,6 @@ elif pagina == "Suporte Técnico":
 
         df_rec["Dias Resolução"] = [calcular_dias_rc(i) for i in df_rec.index]
 
-        # Classificação de Status (Em Execução vs Finalizado) e Prazo
         def avaliar_prazo_rc(idx):
             status_txt = str(df_rec.loc[idx, col_status_r]).strip().upper() if col_status_r and pd.notna(df_rec.loc[idx, col_status_r]) else ""
             d_lim = dt_limite_s.loc[idx]
@@ -1365,7 +1357,6 @@ elif pagina == "Suporte Técnico":
 
         df_sup_filtrado = filtrar_sup_exceto(excluir_chave=None)
 
-        # Métricas principais de Execução, Finalizados e TMR DOA
         total_rcs = len(df_sup_filtrado)
         if col_status_r:
             st_upper = df_sup_filtrado[col_status_r].astype(str).str.strip().str.upper()
@@ -1387,7 +1378,6 @@ elif pagina == "Suporte Técnico":
         qtd_atraso_aberto = int((df_sup_filtrado["_prazo_status"] == "atraso_aberto").sum())
         qtd_atraso_concluido = int((df_sup_filtrado["_prazo_status"] == "atraso_concluido").sum())
 
-        # Linha 1: 4 Cards KPI de Resumo
         k1, k2, k3, k4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
         with k1:
             st.markdown(f"""
@@ -1424,7 +1414,6 @@ elif pagina == "Suporte Técnico":
                 </div>
             """, unsafe_allow_html=True)
 
-        # Linha 2: 3 Gráficos Clicáveis (Status, Ação, Retorno do Produto)
         def render_grafico_barras_sup(titulo, col_alvo, chave_filtro, key_chart, cor_padrao, altura=250):
             st.markdown(f'<div class="section-title">{titulo}</div>', unsafe_allow_html=True)
             if col_alvo and col_alvo in df_rec.columns:
@@ -1468,7 +1457,6 @@ elif pagina == "Suporte Técnico":
         st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
         st.markdown('<div class="section-title">DETALHAMENTO DAS RECLAMAÇÕES (VERMELHO = PRAZO LIMITE ESTOURADO)</div>', unsafe_allow_html=True)
 
-        # Linha 3: Tabela Completa Ordenada
         ordem_sup = [
             col_rc,
             col_emissao_r,
