@@ -1,11 +1,3 @@
-As regras de atraso da situação **"liberada"** na página **Laboratório** foram atualizadas para exibir tanto a cor na linha quanto a **ação de execução** diretamente na tela:
-
-* **Card KPI (`OS - TOTAL`):** Quando houver OS na situação `liberada` com **mais de 100 dias** da data de liberação, o quadro preto exibe o alerta com a ação **`Período de abandono, verificar retorno de notificação`** (e lista os números das OS). Quando houver OS `liberada` entre **46 e 100 dias** da data de liberação, o quadro vermelho exibe o alerta com a ação **`Enviar notificação de retirada`** (e lista os números das OS).
-* **Tabela `DETALHAMENTO DAS OS`:** Incluída a coluna **`Ação Recomendada`** logo após `Situação` e `Dias Úteis`, exibindo o texto da ação diretamente na linha vermelha ou preta correspondente, além de manter o destaque em preto (`> 100 dias` após liberação) e vermelho (`> 45 dias` após liberação).
-
-Substitua todo o conteúdo do seu arquivo `app.py` no GitHub pelo código completo abaixo (lembrando de manter o número do `gid` da aba `1 - RECLAMAÇÕES` em `GIDS_ABAS["RECLAMACOES"]`):
-
-```python
 import streamlit as st
 import pandas as pd
 import numpy as np
