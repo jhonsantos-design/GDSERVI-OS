@@ -4,8 +4,8 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 import html
+from html.parser import HTMLParser
 import re
-import json
 import unicodedata
 import urllib.request
 import urllib.parse
@@ -465,6 +465,9 @@ st.markdown(f"""
         border-bottom: 2px solid #F5B800;
         border-right: 1px solid #1E293B;
         white-space: nowrap;
+        position: sticky;
+        top: 0;
+        z-index: 2;
     }}
     .apont-table td {{
         padding: 6px 6px;
@@ -594,74 +597,120 @@ def carregar_aba(chave_aba):
     df.columns = df.columns.str.strip()
     return df
 
+class _ParserTabelaHTMLSheets(HTMLParser):
+    """Extrai linhas, textos e classes CSS das células exportadas em HTML pelo Google Sheets."""
+    def __init__(self):
+        super().__init__()
+        self.in_tr = False
+        self.in_cell = False
+        self.rows = []
+        self.curr_row = []
+        self.curr_text = []
+        self.curr_class = ""
+
+    def handle_starttag(self, tag, attrs):
+        attrs_dict = dict(attrs)
+        if tag == "tr":
+            self.in_tr = True
+            self.curr_row = []
+        elif tag in ("td", "th") and self.in_tr:
+            self.in_cell = True
+            self.curr_text = []
+            self.curr_class = attrs_dict.get("class", "")
+
+    def handle_endtag(self, tag):
+        if tag in ("td", "th") and self.in_cell:
+            self.in_cell = False
+            txt = "".join(self.curr_text).strip()
+            self.curr_row.append((txt, self.curr_class))
+        elif tag == "tr" and self.in_tr:
+            self.in_tr = False
+            if self.curr_row:
+                self.rows.append(self.curr_row)
+
+    def handle_data(self, data):
+        if self.in_cell:
+            self.curr_text.append(data)
+
+def _classificar_rgb_para_gatilho(r, g, b):
+    # Ignora branco, cinza claro e azul escuro do cabeçalho
+    if r > 220 and g > 220 and b > 220:
+        return ""
+    if b > 80 and r < 80:
+        return ""
+    # Vermelho (A3): R alto, G baixo, B baixo
+    if r >= 170 and g <= 75 and b <= 75:
+        return "A3"
+    # Laranja / Amarelo-Ouro (3W): R alto, G intermediário (75..210), B baixo
+    if r >= 180 and 75 < g <= 215 and b <= 95:
+        return "3W"
+    return ""
+
 @st.cache_data(ttl=180)
 def carregar_apontamentos_com_cores():
-    """Lê a aba APONTAMENTOS via JSON do Google Visualization API para capturar valores e cores (3W laranja / A3 vermelho)."""
+    """Lê a aba APONTAMENTOS via HTML exportado do Google Sheets para capturar X + cores reais (3W laranja / A3 vermelho)."""
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
 
+    # Tenta ler via gviz out:html (retorna CSS inline com background-color de cada célula!)
     path = f"/spreadsheets/d/{SHEET_ID}/gviz/tq"
-    params = {"tqx": "out:json", "sheet": NOMES_ABAS["APONTAMENTOS"]}
-    url = urllib.parse.urlunparse(("https", "docs.google.com", path, "", urllib.parse.urlencode(params), ""))
+    params = {"tqx": "out:html", "sheet": NOMES_ABAS["APONTAMENTOS"]}
+    url_html = urllib.parse.urlunparse(("https", "docs.google.com", path, "", urllib.parse.urlencode(params), ""))
 
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    req = urllib.request.Request(url_html, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
-        bruto = response.read().decode("utf-8", errors="replace")
+        html_raw = response.read().decode("utf-8", errors="replace")
 
-    match = re.search(r"google\.visualization\.Query\.setResponse\((.*)\);?\s*$", bruto, re.DOTALL)
-    if not match:
-        raise ValueError("Não foi possível ler os metadados da aba APONTAMENTOS.")
+    # Mapeia classes CSS (.s1, .s2...) -> background-color (#ff0000, rgb(...), etc.)
+    mapa_classes_cor = {}
+    for cls_nome, bloco_css in re.findall(r"\.([a-zA-Z0-9_\-]+)\s*\{([^}]*)\}", html_raw):
+        bg_hex = re.search(r"background-color\s*:\s*#([0-9a-fA-F]{6})", bloco_css)
+        if bg_hex:
+            hx = bg_hex.group(1)
+            r, g, b = int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16)
+            tipo = _classificar_rgb_para_gatilho(r, g, b)
+            if tipo:
+                mapa_classes_cor[cls_nome] = tipo
+            continue
+        bg_rgb = re.search(r"background-color\s*:\s*rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)", bloco_css)
+        if bg_rgb:
+            r, g, b = int(bg_rgb.group(1)), int(bg_rgb.group(2)), int(bg_rgb.group(3))
+            tipo = _classificar_rgb_para_gatilho(r, g, b)
+            if tipo:
+                mapa_classes_cor[cls_nome] = tipo
 
-    dados_json = json.loads(match.group(1))
-    table = dados_json.get("table", {})
-    cols = table.get("cols", [])
-    rows = table.get("rows", [])
+    parser = _ParserTabelaHTMLSheets()
+    parser.feed(html_raw)
+    linhas_html = parser.rows
 
-    # Identifica índices das colunas numéricas (1, 2, 3...)
+    # Localiza a linha de cabeçalho ("Item" | "Descrição" | "1" | "2" ...)
+    idx_header = None
+    for idx_r, row_cells in enumerate(linhas_html):
+        txts = [normalizar_texto_sem_acento(c[0]) for c in row_cells]
+        if "ITEM" in txts and any("DESCR" in t for t in txts):
+            idx_header = idx_r
+            break
+
+    if idx_header is None:
+        idx_header = 0
+
+    header_cells = linhas_html[idx_header]
     indices_dias = []
     nomes_dias = []
-    for idx_c, col_info in enumerate(cols):
-        if idx_c < 2:
-            continue
-        lbl = limpar_celula_texto(col_info.get("label", ""))
-        if not lbl and rows:
-            first_c = rows[0].get("c", [])
-            if idx_c < len(first_c) and first_c[idx_c]:
-                lbl = limpar_celula_texto(first_c[idx_c].get("v"))
-        if lbl.isdigit():
+    for idx_c, (txt_c, _) in enumerate(header_cells):
+        lbl = limpar_celula_texto(txt_c)
+        if idx_c >= 2 and lbl.isdigit():
             indices_dias.append(idx_c)
             nomes_dias.append(lbl)
 
-    def classificar_cor_celula(props_dict):
-        if not isinstance(props_dict, dict):
-            return ""
-        style_str = str(props_dict.get("style", "")).lower()
-        bg_match = re.search(r"background-color\s*:\s*#([0-9a-f]{6})", style_str)
-        if not bg_match:
-            return ""
-        hex_cor = bg_match.group(1)
-        r = int(hex_cor[0:2], 16)
-        g = int(hex_cor[2:4], 16)
-        b = int(hex_cor[4:6], 16)
-        # Vermelho (A3): R alto, G baixo, B baixo
-        if r > 180 and g < 70 and b < 70:
-            return "A3"
-        # Laranja (3W): R alto, G intermediário (70 a 195), B baixo
-        if r > 190 and 70 <= g <= 195 and b < 90:
-            return "3W"
-        return ""
-
     registros = []
-    for r_obj in rows:
-        celulas = r_obj.get("c", [])
-        val_item = celulas[0].get("v") if (len(celulas) > 0 and celulas[0]) else None
-        val_desc = celulas[1].get("v") if (len(celulas) > 1 and celulas[1]) else None
+    for row_cells in linhas_html[idx_header + 1:]:
+        if len(row_cells) < 2:
+            continue
+        item_txt = limpar_celula_texto(row_cells[0][0])
+        desc_txt = limpar_celula_texto(row_cells[1][0])
 
-        item_txt = limpar_celula_texto(val_item)
-        desc_txt = limpar_celula_texto(val_desc)
-
-        # Ignora linha de cabeçalho repetida, linhas vazias ou linhas de legenda (3W / A3)
         if not item_txt.isdigit() or not desc_txt:
             continue
 
@@ -671,10 +720,19 @@ def carregar_apontamentos_com_cores():
         qtd_x = 0
 
         for idx_c in indices_dias:
-            c_obj = celulas[idx_c] if idx_c < len(celulas) else None
-            v_str = limpar_celula_texto(c_obj.get("v")) if c_obj else ""
-            tipo_cor = classificar_cor_celula(c_obj.get("p")) if c_obj else ""
+            if idx_c < len(row_cells):
+                val_c, cls_c = row_cells[idx_c]
+            else:
+                val_c, cls_c = "", ""
+
+            v_str = limpar_celula_texto(val_c)
             eh_x = v_str.upper() == "X"
+
+            tipo_cor = ""
+            for cls_item in cls_c.split():
+                if cls_item in mapa_classes_cor:
+                    tipo_cor = mapa_classes_cor[cls_item]
+                    break
 
             if eh_x:
                 qtd_x += 1
@@ -755,14 +813,13 @@ def renderizar_matriz_html(df_matriz):
                 tds.append(f"<td>{texto_seguro}</td>")
         linhas_html.append(f"<tr>{''.join(tds)}</tr>")
 
-    tabela_html = f"""
-    <div class="matriz-wrapper">
-        <table class="matriz-table">
-            <thead><tr>{ths}</tr></thead>
-            <tbody>{''.join(linhas_html)}</tbody>
-        </table>
-    </div>
-    """
+    tabela_html = (
+        f'<div class="matriz-wrapper">'
+        f'<table class="matriz-table">'
+        f'<thead><tr>{ths}</tr></thead>'
+        f'<tbody>{"".join(linhas_html)}</tbody>'
+        f'</table></div>'
+    )
     st.markdown(tabela_html, unsafe_allow_html=True)
 
 def converter_numero_pt(valor):
@@ -2396,7 +2453,7 @@ elif pagina == "Apontamentos":
             st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
             st.markdown('<div class="section-title">MATRIZ DE APONTAMENTOS DIÁRIOS (LEGENDAS: 🟠 3W | 🔴 A3)</div>', unsafe_allow_html=True)
 
-            # Monta tabela HTML com as marcações X e cores exatas (laranja 3W e vermelho A3)
+            # Monta tabela HTML sem espaços iniciais para não ser interpretada como bloco de código
             ths_dias = []
             for d_lbl in nomes_dias:
                 if d_lbl == "5":
@@ -2426,34 +2483,30 @@ elif pagina == "Apontamentos":
                     else:
                         tds_dias.append(f'<td style="text-align:center; font-weight:700;">{txt_x}</td>')
 
-                linhas_ap_html.append(f"""
-                    <tr>
-                        <td style="text-align:center; color:#F5B800; font-weight:800;">{row_ap['Item']}</td>
-                        <td style="min-width:290px;">{html.escape(row_ap['Descrição'])}</td>
-                        <td style="text-align:center; font-weight:800;">{row_ap['Qtd']}</td>
-                        <td style="text-align:center; white-space:nowrap;">{badge_g}</td>
-                        {''.join(tds_dias)}
-                    </tr>
-                """)
+                linha_tr = (
+                    f'<tr>'
+                    f'<td style="text-align:center; color:#F5B800; font-weight:800;">{row_ap["Item"]}</td>'
+                    f'<td style="min-width:290px;">{html.escape(row_ap["Descrição"])}</td>'
+                    f'<td style="text-align:center; font-weight:800;">{row_ap["Qtd"]}</td>'
+                    f'<td style="text-align:center; white-space:nowrap;">{badge_g}</td>'
+                    f'{"".join(tds_dias)}'
+                    f'</tr>'
+                )
+                linhas_ap_html.append(linha_tr)
 
-            tabela_ap_html = f"""
-            <div class="matriz-wrapper" style="max-height: 430px; overflow-y: auto;">
-                <table class="apont-table">
-                    <thead>
-                        <tr>
-                            <th style="width:45px;">Item</th>
-                            <th style="text-align:left;">Descrição</th>
-                            <th style="width:55px;">Total</th>
-                            <th style="width:90px;">Gatilho</th>
-                            {''.join(ths_dias)}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {''.join(linhas_ap_html)}
-                    </tbody>
-                </table>
-            </div>
-            """
+            tabela_ap_html = (
+                f'<div class="matriz-wrapper" style="max-height: 430px; overflow-y: auto;">'
+                f'<table class="apont-table">'
+                f'<thead><tr>'
+                f'<th style="width:45px;">Item</th>'
+                f'<th style="text-align:left;">Descrição</th>'
+                f'<th style="width:55px;">Total</th>'
+                f'<th style="width:90px;">Gatilho</th>'
+                f'{"".join(ths_dias)}'
+                f'</tr></thead>'
+                f'<tbody>{"".join(linhas_ap_html)}</tbody>'
+                f'</table></div>'
+            )
             st.markdown(tabela_ap_html, unsafe_allow_html=True)
 
     except Exception as e:
