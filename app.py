@@ -512,6 +512,55 @@ st.markdown(f"""
         border-radius: 4px;
         font-size: 11px;
     }}
+    .w3-badge-conc {{
+        display: inline-block;
+        background-color: #14532D;
+        color: #4ADE80;
+        border: 1px solid #22C55E;
+        font-weight: 800;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        white-space: nowrap;
+    }}
+    .w3-badge-and {{
+        display: inline-block;
+        background-color: #78350F;
+        color: #FDE047;
+        border: 1px solid #F5B800;
+        font-weight: 800;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        white-space: nowrap;
+    }}
+    .w3-badge-atr {{
+        display: inline-block;
+        background-color: #7F1D1D;
+        color: #FCA5A5;
+        border: 1px solid #EF4444;
+        font-weight: 800;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        white-space: nowrap;
+    }}
+    .w3-area-pill {{
+        display: inline-block;
+        background-color: #1E293B;
+        color: #F5B800;
+        border: 1px solid #334155;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-size: 11px;
+        white-space: nowrap;
+    }}
+    .w3-table a {{
+        color: #38BDF8 !important;
+        text-decoration: underline;
+        font-weight: 600;
+    }}
     </style>
 """, unsafe_allow_html=True)
 
@@ -524,6 +573,7 @@ NOMES_ABAS = {
     "RECLAMACOES": "1 - RECLAMAÇÕES",
     "CUSTOS": "2 - CUSTOS",
     "APONTAMENTOS": "APONTAMENTOS",
+    "W3": "3W",
     "MATRIZ": "MATRIZ DE RESPONSABILIDADE",
     "PEDIDOS_TESTE": "PEDIDOS PARA TESTE",
     "PECAS": "PEÇAS",
@@ -534,6 +584,7 @@ GIDS_ABAS = {
     "RECLAMACOES": "",  # <-- COLOQUE AQUI O GID DA ABA 1 - RECLAMAÇÕES (EX: "123456789")
     "CUSTOS": "",
     "APONTAMENTOS": "",
+    "W3": "",
     "MATRIZ": "",
     "PEDIDOS_TESTE": "",
     "PECAS": "",
@@ -574,6 +625,15 @@ def limpar_celula_texto(valor):
     texto = re.sub(r"^(\-?\d+)\.0$", r"\1", texto)
     return texto
 
+def formatar_texto_com_links_html(texto):
+    """Escapa o texto com segurança e transforma eventuais URLs em links clicáveis."""
+    seguro = html.escape(limpar_celula_texto(texto)).replace("\n", "<br>")
+    return re.sub(
+        r"(https?://[^\s<]+)",
+        r'<a href="\1" target="_blank" rel="noopener noreferrer">🔗 Abrir planilha/link</a>',
+        seguro
+    )
+
 @st.cache_data(ttl=180)
 def carregar_aba(chave_aba):
     ctx = ssl.create_default_context()
@@ -599,15 +659,12 @@ def carregar_aba(chave_aba):
     return df
 
 def _classificar_rgb_para_gatilho(r, g, b):
-    # Ignora branco, cinza claro e azul escuro do cabeçalho
     if r > 220 and g > 220 and b > 220:
         return ""
     if b > 80 and r < 80:
         return ""
-    # Vermelho (A3): R alto, G baixo, B baixo
     if r >= 170 and g <= 75 and b <= 75:
         return "A3"
-    # Laranja / Amarelo-Ouro (3W): R alto, G intermediário (75..215), B baixo
     if r >= 180 and 75 < g <= 215 and b <= 95:
         return "3W"
     return ""
@@ -628,7 +685,6 @@ def _ler_mapa_cores_xlsx(aba_alvo_nome):
             xlsx_bytes = response.read()
 
         with zipfile.ZipFile(io.BytesIO(xlsx_bytes), "r") as zf:
-            # 1. Lê estilos (fills -> cellXfs)
             styles_xml = ET.fromstring(zf.read("xl/styles.xml"))
             ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 
@@ -652,7 +708,6 @@ def _ler_mapa_cores_xlsx(aba_alvo_nome):
                 tipo = fills_rgb[fill_id] if fill_id < len(fills_rgb) else ""
                 xf_para_tipo.append(tipo)
 
-            # 2. Localiza qual sheet XML corresponde à aba APONTAMENTOS
             wb_xml = ET.fromstring(zf.read("xl/workbook.xml"))
             rels_xml = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
             rid_to_target = {}
@@ -682,7 +737,6 @@ def _ler_mapa_cores_xlsx(aba_alvo_nome):
     return mapa_cores
 
 def _indice_para_col_excel(idx_zero):
-    """Converte índice 0 -> 'A', 1 -> 'B', 2 -> 'C', etc."""
     resultado = ""
     n = idx_zero + 1
     while n > 0:
@@ -700,7 +754,6 @@ def carregar_apontamentos_com_cores():
     col_item = colunas[0]
     col_desc = colunas[1]
 
-    # Identifica todas as colunas numéricas (1, 2, 3 ... 30)
     cols_dias = []
     for idx_c, c_nome in enumerate(colunas):
         if idx_c < 2:
@@ -716,11 +769,9 @@ def carregar_apontamentos_com_cores():
         item_txt = limpar_celula_texto(row[col_item])
         desc_txt = limpar_celula_texto(row[col_desc])
 
-        # Ignora linhas vazias (27..30) e linhas de legenda (3W / A3)
         if not item_txt.isdigit() or not desc_txt:
             continue
 
-        # No Excel, a linha 1 é o cabeçalho, então row_idx 0 corresponde à linha 2
         excel_row_num = row_idx + 2
         marcacoes = []
         tem_cor_3w = False
@@ -2416,7 +2467,6 @@ elif pagina == "Apontamentos":
                     </div>
                 """, unsafe_allow_html=True)
 
-            # Gráfico Top Desvios Reincidentes
             st.markdown('<div class="section-title">TOP DESVIOS REINCIDENTES (COR = GATILHO 3W LARANJA / A3 VERMELHO)</div>', unsafe_allow_html=True)
             df_top_ap = df_ap_filt[df_ap_filt["Qtd"] > 0].sort_values(["Qtd", "Item"], ascending=[False, True]).head(10)
             if len(df_top_ap) > 0:
@@ -2452,7 +2502,6 @@ elif pagina == "Apontamentos":
             st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
             st.markdown('<div class="section-title">MATRIZ DE APONTAMENTOS DIÁRIOS (LEGENDAS: 🟠 3W | 🔴 A3)</div>', unsafe_allow_html=True)
 
-            # Monta tabela HTML sem espaços iniciais para não ser interpretada como bloco de código
             ths_dias = []
             for d_lbl in nomes_dias:
                 if d_lbl == "5":
@@ -2512,7 +2561,290 @@ elif pagina == "Apontamentos":
         st.error(f"Erro ao carregar a aba APONTAMENTOS: {e}")
 
 # ==========================================
-# PÁGINA 6: 3W
+# PÁGINA 6: 3W (PLANO DE AÇÃO 3W)
 # ==========================================
-else:
-    st.info(f"Estrutura da página **{pagina}** pronta para receber os gráficos e tabelas.")
+elif pagina == "3W":
+    for key in ["w3_filtro_area", "w3_filtro_resp"]:
+        if key not in st.session_state:
+            st.session_state[key] = None
+
+    def limpar_filtros_w3():
+        st.session_state["w3_filtro_area"] = None
+        st.session_state["w3_filtro_resp"] = None
+
+    try:
+        df_w3 = carregar_aba("W3")
+
+        col_prob = encontrar_coluna(df_w3, ["PROBLEMA", "Problema"])
+        col_area = encontrar_coluna(df_w3, ["ÁREA", "AREA", "Área", "Setor"])
+        col_acao = encontrar_coluna(df_w3, ["AÇÃO", "ACAO", "Ação"])
+        col_resp = encontrar_coluna(df_w3, ["RESPONSÁVEL", "RESPONSAVEL", "Responsável"])
+        col_ini = encontrar_coluna(df_w3, ["INÍCIO", "INICIO", "Início", "Data Início"])
+        col_fim = encontrar_coluna(df_w3, ["FIM", "Fim", "Prazo", "Data Fim"])
+        col_status = encontrar_coluna(df_w3, ["STATUS", "Status", "Situação"])
+
+        if col_prob:
+            df_w3 = df_w3[df_w3[col_prob].notna()].copy()
+            df_w3 = df_w3[df_w3[col_prob].astype(str).str.strip() != ""].copy()
+
+        hoje = pd.Timestamp.now().normalize()
+        dt_ini_w3 = df_w3[col_ini].apply(converter_data_pt) if col_ini else pd.Series(pd.NaT, index=df_w3.index)
+        dt_fim_w3 = df_w3[col_fim].apply(converter_data_pt) if col_fim else pd.Series(pd.NaT, index=df_w3.index)
+
+        df_w3["Dias Úteis"] = [
+            contar_dias_uteis_entre(dt_ini_w3.loc[i], dt_fim_w3.loc[i])
+            if (pd.notna(dt_ini_w3.loc[i]) and pd.notna(dt_fim_w3.loc[i])) else np.nan
+            for i in df_w3.index
+        ]
+
+        def classificar_status_w3(idx):
+            st_raw = normalizar_texto_sem_acento(df_w3.loc[idx, col_status]) if col_status else ""
+            if "CONCLU" in st_raw or "FINALIZ" in st_raw:
+                return "Concluído"
+            d_fim = dt_fim_w3.loc[idx]
+            if pd.notna(d_fim) and hoje > d_fim:
+                return "Em Atraso"
+            return "Em Andamento"
+
+        df_w3["_estado_w3"] = [classificar_status_w3(i) for i in df_w3.index]
+
+        # Barra superior de filtros
+        w3_b1, w3_b2, w3_b3, w3_b4 = st.columns([1.8, 0.9, 0.85, 0.65])
+        with w3_b1:
+            busca_w3 = st.text_input(
+                "Buscar 3W",
+                placeholder="🔎 Buscar por problema, ação, área ou responsável...",
+                label_visibility="collapsed"
+            )
+        with w3_b2:
+            filtro_status_w3 = st.selectbox(
+                "Status 3W",
+                options=["Todos os status", "Concluído", "Em Andamento", "Em Atraso"],
+                index=0,
+                label_visibility="collapsed"
+            )
+        with w3_b3:
+            so_atrasados_w3 = st.toggle("🚨 Apenas atrasados", value=False)
+        with w3_b4:
+            filtros_w3_ativos = [v for v in [st.session_state["w3_filtro_area"], st.session_state["w3_filtro_resp"]] if v is not None]
+            if filtros_w3_ativos:
+                st.button("🔄 Limpar", on_click=limpar_filtros_w3, type="primary", use_container_width=True)
+
+        if filtros_w3_ativos:
+            st.markdown(
+                f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros ativos: {' | '.join(filtros_w3_ativos)}</span>",
+                unsafe_allow_html=True
+            )
+
+        df_w3_base = df_w3.copy()
+        if busca_w3.strip():
+            termo_w3 = normalizar_texto_sem_acento(busca_w3)
+            def _match_w3(row):
+                campos = [
+                    row.get(col_prob, "") if col_prob else "",
+                    row.get(col_acao, "") if col_acao else "",
+                    row.get(col_area, "") if col_area else "",
+                    row.get(col_resp, "") if col_resp else "",
+                ]
+                return any(termo_w3 in normalizar_texto_sem_acento(c) for c in campos)
+            df_w3_base = df_w3_base[df_w3_base.apply(_match_w3, axis=1)]
+
+        if filtro_status_w3 != "Todos os status":
+            df_w3_base = df_w3_base[df_w3_base["_estado_w3"] == filtro_status_w3]
+
+        if so_atrasados_w3:
+            df_w3_base = df_w3_base[df_w3_base["_estado_w3"] == "Em Atraso"]
+
+        def filtrar_w3_exceto(excluir_chave=None):
+            df_t = df_w3_base.copy()
+            if excluir_chave != "w3_filtro_area" and st.session_state["w3_filtro_area"] and col_area:
+                df_t = df_t[df_t[col_area].astype(str).str.strip() == st.session_state["w3_filtro_area"]]
+            if excluir_chave != "w3_filtro_resp" and st.session_state["w3_filtro_resp"] and col_resp:
+                df_t = df_t[df_t[col_resp].astype(str).str.strip() == st.session_state["w3_filtro_resp"]]
+            return df_t
+
+        df_w3_filt = filtrar_w3_exceto(excluir_chave=None)
+
+        total_w3 = len(df_w3_filt)
+        qtd_conc_w3 = int((df_w3_filt["_estado_w3"] == "Concluído").sum())
+        qtd_and_w3 = int((df_w3_filt["_estado_w3"] == "Em Andamento").sum())
+        qtd_atr_w3 = int((df_w3_filt["_estado_w3"] == "Em Atraso").sum())
+        pct_conc_w3 = (qtd_conc_w3 / total_w3 * 100.0) if total_w3 > 0 else 0.0
+
+        wk1, wk2, wk3, wk4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
+        with wk1:
+            st.markdown(f"""
+                <div class="kpi-card">
+                    <div class="kpi-title">📋 TOTAL DE 3W</div>
+                    <div class="kpi-value" style="font-size: 40px;">{total_w3}</div>
+                    <div class="kpi-sub">Taxa de conclusão: <b>{pct_conc_w3:.0f}%</b></div>
+                </div>
+            """, unsafe_allow_html=True)
+        with wk2:
+            cor_w3_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
+            st.markdown(f"""
+                <div class="kpi-card">
+                    <div class="kpi-title">✅ CONCLUÍDOS</div>
+                    <div class="kpi-value" style="font-size: 40px; color: {cor_w3_ok};">{qtd_conc_w3}</div>
+                    <div class="kpi-sub">Ações finalizadas</div>
+                </div>
+            """, unsafe_allow_html=True)
+        with wk3:
+            cor_w3_and = "#F5B800" if st.session_state["tema_escuro"] else "#B45309"
+            st.markdown(f"""
+                <div class="kpi-card">
+                    <div class="kpi-title">⏳ EM ANDAMENTO</div>
+                    <div class="kpi-value" style="font-size: 40px; color: {cor_w3_and};">{qtd_and_w3}</div>
+                    <div class="kpi-sub">Dentro do prazo</div>
+                </div>
+            """, unsafe_allow_html=True)
+        with wk4:
+            cor_w3_atr = "#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626"
+            st.markdown(f"""
+                <div class="kpi-card">
+                    <div class="kpi-title">🚨 EM ATRASO</div>
+                    <div class="kpi-value" style="font-size: 40px; color: {cor_w3_atr};">{qtd_atr_w3}</div>
+                    <div class="kpi-sub">Prazo fim vencido</div>
+                </div>
+            """, unsafe_allow_html=True)
+
+        # Gráficos por Área e por Responsável
+        wg1, wg2 = st.columns(2) if not is_mobile else (st.container(), st.container())
+
+        with wg1:
+            st.markdown('<div class="section-title">3W - POR ÁREA</div>', unsafe_allow_html=True)
+            if col_area:
+                df_g_area = filtrar_w3_exceto("w3_filtro_area")
+                s_area = df_g_area[col_area].dropna().astype(str).str.strip()
+                s_area = s_area[s_area != ""]
+                cont_area = s_area.value_counts().reset_index()
+                cont_area.columns = ["Área", "Quantidade"]
+                cont_area = cont_area.sort_values("Quantidade", ascending=True)
+
+                cores_area = [
+                    COR_BARRA_SELECIONADA if val == st.session_state["w3_filtro_area"] else COR_BARRA_PADRAO
+                    for val in cont_area["Área"]
+                ]
+                cores_txt_area = [
+                    COR_TXT_DENTRO_SEL if val == st.session_state["w3_filtro_area"] else COR_TXT_DENTRO_PADRAO
+                    for val in cont_area["Área"]
+                ]
+
+                fig_area = px.bar(cont_area, x="Quantidade", y="Área", orientation="h", text="Quantidade")
+                fig_area.update_traces(
+                    marker_color=cores_area,
+                    textposition="auto",
+                    insidetextfont=dict(color=cores_txt_area, weight="bold"),
+                    outsidetextfont=dict(color=COR_TEXTO_GERAL, weight="bold")
+                )
+                fig_area.update_layout(
+                    height=240, margin=dict(l=0, r=25, t=5, b=5),
+                    xaxis_visible=False, yaxis_title=None,
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=12)),
+                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
+                )
+                ev_area = st.plotly_chart(fig_area, use_container_width=True, on_select="rerun", key="chart_w3_area")
+                if ev_area and ev_area.selection.points:
+                    clicado = ev_area.selection.points[0]["y"]
+                    st.session_state["w3_filtro_area"] = None if st.session_state["w3_filtro_area"] == clicado else clicado
+                    st.rerun()
+
+        with wg2:
+            st.markdown('<div class="section-title">3W - POR RESPONSÁVEL</div>', unsafe_allow_html=True)
+            if col_resp:
+                df_g_resp = filtrar_w3_exceto("w3_filtro_resp")
+                s_resp = df_g_resp[col_resp].dropna().astype(str).str.strip()
+                s_resp = s_resp[s_resp != ""]
+                cont_resp = s_resp.value_counts().reset_index()
+                cont_resp.columns = ["Responsável", "Quantidade"]
+                cont_resp = cont_resp.sort_values("Quantidade", ascending=True)
+
+                cores_resp = [
+                    COR_BARRA_SELECIONADA if val == st.session_state["w3_filtro_resp"] else COR_BARRA_PADRAO
+                    for val in cont_resp["Responsável"]
+                ]
+                cores_txt_resp = [
+                    COR_TXT_DENTRO_SEL if val == st.session_state["w3_filtro_resp"] else COR_TXT_DENTRO_PADRAO
+                    for val in cont_resp["Responsável"]
+                ]
+
+                fig_resp = px.bar(cont_resp, x="Quantidade", y="Responsável", orientation="h", text="Quantidade")
+                fig_resp.update_traces(
+                    marker_color=cores_resp,
+                    textposition="auto",
+                    insidetextfont=dict(color=cores_txt_resp, weight="bold"),
+                    outsidetextfont=dict(color=COR_TEXTO_GERAL, weight="bold")
+                )
+                fig_resp.update_layout(
+                    height=240, margin=dict(l=0, r=25, t=5, b=5),
+                    xaxis_visible=False, yaxis_title=None,
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=12)),
+                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
+                )
+                ev_resp = st.plotly_chart(fig_resp, use_container_width=True, on_select="rerun", key="chart_w3_resp")
+                if ev_resp and ev_resp.selection.points:
+                    clicado = ev_resp.selection.points[0]["y"]
+                    st.session_state["w3_filtro_resp"] = None if st.session_state["w3_filtro_resp"] == clicado else clicado
+                    st.rerun()
+
+        st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+        st.markdown('<div class="section-title">DETALHAMENTO DOS PLANOS 3W</div>', unsafe_allow_html=True)
+
+        # Tabela HTML estilizada sem indentação
+        linhas_w3_html = []
+        for idx_item, (_, row_w) in enumerate(df_w3_filt.iterrows(), start=1):
+            prob_txt = html.escape(limpar_celula_texto(row_w[col_prob])) if col_prob else ""
+            area_txt = html.escape(limpar_celula_texto(row_w[col_area])) if col_area else ""
+            acao_html = formatar_texto_com_links_html(row_w[col_acao]) if col_acao else ""
+            resp_txt = html.escape(limpar_celula_texto(row_w[col_resp])) if col_resp else ""
+            ini_txt = html.escape(limpar_celula_texto(row_w[col_ini])) if col_ini else ""
+            fim_txt = html.escape(limpar_celula_texto(row_w[col_fim])) if col_fim else ""
+            dias_u = limpar_celula_texto(row_w["Dias Úteis"])
+            dias_u_fmt = f"{dias_u}d" if dias_u else "-"
+
+            estado = row_w["_estado_w3"]
+            status_orig = limpar_celula_texto(row_w[col_status]) if col_status else estado
+            if estado == "Concluído":
+                badge_st = f'<span class="w3-badge-conc">✅ {html.escape(status_orig or "Concluído")}</span>'
+            elif estado == "Em Atraso":
+                badge_st = f'<span class="w3-badge-atr">🚨 {html.escape(status_orig or "Em Atraso")}</span>'
+            else:
+                badge_st = f'<span class="w3-badge-and">⏳ {html.escape(status_orig or "Em Andamento")}</span>'
+
+            area_pill = f'<span class="w3-area-pill">{area_txt}</span>' if area_txt else "-"
+
+            linhas_w3_html.append(
+                f'<tr>'
+                f'<td style="text-align:center; color:#F5B800; font-weight:800;">{idx_item}</td>'
+                f'<td style="min-width:220px; font-weight:600;">{prob_txt}</td>'
+                f'<td style="text-align:center;">{area_pill}</td>'
+                f'<td style="min-width:280px;">{acao_html}</td>'
+                f'<td style="text-align:center; font-weight:700; white-space:nowrap;">{resp_txt}</td>'
+                f'<td style="text-align:center; white-space:nowrap;">{ini_txt}</td>'
+                f'<td style="text-align:center; white-space:nowrap;">{fim_txt}</td>'
+                f'<td style="text-align:center; font-weight:700;">{dias_u_fmt}</td>'
+                f'<td style="text-align:center;">{badge_st}</td>'
+                f'</tr>'
+            )
+
+        tabela_w3_html = (
+            f'<div class="matriz-wrapper" style="max-height: 440px; overflow-y: auto;">'
+            f'<table class="matriz-table w3-table">'
+            f'<thead><tr>'
+            f'<th style="width:42px; text-align:center;">#</th>'
+            f'<th>PROBLEMA</th>'
+            f'<th style="text-align:center;">ÁREA</th>'
+            f'<th>AÇÃO</th>'
+            f'<th style="text-align:center;">RESPONSÁVEL</th>'
+            f'<th style="text-align:center;">INÍCIO</th>'
+            f'<th style="text-align:center;">FIM</th>'
+            f'<th style="text-align:center;">DIAS ÚTEIS</th>'
+            f'<th style="text-align:center;">STATUS</th>'
+            f'</tr></thead>'
+            f'<tbody>{"".join(linhas_w3_html)}</tbody>'
+            f'</table></div>'
+        )
+        st.markdown(tabela_w3_html, unsafe_allow_html=True)
+
+    except Exception as e:
+        st.error(f"Erro ao carregar a aba 3W: {e}")
