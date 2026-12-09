@@ -248,6 +248,17 @@ st.markdown(f"""
         border-bottom: 1px dashed {COR_ATRASO_BORDA};
         padding: 2px 4px;
     }}
+    .acao-alerta-vermelho {{
+        background-color: #991B1B;
+        color: #FFFFFF;
+        border: 1px solid #FCA5A5;
+        border-radius: 5px;
+        padding: 6px 8px;
+        margin-top: 6px;
+        font-size: 11.5px;
+        line-height: 1.35;
+        text-align: left;
+    }}
     .critico-box {{
         background-color: #000000;
         border: 1px solid #F5B800;
@@ -271,11 +282,24 @@ st.markdown(f"""
         border-bottom: 1px dashed #334155;
         padding: 2px 4px;
     }}
+    .acao-alerta-critico {{
+        background-color: #000000;
+        border: 1px solid #F5B800;
+        border-left: 4px solid #F5B800;
+        color: #FDE047;
+        border-radius: 5px;
+        padding: 6px 8px;
+        margin-top: 6px;
+        font-size: 11.5px;
+        line-height: 1.35;
+        text-align: left;
+    }}
     .banner-acao-topo {{
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
         align-items: center;
+        margin-top: 4px;
     }}
     .pill-acao-vermelha {{
         background-color: #991B1B;
@@ -572,16 +596,24 @@ def carregar_indicadores_a3():
     return blocos
 
 def encontrar_coluna(df, candidatos):
-    cols_lower = {c.lower(): c for c in df.columns}
+    cols_norm = {normalizar_texto_sem_acento(c): c for c in df.columns}
     for cand in candidatos:
-        if cand.lower() in cols_lower:
-            return cols_lower[cand.lower()]
+        cand_norm = normalizar_texto_sem_acento(cand)
+        if cand_norm in cols_norm:
+            return cols_norm[cand_norm]
+    for cand in candidatos:
+        cand_norm = normalizar_texto_sem_acento(cand)
+        for c_norm, c_orig in cols_norm.items():
+            if cand_norm in c_norm:
+                return c_orig
     return None
 
 def converter_data_pt(valor):
     if pd.isna(valor):
         return pd.NaT
     texto = str(valor).strip().lower()
+    if not texto or texto in ["nan", "none", "-", "nat", ""]:
+        return pd.NaT
     dt = pd.to_datetime(texto, dayfirst=True, errors="coerce")
     if pd.notna(dt):
         return dt
@@ -723,7 +755,6 @@ if pagina == "Compromisso":
 
         fig = go.Figure()
 
-        # Barra 1: Meta Mensal
         fig.add_trace(go.Bar(
             name="Meta",
             x=meses,
@@ -736,7 +767,6 @@ if pagina == "Compromisso":
             textfont=dict(color=COR_HIST_META_TXT, size=12, weight="bold")
         ))
 
-        # Barra 2: Mensal Realizado
         fig.add_trace(go.Bar(
             name="Realizado",
             x=meses,
@@ -749,7 +779,6 @@ if pagina == "Compromisso":
             textfont=dict(color=COR_HIST_REAL_TXT, size=12, weight="bold")
         ))
 
-        # Barra 3: Meta Acumulado
         if any(v is not None for v in meta_acum):
             fig.add_trace(go.Bar(
                 name="Meta Acum.",
@@ -763,7 +792,6 @@ if pagina == "Compromisso":
                 textfont=dict(color=COR_HIST_ACUM_TXT, size=12, weight="bold")
             ))
 
-        # Barra 4: YTD
         if any(v is not None for v in ytd):
             fig.add_trace(go.Bar(
                 name="YTD",
@@ -832,7 +860,6 @@ if pagina == "Compromisso":
         )
         return fig
 
-    # Bloco 1: Diretrizes Estratégicas
     c_dir1, c_dir2 = st.columns(2) if not is_mobile else (st.container(), st.container())
     with c_dir1:
         st.markdown("""
@@ -862,7 +889,6 @@ if pagina == "Compromisso":
     st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
     st.markdown('<div class="section-title">HISTÓRICO DE INDICADORES (TMR - DIAS)</div>', unsafe_allow_html=True)
 
-    # Bloco 2: Os 3 Gráficos puxados da aba INDICADORES (A1:E45)
     try:
         blocos_ind = carregar_indicadores_a3()
         titulos_graficos = [
@@ -894,7 +920,6 @@ if pagina == "Compromisso":
     st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
     st.markdown('<div class="section-title">MATRIZ DE RESPONSABILIDADE (PAPÉIS & RESPONSABILIDADES)</div>', unsafe_allow_html=True)
 
-    # Bloco 3: Tabela MATRIZ DE RESPONSABILIDADE
     try:
         df_matriz = carregar_matriz_responsabilidade()
         renderizar_matriz_html(df_matriz)
@@ -923,7 +948,7 @@ elif pagina == "Laboratório":
         col_modelo_derivado = encontrar_coluna(df_base, ["Desc. modelo derivado", "Desc. Modelo Derivado", "DESC. MODELO DERIVADO", "Modelo Derivado"])
         col_cliente = encontrar_coluna(df_base, ["Cliente", "CLIENTE", "Razão Social"])
         col_emissao = encontrar_coluna(df_base, ["Emissão", "Emissao", "EMISSÃO", "Data", "Data Emissão"])
-        col_liberacao = encontrar_coluna(df_base, ["Liberação", "Liberacao", "LIBERAÇÃO", "LIBERACAO"])
+        col_liberacao = encontrar_coluna(df_base, ["Liberação", "Liberacao", "LIBERAÇÃO", "LIBERACAO", "Data Liberação", "Data de Liberação", "Dt. Liberação"])
         col_problemas = encontrar_coluna(df_base, ["Problemas", "PROBLEMAS", "Problema", "Defeito"])
 
         hoje = pd.Timestamp.now().normalize()
@@ -942,31 +967,32 @@ elif pagina == "Laboratório":
         def avaliar_os_prazo_e_acao(row):
             if not col_situacao:
                 return ("normal", "")
-            sit = str(row[col_situacao]).strip().lower()
+            sit_norm = normalizar_texto_sem_acento(row[col_situacao])
             dias_emissao = row.get("Dias Úteis")
             dias_lib = row.get("_dias_liberacao")
 
-            # Regras específicas para "liberada" baseadas na data de liberação + Ação de Execução
-            if sit in ["liberada", "liberado"]:
-                if pd.notna(dias_lib):
-                    if dias_lib > 100:
+            # Regras específicas para situação "liberada" (aceita LIBERADA / LIBERADO)
+            if "LIBERAD" in sit_norm:
+                dias_ref_lib = dias_lib if pd.notna(dias_lib) else dias_emissao
+                if pd.notna(dias_ref_lib):
+                    if dias_ref_lib > 100:
                         return ("critico", "Período de abandono, verificar retorno de notificação")
-                    if dias_lib > 45:
+                    if dias_ref_lib > 45:
                         return ("atraso", "Enviar notificação de retirada")
                 return ("normal", "")
 
             if pd.isna(dias_emissao):
                 return ("normal", "")
 
-            if sit == "aguardando_manu" and dias_emissao >= 2:
+            if sit_norm == "AGUARDANDO_MANU" and dias_emissao >= 2:
                 return ("atraso", "")
-            if sit == "manutencao" and dias_emissao >= 3:
+            if sit_norm == "MANUTENCAO" and dias_emissao >= 3:
                 return ("atraso", "")
-            if sit == "orcamento" and dias_emissao >= 4:
+            if sit_norm == "ORCAMENTO" and dias_emissao >= 4:
                 return ("atraso", "")
-            if sit in ["aguardando aprov", "aguardando_aprov"] and dias_emissao > 25:
+            if ("AGUARDANDO" in sit_norm and "APROV" in sit_norm) and dias_emissao > 25:
                 return ("atraso", "")
-            if sit == "aberta" and dias_emissao > 90:
+            if sit_norm == "ABERTA" and dias_emissao > 90:
                 return ("atraso", "")
 
             return ("normal", "")
@@ -1007,30 +1033,30 @@ elif pagina == "Laboratório":
 
         df_filtrado = filtrar_exceto(excluir_chave=None)
 
-        # Barra superior exibindo filtros ativos e as recomendações de execução na tela
-        with bar_c1:
-            df_acao_crit = df_filtrado[df_filtrado["_acao_execucao"] == "Período de abandono, verificar retorno de notificação"]
-            df_acao_45 = df_filtrado[df_filtrado["_acao_execucao"] == "Enviar notificação de retirada"]
+        # Prepara as recomendações de execução (usadas tanto no topo quanto ao lado do status)
+        df_acao_crit = df_filtrado[df_filtrado["_acao_execucao"] == "Período de abandono, verificar retorno de notificação"]
+        df_acao_45 = df_filtrado[df_filtrado["_acao_execucao"] == "Enviar notificação de retirada"]
 
+        def formatar_lista_os(df_sub):
+            if not col_num or len(df_sub) == 0:
+                return ""
+            nums = [limpar_celula_texto(x) for x in df_sub[col_num].tolist() if limpar_celula_texto(x)]
+            if not nums:
+                return ""
+            return f" (OS: {', '.join(nums[:10])}{'...' if len(nums) > 10 else ''})"
+
+        os_c_txt = formatar_lista_os(df_acao_crit)
+        os_45_txt = formatar_lista_os(df_acao_45)
+
+        with bar_c1:
             pilulas_html = []
             if len(df_acao_crit) > 0:
-                os_c_txt = ""
-                if col_num:
-                    nums_c = [limpar_celula_texto(x) for x in df_acao_crit[col_num].tolist() if limpar_celula_texto(x)]
-                    if nums_c:
-                        os_c_txt = f" — OS: {', '.join(nums_c[:10])}{'...' if len(nums_c) > 10 else ''}"
                 pilulas_html.append(
-                    f'<div class="pill-acao-preta">⚫ <b>Ação ({len(df_acao_crit)}):</b> Período de abandono, verificar retorno de notificação{os_c_txt}</div>'
+                    f'<div class="pill-acao-preta">⚫ <b>CRÍTICO ({len(df_acao_crit)}):</b> Período de abandono, verificar retorno de notificação{os_c_txt}</div>'
                 )
-
             if len(df_acao_45) > 0:
-                os_45_txt = ""
-                if col_num:
-                    nums_45 = [limpar_celula_texto(x) for x in df_acao_45[col_num].tolist() if limpar_celula_texto(x)]
-                    if nums_45:
-                        os_45_txt = f" — OS: {', '.join(nums_45[:10])}{'...' if len(nums_45) > 10 else ''}"
                 pilulas_html.append(
-                    f'<div class="pill-acao-vermelha">🚨 <b>Ação ({len(df_acao_45)}):</b> Enviar notificação de retirada{os_45_txt}</div>'
+                    f'<div class="pill-acao-vermelha">🚨 <b>AÇÃO ({len(df_acao_45)}):</b> Enviar notificação de retirada{os_45_txt}</div>'
                 )
 
             if filtros_ativos:
@@ -1056,10 +1082,12 @@ elif pagina == "Laboratório":
                     f'<div class="critico-item"><span>{st_nome}:</span><b>{qtd}</b></div>'
                     for st_nome, qtd in cont_crit.items()
                 ])
+                acao_crit_card = f'<div class="acao-alerta-critico">⚫ <b>Ação:</b> Período de abandono, verificar retorno de notificação{os_c_txt}</div>'
                 blocos_alerta.append(f"""
                 <div class="critico-box">
                     <div class="critico-header">⚫ {total_criticas} crítico (&gt;100d lib.)</div>
                     {itens_crit}
+                    {acao_crit_card}
                 </div>
                 """)
 
@@ -1069,10 +1097,15 @@ elif pagina == "Laboratório":
                     f'<div class="atraso-item"><span>{st_nome}:</span><b>{qtd}</b></div>'
                     for st_nome, qtd in cont_atraso.items()
                 ])
+                acao_45_card = ""
+                if len(df_acao_45) > 0:
+                    acao_45_card = f'<div class="acao-alerta-vermelho">📩 <b>Ação ({len(df_acao_45)}):</b> Enviar notificação de retirada{os_45_txt}</div>'
+
                 blocos_alerta.append(f"""
                 <div class="atraso-box">
                     <div class="atraso-header">🚨 {total_atrasadas} fora do prazo</div>
                     {itens}
+                    {acao_45_card}
                 </div>
                 """)
 
@@ -1396,7 +1429,6 @@ elif pagina == "Suporte Técnico":
             else:
                 st.caption("📅 Dias úteis • DOA: NE 10d | CO 9d | SE 5d | S 4d.")
 
-        # Cálculo sempre em DIAS ÚTEIS (segunda a sexta)
         def calcular_dias_rc(idx):
             d_ini = dt_emissao_s.loc[idx]
             d_fim = dt_fim_s.loc[idx]
@@ -1409,8 +1441,6 @@ elif pagina == "Suporte Técnico":
 
         df_rec["Dias Resolução"] = [calcular_dias_rc(i) for i in df_rec.index]
 
-        # Regra DOA (dias úteis): Nordeste > 10d | Centro-Oeste > 9d | Sudeste > 5d | Sul > 4d
-        # Regra Não DOA: hoje > data limite E status ainda não concluído
         def obter_meta_regiao_doa(regiao_txt):
             reg = normalizar_texto_sem_acento(regiao_txt)
             if "NORDESTE" in reg:
