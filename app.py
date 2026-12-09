@@ -1,3 +1,11 @@
+As regras de atraso da situação **"liberada"** na página **Laboratório** foram atualizadas para exibir tanto a cor na linha quanto a **ação de execução** diretamente na tela:
+
+* **Card KPI (`OS - TOTAL`):** Quando houver OS na situação `liberada` com **mais de 100 dias** da data de liberação, o quadro preto exibe o alerta com a ação **`Período de abandono, verificar retorno de notificação`** (e lista os números das OS). Quando houver OS `liberada` entre **46 e 100 dias** da data de liberação, o quadro vermelho exibe o alerta com a ação **`Enviar notificação de retirada`** (e lista os números das OS).
+* **Tabela `DETALHAMENTO DAS OS`:** Incluída a coluna **`Ação Recomendada`** logo após `Situação` e `Dias Úteis`, exibindo o texto da ação diretamente na linha vermelha ou preta correspondente, além de manter o destaque em preto (`> 100 dias` após liberação) e vermelho (`> 45 dias` após liberação).
+
+Substitua todo o conteúdo do seu arquivo `app.py` no GitHub pelo código completo abaixo (lembrando de manter o número do `gid` da aba `1 - RECLAMAÇÕES` em `GIDS_ABAS["RECLAMACOES"]`):
+
+```python
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -248,6 +256,15 @@ st.markdown(f"""
         border-bottom: 1px dashed {COR_ATRASO_BORDA};
         padding: 2px 4px;
     }}
+    .acao-alerta-vermelho {{
+        background-color: #991B1B;
+        color: #FFFFFF;
+        border-radius: 4px;
+        padding: 5px 7px;
+        margin-top: 5px;
+        font-size: 11.5px;
+        line-height: 1.35;
+    }}
     .critico-box {{
         background-color: #000000;
         border: 1px solid #F5B800;
@@ -270,6 +287,16 @@ st.markdown(f"""
         justify-content: space-between;
         border-bottom: 1px dashed #334155;
         padding: 2px 4px;
+    }}
+    .acao-alerta-critico {{
+        background-color: #18181B;
+        border-left: 3px solid #F5B800;
+        color: #FDE047;
+        border-radius: 3px;
+        padding: 5px 7px;
+        margin-top: 5px;
+        font-size: 11.5px;
+        line-height: 1.35;
     }}
     .matriz-wrapper {{
         width: 100%;
@@ -930,38 +957,41 @@ elif pagina == "Laboratório":
         else:
             df_base["_dias_liberacao"] = np.nan
 
-        def classificar_status_prazo(row):
+        def avaliar_os_prazo_e_acao(row):
             if not col_situacao:
-                return "normal"
+                return ("normal", "")
             sit = str(row[col_situacao]).strip().lower()
             dias_emissao = row.get("Dias Úteis")
             dias_lib = row.get("_dias_liberacao")
 
+            # Regras específicas para "liberada" baseadas na data de liberação + Ação de Execução
             if sit in ["liberada", "liberado"]:
                 if pd.notna(dias_lib):
                     if dias_lib > 100:
-                        return "critico"
+                        return ("critico", "Período de abandono, verificar retorno de notificação")
                     if dias_lib > 45:
-                        return "atraso"
-                return "normal"
+                        return ("atraso", "Enviar notificação de retirada")
+                return ("normal", "")
 
             if pd.isna(dias_emissao):
-                return "normal"
+                return ("normal", "")
 
             if sit == "aguardando_manu" and dias_emissao >= 2:
-                return "atraso"
+                return ("atraso", "")
             if sit == "manutencao" and dias_emissao >= 3:
-                return "atraso"
+                return ("atraso", "")
             if sit == "orcamento" and dias_emissao >= 4:
-                return "atraso"
+                return ("atraso", "")
             if sit in ["aguardando aprov", "aguardando_aprov"] and dias_emissao > 25:
-                return "atraso"
+                return ("atraso", "")
             if sit == "aberta" and dias_emissao > 90:
-                return "atraso"
+                return ("atraso", "")
 
-            return "normal"
+            return ("normal", "")
 
-        df_base["_nivel_prazo"] = df_base.apply(classificar_status_prazo, axis=1)
+        resultados_prazo = df_base.apply(avaliar_os_prazo_e_acao, axis=1)
+        df_base["_nivel_prazo"] = [r[0] for r in resultados_prazo]
+        df_base["Ação Recomendada"] = [r[1] for r in resultados_prazo]
         df_base["_atrasada"] = df_base["_nivel_prazo"].isin(["atraso", "critico"])
 
         if so_atrasadas:
@@ -998,10 +1028,17 @@ elif pagina == "Laboratório":
                     f'<div class="critico-item"><span>{st_nome}:</span><b>{qtd}</b></div>'
                     for st_nome, qtd in cont_crit.items()
                 ])
+                lista_os_crit = ""
+                if col_num:
+                    nums_c = [limpar_celula_texto(x) for x in df_criticas[col_num].tolist() if limpar_celula_texto(x)]
+                    if nums_c:
+                        lista_os_crit = f"<br><b>OS:</b> {', '.join(nums_c[:8])}{'...' if len(nums_c) > 8 else ''}"
+                acao_crit_html = f'<div class="acao-alerta-critico">⚡ <b>Ação:</b> Período de abandono, verificar retorno de notificação{lista_os_crit}</div>'
                 blocos_alerta.append(f"""
                 <div class="critico-box">
                     <div class="critico-header">⚫ {total_criticas} crítico (&gt;100d lib.)</div>
                     {itens_crit}
+                    {acao_crit_html}
                 </div>
                 """)
 
@@ -1011,10 +1048,21 @@ elif pagina == "Laboratório":
                     f'<div class="atraso-item"><span>{st_nome}:</span><b>{qtd}</b></div>'
                     for st_nome, qtd in cont_atraso.items()
                 ])
+                df_lib_45 = df_atrasadas[df_atrasadas["Ação Recomendada"] == "Enviar notificação de retirada"]
+                acao_45_html = ""
+                if len(df_lib_45) > 0:
+                    lista_os_45 = ""
+                    if col_num:
+                        nums_45 = [limpar_celula_texto(x) for x in df_lib_45[col_num].tolist() if limpar_celula_texto(x)]
+                        if nums_45:
+                            lista_os_45 = f"<br><b>OS ({len(nums_45)}):</b> {', '.join(nums_45[:8])}{'...' if len(nums_45) > 8 else ''}"
+                    acao_45_html = f'<div class="acao-alerta-vermelho">📩 <b>Ação ({len(df_lib_45)} liberada &gt;45d):</b> Enviar notificação de retirada{lista_os_45}</div>'
+
                 blocos_alerta.append(f"""
                 <div class="atraso-box">
                     <div class="atraso-header">🚨 {total_atrasadas} fora do prazo</div>
                     {itens}
+                    {acao_45_html}
                 </div>
                 """)
 
@@ -1075,6 +1123,7 @@ elif pagina == "Laboratório":
                 col_emissao,
                 col_situacao,
                 "Dias Úteis",
+                "Ação Recomendada",
                 col_custo,
                 col_cliente,
                 col_mod_tabela,
@@ -1237,7 +1286,7 @@ elif pagina == "Laboratório":
             render_grafico_modelo(altura=280)
             render_grafico_cliente(altura=360)
         else:
-            top_c1, top_c2, top_c3 = st.columns([1.05, 0.8, 2.15])
+            top_c1, top_c2, top_c3 = st.columns([1.05, 0.85, 2.1])
             with top_c1:
                 render_grafico_situacao(altura=300)
             with top_c2:
@@ -1583,3 +1632,5 @@ elif pagina == "Suporte Técnico":
 # ==========================================
 else:
     st.info(f"Estrutura da página **{pagina}** pronta para receber os gráficos e tabelas.")
+
+```
