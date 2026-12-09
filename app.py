@@ -199,6 +199,20 @@ st.markdown(f"""
         margin-top: 4px;
         font-weight: 600;
     }}
+    .tmr-regiao-box {{
+        margin-top: 6px;
+        padding-top: 5px;
+        border-top: 1px dashed {COR_CARD_BORDA};
+        text-align: left;
+    }}
+    .tmr-regiao-item {{
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11.5px;
+        padding: 1.5px 4px;
+        color: {COR_TEXTO_GERAL};
+    }}
     .teste-badge-ok {{
         background-color: rgba(22, 163, 74, 0.14);
         border: 1px solid #16A34A;
@@ -1594,11 +1608,34 @@ elif pagina == "Suporte Técnico":
             qtd_concluidos = 0
             qtd_execucao = total_rcs
 
+        regioes_tmr_html = ""
         if col_doa:
-            df_doa_only = df_sup_filtrado[df_sup_filtrado[col_doa].apply(normalizar_texto_sem_acento) == "SIM"]
+            df_doa_only = df_sup_filtrado[df_sup_filtrado[col_doa].apply(normalizar_texto_sem_acento) == "SIM"].copy()
             qtd_doa = len(df_doa_only)
             tmr_doa_val = df_doa_only["Dias Resolução"].dropna().mean()
             tmr_doa_str = f"{tmr_doa_val:.1f}".replace(".", ",") + "d" if pd.notna(tmr_doa_val) else "-"
+
+            if col_regiao_r and len(df_doa_only) > 0:
+                df_doa_reg = df_doa_only[df_doa_only[col_regiao_r].notna() & df_doa_only["Dias Resolução"].notna()].copy()
+                df_doa_reg["_reg_limpa"] = df_doa_reg[col_regiao_r].astype(str).str.strip()
+                df_doa_reg = df_doa_reg[df_doa_reg["_reg_limpa"] != ""]
+                if len(df_doa_reg) > 0:
+                    medias_reg = df_doa_reg.groupby("_reg_limpa")["Dias Resolução"].mean().sort_values(ascending=False)
+                    itens_reg = []
+                    for reg_nome, media_r in medias_reg.items():
+                        meta_r = obter_meta_regiao_doa(reg_nome)
+                        media_fmt = f"{media_r:.1f}".replace(".", ",") + "d"
+                        if meta_r is not None:
+                            acima = media_r > meta_r
+                            cor_r = ("#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626") if acima else ("#4ADE80" if st.session_state["tema_escuro"] else "#15803D")
+                            meta_txt = f" <span style='opacity:0.75; font-size:10.5px;'>(meta {meta_r}d)</span>"
+                        else:
+                            cor_r = COR_KPI_VALOR
+                            meta_txt = ""
+                        itens_reg.append(
+                            f'<div class="tmr-regiao-item"><span>{html.escape(reg_nome)}{meta_txt}</span><b style="color:{cor_r};">{media_fmt}</b></div>'
+                        )
+                    regioes_tmr_html = f'<div class="tmr-regiao-box">{"".join(itens_reg)}</div>'
         else:
             qtd_doa = 0
             tmr_doa_str = "-"
@@ -1637,8 +1674,9 @@ elif pagina == "Suporte Técnico":
             st.markdown(f"""
                 <div class="kpi-card">
                     <div class="kpi-title">🎯 TMR DOA (DIAS ÚTEIS)</div>
-                    <div class="kpi-value">{tmr_doa_str}</div>
+                    <div class="kpi-value" style="font-size: 40px;">{tmr_doa_str}</div>
                     <div class="kpi-sub">Meta A3 dez/26: <b>10 dias</b></div>
+                    {regioes_tmr_html}
                 </div>
             """, unsafe_allow_html=True)
 
