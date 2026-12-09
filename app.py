@@ -1,17 +1,3 @@
-Configurei a função `render_tabela` da página **Laboratório** para ordenar as colunas exatamente da esquerda para a direita conforme solicitado:
-
-1. **Número da OS** (`Número`)
-2. **Dias em aberto a partir da emissão** (`Dias Úteis`)
-3. **Tipo de custo** (`Tipo de custo`)
-4. **Cliente** (`Cliente`)
-5. **Desc. modelo derivado** (`Desc. modelo derivado` ou `Desc. modelo base`, caso a coluna derivada não exista)
-6. **Liberação** (`Liberação`)
-7. **Problemas** (`Problemas`)
-8. **Demais colunas da planilha** (`ETC.`), mantendo automaticamente todas as outras colunas restantes logo em seguida (sem duplicar as que já foram exibidas na frente).
-
-Substitua todo o conteúdo do seu arquivo `app.py` no GitHub pelo código completo abaixo (use o botão de copiar no canto superior direito do bloco):
-
-```python
 import streamlit as st
 import pandas as pd
 import numpy as np
