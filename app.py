@@ -41,7 +41,7 @@ if st.session_state["tema_escuro"]:
     COR_TXT_DENTRO_PADRAO = "#030A26"
     COR_BARRA_SELECIONADA = "#F5B800"
     COR_TXT_DENTRO_SEL = "#030A26"
-    COR_CUSTO_BARRA = "#F5B800"
+    COR_CUSTO_BARRA = "#38BDF8"
     COR_CUSTO_TXT_FORA = "#F8FAFC"
     COR_ATRASO_BG = "#450A0A"
     COR_ATRASO_BORDA = "#991B1B"
@@ -75,7 +75,7 @@ else:
     COR_TXT_DENTRO_PADRAO = "#FFFFFF"
     COR_BARRA_SELECIONADA = "#F5B800"
     COR_TXT_DENTRO_SEL = "#030A26"
-    COR_CUSTO_BARRA = "#F5B800"
+    COR_CUSTO_BARRA = "#030A26"
     COR_CUSTO_TXT_FORA = "#030A26"
     COR_ATRASO_BG = "#FEF2F2"
     COR_ATRASO_BORDA = "#FECACA"
@@ -922,9 +922,9 @@ if pagina == "Compromisso":
     try:
         blocos_ind = carregar_indicadores_a3()
         titulos_graficos = [
-            "1. TMR GERAL (DOA + LAB / 2)",
-            "2. TMR - DOA",
-            "3. TMR - LABORATÓRIO"
+            "1. TMR - DOA",
+            "2. TMR - LABORATÓRIO",
+            "3. TMR GERAL (DOA + LAB / 2)"
         ]
 
         if not blocos_ind:
@@ -932,7 +932,7 @@ if pagina == "Compromisso":
         elif is_mobile:
             for i, df_bloco in enumerate(blocos_ind[:3]):
                 st.plotly_chart(
-                    criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=345),
+                    criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 2), altura=345),
                     use_container_width=True, key=f"hist_mob_{i}"
                 )
         else:
@@ -940,7 +940,7 @@ if pagina == "Compromisso":
             for i, df_bloco in enumerate(blocos_ind[:3]):
                 with colunas_graficos[i]:
                     st.plotly_chart(
-                        criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 0), altura=365),
+                        criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 2), altura=365),
                         use_container_width=True, key=f"hist_desk_{i}"
                     )
 
@@ -1300,17 +1300,22 @@ elif pagina == "Laboratório":
                 cont_custo = cont_custo.sort_values("Quantidade", ascending=True)
 
                 cores_custo = [
-                    "#38BDF8" if val == st.session_state["filtro_custo"] else COR_CUSTO_BARRA
+                    COR_BARRA_SELECIONADA if val == st.session_state["filtro_custo"] else COR_CUSTO_BARRA
+                    for val in cont_custo["Tipo de Custo"]
+                ]
+                cores_txt_custo = [
+                    COR_TXT_DENTRO_SEL if val == st.session_state["filtro_custo"] else COR_TXT_DENTRO_PADRAO
                     for val in cont_custo["Tipo de Custo"]
                 ]
 
                 fig_custo = px.bar(cont_custo, x="Quantidade", y="Tipo de Custo", orientation="h", text="Quantidade")
                 fig_custo.update_traces(
-                    marker_color=cores_custo, textposition="outside",
+                    marker_color=cores_custo, textposition="auto",
+                    insidetextfont=dict(color=cores_txt_custo, weight="bold"),
                     outsidetextfont=dict(color=COR_CUSTO_TXT_FORA, weight="bold")
                 )
                 fig_custo.update_layout(
-                    height=altura, margin=dict(l=0, r=35, t=5, b=5),
+                    height=altura, margin=dict(l=0, r=25, t=5, b=5),
                     xaxis_visible=False, yaxis_title=None,
                     yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=11 if is_mobile else 12)),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
