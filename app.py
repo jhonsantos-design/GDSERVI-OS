@@ -437,6 +437,7 @@ NOMES_ABAS = {
     "RECLAMACOES": "1 - RECLAMAÇÕES",
     "MATRIZ": "MATRIZ DE RESPONSABILIDADE",
     "PEDIDOS_TESTE": "PEDIDOS PARA TESTE",
+    "PECAS": "PEÇAS",
 }
 
 GIDS_ABAS = {
@@ -444,6 +445,7 @@ GIDS_ABAS = {
     "RECLAMACOES": "",  # <-- COLOQUE AQUI O GID DA ABA 1 - RECLAMAÇÕES (EX: "123456789")
     "MATRIZ": "",
     "PEDIDOS_TESTE": "",
+    "PECAS": "",
 }
 
 def montar_url_sheets(sheet_id, nome_aba="", gid="", range_celulas=""):
@@ -1643,12 +1645,12 @@ elif pagina == "Suporte Técnico":
         qtd_atraso_aberto = int((df_sup_filtrado["_prazo_status"] == "atraso_aberto").sum())
         qtd_atraso_concluido = int((df_sup_filtrado["_prazo_status"] == "atraso_concluido").sum())
 
-        k1, k2, k3, k4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
+        k1, k2, k3, k4, k5 = st.columns(5) if not is_mobile else (st.container(), st.container(), st.container(), st.container(), st.container())
         with k1:
             st.markdown(f"""
                 <div class="kpi-card">
                     <div class="kpi-title">TOTAL DE RCs</div>
-                    <div class="kpi-value">{total_rcs}</div>
+                    <div class="kpi-value" style="font-size: 40px;">{total_rcs}</div>
                     <div class="kpi-sub">Casos DOA: <b>{qtd_doa}</b></div>
                 </div>
             """, unsafe_allow_html=True)
@@ -1657,7 +1659,7 @@ elif pagina == "Suporte Técnico":
             st.markdown(f"""
                 <div class="kpi-card">
                     <div class="kpi-title">⏳ EM EXECUÇÃO</div>
-                    <div class="kpi-value" style="color: {cor_exec};">{qtd_execucao}</div>
+                    <div class="kpi-value" style="font-size: 40px; color: {cor_exec};">{qtd_execucao}</div>
                     <div class="kpi-sub">🚨 Fora do prazo (aberto): <b>{qtd_atraso_aberto}</b></div>
                 </div>
             """, unsafe_allow_html=True)
@@ -1666,7 +1668,7 @@ elif pagina == "Suporte Técnico":
             st.markdown(f"""
                 <div class="kpi-card">
                     <div class="kpi-title">✅ FINALIZADOS</div>
-                    <div class="kpi-value" style="color: {cor_conc};">{qtd_concluidos}</div>
+                    <div class="kpi-value" style="font-size: 40px; color: {cor_conc};">{qtd_concluidos}</div>
                     <div class="kpi-sub">⚠️ DOA acima da meta (concl.): <b>{qtd_atraso_concluido}</b></div>
                 </div>
             """, unsafe_allow_html=True)
@@ -1674,11 +1676,71 @@ elif pagina == "Suporte Técnico":
             st.markdown(f"""
                 <div class="kpi-card">
                     <div class="kpi-title">🎯 TMR DOA (DIAS ÚTEIS)</div>
-                    <div class="kpi-value" style="font-size: 40px;">{tmr_doa_str}</div>
+                    <div class="kpi-value" style="font-size: 38px;">{tmr_doa_str}</div>
                     <div class="kpi-sub">Meta A3 dez/26: <b>10 dias</b></div>
                     {regioes_tmr_html}
                 </div>
             """, unsafe_allow_html=True)
+        with k5:
+            try:
+                df_pecas = carregar_aba("PECAS")
+                col_dt_p = encontrar_coluna(df_pecas, ["DATA", "Data"])
+                col_resp_p = encontrar_coluna(df_pecas, ["E-MAILS A RESPONDER HOJE", "EMAILS A RESPONDER HOJE", "A RESPONDER HOJE", "RESPONDER"])
+                col_media_p = encontrar_coluna(df_pecas, ["MÉDIA DIÁRIA", "MEDIA DIARIA", "Média"])
+                col_trat_p = encontrar_coluna(df_pecas, ["EMAILS TRATADOS NO DIA ANTERIOR", "TRATADOS", "DIA ANTERIOR"])
+                col_fora_p = encontrar_coluna(df_pecas, ["FORA DO PRAZO", "24 H", "24H"])
+
+                if col_resp_p and col_media_p:
+                    df_p_val = df_pecas[df_pecas[col_resp_p].notna()].copy()
+                    if len(df_p_val) > 0:
+                        linha_p = df_p_val.iloc[-1]
+                        if col_dt_p:
+                            dts_p = df_p_val[col_dt_p].apply(converter_data_pt)
+                            match_hoje_p = df_p_val[dts_p == hoje]
+                            if len(match_hoje_p) > 0:
+                                linha_p = match_hoje_p.iloc[-1]
+
+                        qtd_resp_p = converter_numero_pt(linha_p[col_resp_p])
+                        media_p = converter_numero_pt(linha_p[col_media_p])
+                        trat_p = converter_numero_pt(linha_p[col_trat_p]) if col_trat_p else None
+                        fora_p = converter_numero_pt(linha_p[col_fora_p]) if col_fora_p else None
+                        dt_p_txt = limpar_celula_texto(linha_p[col_dt_p]) if col_dt_p else ""
+
+                        resp_fmt = f"{int(qtd_resp_p)}" if (qtd_resp_p is not None and qtd_resp_p.is_integer()) else (f"{qtd_resp_p:.1f}".replace(".", ",") if qtd_resp_p is not None else "-")
+                        media_p_fmt = f"{media_p:.2f}".replace(".", ",") if media_p is not None else "-"
+
+                        if qtd_resp_p is not None and media_p is not None and qtd_resp_p > media_p:
+                            diff_p = qtd_resp_p - media_p
+                            diff_p_fmt = f"{int(diff_p)}" if diff_p.is_integer() else f"{diff_p:.1f}".replace(".", ",")
+                            cor_val_p = "#DC2626" if not st.session_state["tema_escuro"] else "#FCA5A5"
+                            badge_p = f'<div class="teste-badge-alerta">🚨 Acima da média (+{diff_p_fmt})</div>'
+                        else:
+                            cor_val_p = "#15803D" if not st.session_state["tema_escuro"] else "#4ADE80"
+                            badge_p = '<div class="teste-badge-ok">✅ Dentro da média diária</div>'
+
+                        detalhes_p = []
+                        if trat_p is not None:
+                            trat_fmt = f"{int(trat_p)}" if trat_p.is_integer() else f"{trat_p:.1f}".replace(".", ",")
+                            detalhes_p.append(f'<div class="tmr-regiao-item"><span>Tratados dia ant.:</span><b>{trat_fmt}</b></div>')
+                        if fora_p is not None:
+                            fora_fmt = f"{int(fora_p)}" if fora_p.is_integer() else f"{fora_p:.1f}".replace(".", ",")
+                            cor_fp = ("#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626") if fora_p > 0 else ("#4ADE80" if st.session_state["tema_escuro"] else "#15803D")
+                            detalhes_p.append(f'<div class="tmr-regiao-item"><span>Fora prazo (24h):</span><b style="color:{cor_fp};">{fora_fmt}</b></div>')
+
+                        extra_p_html = f'<div class="tmr-regiao-box">{"".join(detalhes_p)}</div>' if detalhes_p else ""
+                        sub_dt_p = f" ({dt_p_txt})" if dt_p_txt else ""
+
+                        st.markdown(f"""
+                            <div class="kpi-card">
+                                <div class="kpi-title">📧 E-MAILS PEÇAS{sub_dt_p}</div>
+                                <div class="kpi-value" style="font-size: 38px; color: {cor_val_p};">{resp_fmt}</div>
+                                <div class="kpi-sub">Média diária: <b>{media_p_fmt}</b></div>
+                                {badge_p}
+                                {extra_p_html}
+                            </div>
+                        """, unsafe_allow_html=True)
+            except Exception as err_p:
+                st.warning(f"Aba 'PEÇAS': {err_p}")
 
         def render_grafico_barras_sup(titulo, col_alvo, chave_filtro, key_chart, cor_padrao, altura=250):
             st.markdown(f'<div class="section-title">{titulo}</div>', unsafe_allow_html=True)
