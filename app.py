@@ -5,6 +5,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import html
 import re
+import json
 import unicodedata
 import urllib.request
 import urllib.parse
@@ -448,6 +449,65 @@ st.markdown(f"""
         border-radius: 4px;
         text-align: center;
     }}
+    .apont-table {{
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+        background-color: #030A26;
+        color: #FFFFFF;
+    }}
+    .apont-table th {{
+        background-color: #030A26;
+        color: #F5B800;
+        font-weight: 800;
+        text-align: center;
+        padding: 7px 5px;
+        border-bottom: 2px solid #F5B800;
+        border-right: 1px solid #1E293B;
+        white-space: nowrap;
+    }}
+    .apont-table td {{
+        padding: 6px 6px;
+        border-bottom: 1px solid #1E293B;
+        border-right: 1px solid #1E293B;
+        vertical-align: middle;
+    }}
+    .apont-table tr:nth-child(even) td {{
+        background-color: #0A153A;
+    }}
+    .apont-table tr:nth-child(odd) td {{
+        background-color: #030A26;
+    }}
+    .apont-badge-3w {{
+        display: inline-block;
+        background-color: #D97706;
+        color: #FFFFFF;
+        border: 1px solid #FCD34D;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+    }}
+    .apont-badge-a3 {{
+        display: inline-block;
+        background-color: #DC2626;
+        color: #FFFFFF;
+        border: 1px solid #FCA5A5;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+    }}
+    .apont-badge-ok {{
+        display: inline-block;
+        background-color: #1E293B;
+        color: #CBD5E1;
+        border: 1px solid #475569;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+    }}
     </style>
 """, unsafe_allow_html=True)
 
@@ -459,6 +519,7 @@ NOMES_ABAS = {
     "OS": "3 - OS",
     "RECLAMACOES": "1 - RECLAMAÇÕES",
     "CUSTOS": "2 - CUSTOS",
+    "APONTAMENTOS": "APONTAMENTOS",
     "MATRIZ": "MATRIZ DE RESPONSABILIDADE",
     "PEDIDOS_TESTE": "PEDIDOS PARA TESTE",
     "PECAS": "PEÇAS",
@@ -468,6 +529,7 @@ GIDS_ABAS = {
     "OS": "",
     "RECLAMACOES": "",  # <-- COLOQUE AQUI O GID DA ABA 1 - RECLAMAÇÕES (EX: "123456789")
     "CUSTOS": "",
+    "APONTAMENTOS": "",
     "MATRIZ": "",
     "PEDIDOS_TESTE": "",
     "PECAS": "",
@@ -531,6 +593,114 @@ def carregar_aba(chave_aba):
     df = pd.read_csv(io.StringIO(conteudo))
     df.columns = df.columns.str.strip()
     return df
+
+@st.cache_data(ttl=180)
+def carregar_apontamentos_com_cores():
+    """Lê a aba APONTAMENTOS via JSON do Google Visualization API para capturar valores e cores (3W laranja / A3 vermelho)."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+
+    path = f"/spreadsheets/d/{SHEET_ID}/gviz/tq"
+    params = {"tqx": "out:json", "sheet": NOMES_ABAS["APONTAMENTOS"]}
+    url = urllib.parse.urlunparse(("https", "docs.google.com", path, "", urllib.parse.urlencode(params), ""))
+
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
+        bruto = response.read().decode("utf-8", errors="replace")
+
+    match = re.search(r"google\.visualization\.Query\.setResponse\((.*)\);?\s*$", bruto, re.DOTALL)
+    if not match:
+        raise ValueError("Não foi possível ler os metadados da aba APONTAMENTOS.")
+
+    dados_json = json.loads(match.group(1))
+    table = dados_json.get("table", {})
+    cols = table.get("cols", [])
+    rows = table.get("rows", [])
+
+    # Identifica índices das colunas numéricas (1, 2, 3...)
+    indices_dias = []
+    nomes_dias = []
+    for idx_c, col_info in enumerate(cols):
+        if idx_c < 2:
+            continue
+        lbl = limpar_celula_texto(col_info.get("label", ""))
+        if not lbl and rows:
+            first_c = rows[0].get("c", [])
+            if idx_c < len(first_c) and first_c[idx_c]:
+                lbl = limpar_celula_texto(first_c[idx_c].get("v"))
+        if lbl.isdigit():
+            indices_dias.append(idx_c)
+            nomes_dias.append(lbl)
+
+    def classificar_cor_celula(props_dict):
+        if not isinstance(props_dict, dict):
+            return ""
+        style_str = str(props_dict.get("style", "")).lower()
+        bg_match = re.search(r"background-color\s*:\s*#([0-9a-f]{6})", style_str)
+        if not bg_match:
+            return ""
+        hex_cor = bg_match.group(1)
+        r = int(hex_cor[0:2], 16)
+        g = int(hex_cor[2:4], 16)
+        b = int(hex_cor[4:6], 16)
+        # Vermelho (A3): R alto, G baixo, B baixo
+        if r > 180 and g < 70 and b < 70:
+            return "A3"
+        # Laranja (3W): R alto, G intermediário (70 a 195), B baixo
+        if r > 190 and 70 <= g <= 195 and b < 90:
+            return "3W"
+        return ""
+
+    registros = []
+    for r_obj in rows:
+        celulas = r_obj.get("c", [])
+        val_item = celulas[0].get("v") if (len(celulas) > 0 and celulas[0]) else None
+        val_desc = celulas[1].get("v") if (len(celulas) > 1 and celulas[1]) else None
+
+        item_txt = limpar_celula_texto(val_item)
+        desc_txt = limpar_celula_texto(val_desc)
+
+        # Ignora linha de cabeçalho repetida, linhas vazias ou linhas de legenda (3W / A3)
+        if not item_txt.isdigit() or not desc_txt:
+            continue
+
+        marcacoes = []
+        tem_cor_3w = False
+        tem_cor_a3 = False
+        qtd_x = 0
+
+        for idx_c in indices_dias:
+            c_obj = celulas[idx_c] if idx_c < len(celulas) else None
+            v_str = limpar_celula_texto(c_obj.get("v")) if c_obj else ""
+            tipo_cor = classificar_cor_celula(c_obj.get("p")) if c_obj else ""
+            eh_x = v_str.upper() == "X"
+
+            if eh_x:
+                qtd_x += 1
+            if tipo_cor == "3W":
+                tem_cor_3w = True
+            elif tipo_cor == "A3":
+                tem_cor_a3 = True
+
+            marcacoes.append((eh_x, tipo_cor))
+
+        if tem_cor_a3 or qtd_x >= 10:
+            gatilho = "A3"
+        elif tem_cor_3w or qtd_x >= 5:
+            gatilho = "3W"
+        else:
+            gatilho = "Monitoramento"
+
+        registros.append({
+            "Item": int(item_txt),
+            "Descrição": desc_txt,
+            "Qtd": qtd_x,
+            "Gatilho": gatilho,
+            "Marcacoes": marcacoes,
+        })
+
+    return registros, nomes_dias
 
 @st.cache_data(ttl=180)
 def carregar_matriz_responsabilidade():
@@ -2097,7 +2267,200 @@ elif pagina == "Custos":
         st.error(f"Erro ao carregar a aba 2 - CUSTOS: {e}")
 
 # ==========================================
-# DEMAIS PÁGINAS
+# PÁGINA 5: APONTAMENTOS (GATILHOS 3W E A3)
+# ==========================================
+elif pagina == "Apontamentos":
+    try:
+        registros_apont, nomes_dias = carregar_apontamentos_com_cores()
+
+        if not registros_apont:
+            st.warning("Nenhum apontamento encontrado na aba 'APONTAMENTOS'.")
+        else:
+            df_ap = pd.DataFrame(registros_apont)
+
+            ap_b1, ap_b2, ap_b3 = st.columns([1.6, 1.0, 0.9])
+            with ap_b1:
+                busca_ap = st.text_input(
+                    "Buscar desvio",
+                    placeholder="🔎 Filtrar por descrição do apontamento...",
+                    label_visibility="collapsed"
+                )
+            with ap_b2:
+                filtro_gatilho = st.selectbox(
+                    "Filtro gatilho",
+                    options=["Todos os apontamentos", "Gatilhos 3W + A3", "Apenas A3 (Vermelho)", "Apenas 3W (Laranja)"],
+                    index=0,
+                    label_visibility="collapsed"
+                )
+            with ap_b3:
+                ordenar_ap = st.selectbox(
+                    "Ordenar",
+                    options=["Ordenar: Item (1..N)", "Ordenar: Maior Ocorrência"],
+                    index=0,
+                    label_visibility="collapsed"
+                )
+
+            df_ap_filt = df_ap.copy()
+            if busca_ap.strip():
+                termo_norm = normalizar_texto_sem_acento(busca_ap)
+                df_ap_filt = df_ap_filt[
+                    df_ap_filt["Descrição"].apply(lambda t: termo_norm in normalizar_texto_sem_acento(t))
+                ]
+
+            if filtro_gatilho == "Gatilhos 3W + A3":
+                df_ap_filt = df_ap_filt[df_ap_filt["Gatilho"].isin(["3W", "A3"])]
+            elif filtro_gatilho == "Apenas A3 (Vermelho)":
+                df_ap_filt = df_ap_filt[df_ap_filt["Gatilho"] == "A3"]
+            elif filtro_gatilho == "Apenas 3W (Laranja)":
+                df_ap_filt = df_ap_filt[df_ap_filt["Gatilho"] == "3W"]
+
+            if ordenar_ap == "Ordenar: Maior Ocorrência":
+                df_ap_filt = df_ap_filt.sort_values(["Qtd", "Item"], ascending=[False, True])
+            else:
+                df_ap_filt = df_ap_filt.sort_values("Item", ascending=True)
+
+            total_itens_ap = len(df_ap_filt)
+            total_ocorrencias_ap = int(df_ap_filt["Qtd"].sum())
+            qtd_3w_ap = int((df_ap_filt["Gatilho"] == "3W").sum())
+            qtd_a3_ap = int((df_ap_filt["Gatilho"] == "A3").sum())
+
+            ak1, ak2, ak3, ak4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
+            with ak1:
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">📋 DESVIOS APONTADOS</div>
+                        <div class="kpi-value" style="font-size: 40px;">{total_itens_ap}</div>
+                        <div class="kpi-sub">Total de itens registrados</div>
+                    </div>
+                """, unsafe_allow_html=True)
+            with ak2:
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">📌 OCORRÊNCIAS (X)</div>
+                        <div class="kpi-value" style="font-size: 40px;">{total_ocorrencias_ap}</div>
+                        <div class="kpi-sub">Marcações acumuladas</div>
+                    </div>
+                """, unsafe_allow_html=True)
+            with ak3:
+                cor_3w = "#F59E0B" if st.session_state["tema_escuro"] else "#D97706"
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">🟠 GATILHO 3W</div>
+                        <div class="kpi-value" style="font-size: 40px; color: {cor_3w};">{qtd_3w_ap}</div>
+                        <div class="kpi-sub">Meta gatilho: <b>5 ocorrências</b></div>
+                    </div>
+                """, unsafe_allow_html=True)
+            with ak4:
+                cor_a3 = "#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626"
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">🔴 GATILHO A3</div>
+                        <div class="kpi-value" style="font-size: 40px; color: {cor_a3};">{qtd_a3_ap}</div>
+                        <div class="kpi-sub">Meta gatilho: <b>10 ocorrências</b></div>
+                    </div>
+                """, unsafe_allow_html=True)
+
+            # Gráfico Top Desvios Reincidentes
+            st.markdown('<div class="section-title">TOP DESVIOS REINCIDENTES (COR = GATILHO 3W LARANJA / A3 VERMELHO)</div>', unsafe_allow_html=True)
+            df_top_ap = df_ap_filt[df_ap_filt["Qtd"] > 0].sort_values(["Qtd", "Item"], ascending=[False, True]).head(10)
+            if len(df_top_ap) > 0:
+                df_top_ap = df_top_ap.iloc[::-1].copy()
+                df_top_ap["Label"] = df_top_ap.apply(
+                    lambda r: f"#{r['Item']} - {r['Descrição'][:48]}{'...' if len(r['Descrição']) > 48 else ''}",
+                    axis=1
+                )
+                cores_bar_ap = [
+                    "#DC2626" if g == "A3" else ("#D97706" if g == "3W" else COR_BARRA_PADRAO)
+                    for g in df_top_ap["Gatilho"]
+                ]
+                fig_ap = go.Figure(go.Bar(
+                    x=df_top_ap["Qtd"],
+                    y=df_top_ap["Label"],
+                    orientation="h",
+                    marker_color=cores_bar_ap,
+                    text=df_top_ap["Qtd"],
+                    textposition="outside",
+                    cliponaxis=False,
+                    textfont=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
+                ))
+                fig_ap.update_layout(
+                    height=270,
+                    margin=dict(l=10, r=30, t=5, b=5),
+                    xaxis=dict(visible=False, range=[0, max(df_top_ap["Qtd"].max() * 1.2, 6)]),
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=11)),
+                    plot_bgcolor=COR_PLOT_BG,
+                    paper_bgcolor=COR_PLOT_BG
+                )
+                st.plotly_chart(fig_ap, use_container_width=True, key="chart_apontamentos")
+
+            st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+            st.markdown('<div class="section-title">MATRIZ DE APONTAMENTOS DIÁRIOS (LEGENDAS: 🟠 3W | 🔴 A3)</div>', unsafe_allow_html=True)
+
+            # Monta tabela HTML com as marcações X e cores exatas (laranja 3W e vermelho A3)
+            ths_dias = []
+            for d_lbl in nomes_dias:
+                if d_lbl == "5":
+                    ths_dias.append('<th style="background-color:#D97706; color:#FFFFFF; min-width:26px;">5</th>')
+                elif d_lbl == "10":
+                    ths_dias.append('<th style="background-color:#DC2626; color:#FFFFFF; min-width:26px;">10</th>')
+                else:
+                    ths_dias.append(f'<th style="min-width:24px;">{html.escape(d_lbl)}</th>')
+
+            linhas_ap_html = []
+            for _, row_ap in df_ap_filt.iterrows():
+                g_tipo = row_ap["Gatilho"]
+                if g_tipo == "A3":
+                    badge_g = '<span class="apont-badge-a3">🔴 A3</span>'
+                elif g_tipo == "3W":
+                    badge_g = '<span class="apont-badge-3w">🟠 3W</span>'
+                else:
+                    badge_g = '<span class="apont-badge-ok">Normal</span>'
+
+                tds_dias = []
+                for eh_x, tipo_cor in row_ap["Marcacoes"]:
+                    txt_x = "X" if eh_x else ""
+                    if tipo_cor == "A3":
+                        tds_dias.append(f'<td style="background-color:#DC2626; color:#FFFFFF; font-weight:800; text-align:center;">{txt_x}</td>')
+                    elif tipo_cor == "3W":
+                        tds_dias.append(f'<td style="background-color:#D97706; color:#FFFFFF; font-weight:800; text-align:center;">{txt_x}</td>')
+                    else:
+                        tds_dias.append(f'<td style="text-align:center; font-weight:700;">{txt_x}</td>')
+
+                linhas_ap_html.append(f"""
+                    <tr>
+                        <td style="text-align:center; color:#F5B800; font-weight:800;">{row_ap['Item']}</td>
+                        <td style="min-width:290px;">{html.escape(row_ap['Descrição'])}</td>
+                        <td style="text-align:center; font-weight:800;">{row_ap['Qtd']}</td>
+                        <td style="text-align:center; white-space:nowrap;">{badge_g}</td>
+                        {''.join(tds_dias)}
+                    </tr>
+                """)
+
+            tabela_ap_html = f"""
+            <div class="matriz-wrapper" style="max-height: 430px; overflow-y: auto;">
+                <table class="apont-table">
+                    <thead>
+                        <tr>
+                            <th style="width:45px;">Item</th>
+                            <th style="text-align:left;">Descrição</th>
+                            <th style="width:55px;">Total</th>
+                            <th style="width:90px;">Gatilho</th>
+                            {''.join(ths_dias)}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {''.join(linhas_ap_html)}
+                    </tbody>
+                </table>
+            </div>
+            """
+            st.markdown(tabela_ap_html, unsafe_allow_html=True)
+
+    except Exception as e:
+        st.error(f"Erro ao carregar a aba APONTAMENTOS: {e}")
+
+# ==========================================
+# PÁGINA 6: 3W
 # ==========================================
 else:
     st.info(f"Estrutura da página **{pagina}** pronta para receber os gráficos e tabelas.")
