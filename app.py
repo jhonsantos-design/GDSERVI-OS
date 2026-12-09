@@ -237,7 +237,6 @@ st.markdown(f"""
         border-bottom: 1px dashed {COR_ATRASO_BORDA};
         padding: 2px 4px;
     }}
-    /* Tabela HTML customizada da Matriz de Responsabilidade */
     .matriz-wrapper {{
         width: 100%;
         overflow-x: auto;
@@ -351,11 +350,11 @@ def carregar_aba(chave_aba):
 
     gid = GIDS_ABAS.get(chave_aba, "").strip()
     if gid:
-        url = f"[https://docs.google.com/spreadsheets/d/](https://docs.google.com/spreadsheets/d/){SHEET_ID}/export?format=csv&gid={gid}"
+        url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv&gid={gid}"
     else:
         nome_real = NOMES_ABAS.get(chave_aba, chave_aba).strip()
         aba_encoded = urllib.parse.quote(nome_real)
-        url = f"[https://docs.google.com/spreadsheets/d/](https://docs.google.com/spreadsheets/d/){SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
+        url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
 
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
@@ -380,7 +379,7 @@ def carregar_matriz_responsabilidade():
 
     nome_real = NOMES_ABAS["MATRIZ"]
     aba_encoded = urllib.parse.quote(nome_real)
-    url = f"[https://docs.google.com/spreadsheets/d/](https://docs.google.com/spreadsheets/d/){SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
+    url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
 
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
@@ -460,7 +459,7 @@ def carregar_indicadores_a3():
 
     aba_encoded = urllib.parse.quote("INDICADORES")
     range_encoded = urllib.parse.quote("A1:E45")
-    url = f"[https://docs.google.com/spreadsheets/d/](https://docs.google.com/spreadsheets/d/){SHEET_ID_A3}/gviz/tq?tqx=out:csv&sheet={aba_encoded}&range={range_encoded}"
+    url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID_A3}/gviz/tq?tqx=out:csv&sheet={aba_encoded}&range={range_encoded}"
 
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
