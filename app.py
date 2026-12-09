@@ -5,6 +5,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import html
 import re
+import unicodedata
 import urllib.request
 import urllib.parse
 import ssl
@@ -355,7 +356,7 @@ NOMES_ABAS = {
 
 GIDS_ABAS = {
     "OS": "",
-    "RECLAMACOES": "",
+    "RECLAMACOES": "",  # <-- COLOQUE AQUI O GID DA ABA 1 - RECLAMAÇÕES (EX: "123456789")
     "MATRIZ": "",
 }
 
@@ -371,6 +372,12 @@ def montar_url_sheets(sheet_id, nome_aba="", gid="", range_celulas=""):
             params["range"] = range_celulas
         query = urllib.parse.urlencode(params)
     return urllib.parse.urlunparse(("https", "docs.google.com", path, "", query, ""))
+
+def normalizar_texto_sem_acento(texto):
+    if pd.isna(texto):
+        return ""
+    nfkd = unicodedata.normalize("NFKD", str(texto).strip().upper())
+    return "".join([c for c in nfkd if not unicodedata.combining(c)])
 
 def limpar_celula_texto(valor):
     """Remove o '.0' de números inteiros lidos como float e trata valores nulos."""
@@ -1253,25 +1260,6 @@ elif pagina == "Suporte Técnico":
         for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc"]:
             st.session_state[key] = None
 
-    bar_s1, bar_s2, bar_s3, bar_s4 = st.columns([1.8, 0.75, 0.85, 0.6])
-    with bar_s1:
-        filtros_sup_ativos = [v for v in [
-            st.session_state["sup_filtro_status"], st.session_state["sup_filtro_acao"],
-            st.session_state["sup_filtro_retorno"], st.session_state["sup_filtro_regiao"],
-            st.session_state["sup_filtro_rc"]
-        ] if v is not None]
-        if filtros_sup_ativos:
-            st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_sup_ativos])}</span>", unsafe_allow_html=True)
-        else:
-            st.caption("📋 Acompanhamento de Reclamações, Status de Execução e Prazo DOA.")
-    with bar_s2:
-        apenas_doa = st.toggle("🎯 Apenas DOA", value=False)
-    with bar_s3:
-        apenas_fora_prazo_sup = st.toggle("🚨 Fora do prazo", value=False)
-    with bar_s4:
-        if filtros_sup_ativos:
-            st.button("🔄 Limpar", on_click=limpar_filtros_sup, type="primary", use_container_width=True)
-
     try:
         df_rec = carregar_aba("RECLAMACOES")
 
@@ -1298,6 +1286,48 @@ elif pagina == "Suporte Técnico":
         dt_limite_s = df_rec[col_limite].apply(converter_data_pt) if col_limite else pd.Series(pd.NaT, index=df_rec.index)
         dt_fim_s = df_rec[col_finalizacao].apply(converter_data_pt) if col_finalizacao else pd.Series(pd.NaT, index=df_rec.index)
 
+        meses_pt_abrev = {
+            1: "jan", 2: "fev", 3: "mar", 4: "abr", 5: "mai", 6: "jun",
+            7: "jul", 8: "ago", 9: "set", 10: "out", 11: "nov", 12: "dez"
+        }
+        df_rec["_periodo_ordem"] = dt_emissao_s.dt.to_period("M")
+        df_rec["_mes_abertura"] = dt_emissao_s.apply(
+            lambda d: f"{meses_pt_abrev[d.month]}/{d.year}" if pd.notna(d) else "Sem data"
+        )
+
+        periodos_validos = (
+            df_rec[df_rec["_periodo_ordem"].notna()][["_periodo_ordem", "_mes_abertura"]]
+            .drop_duplicates()
+            .sort_values("_periodo_ordem")
+        )
+        opcoes_meses = ["Todos os meses"] + periodos_validos["_mes_abertura"].tolist()
+
+        bar_s1, bar_s2, bar_s3, bar_s4, bar_s5 = st.columns([1.3, 0.9, 0.7, 0.8, 0.55])
+        with bar_s2:
+            mes_selecionado = st.selectbox(
+                "Mês de abertura",
+                options=opcoes_meses,
+                index=0,
+                label_visibility="collapsed"
+            )
+        with bar_s3:
+            apenas_doa = st.toggle("🎯 Apenas DOA", value=False)
+        with bar_s4:
+            apenas_fora_prazo_sup = st.toggle("🚨 Fora do prazo", value=False)
+        with bar_s5:
+            filtros_sup_ativos = [v for v in [
+                st.session_state["sup_filtro_status"], st.session_state["sup_filtro_acao"],
+                st.session_state["sup_filtro_retorno"], st.session_state["sup_filtro_regiao"],
+                st.session_state["sup_filtro_rc"]
+            ] if v is not None]
+            if filtros_sup_ativos:
+                st.button("🔄 Limpar", on_click=limpar_filtros_sup, type="primary", use_container_width=True)
+        with bar_s1:
+            if filtros_sup_ativos:
+                st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_sup_ativos])}</span>", unsafe_allow_html=True)
+            else:
+                st.caption("📋 DOA: NE 10d | CO 9d | SE 5d | S 4d • Não DOA: Data Limite.")
+
         def calcular_dias_rc(idx):
             d_ini = dt_emissao_s.loc[idx]
             d_fim = dt_fim_s.loc[idx]
@@ -1313,30 +1343,50 @@ elif pagina == "Suporte Técnico":
 
         df_rec["Dias Resolução"] = [calcular_dias_rc(i) for i in df_rec.index]
 
+        # Regra DOA: Nordeste > 10d | Centro-Oeste > 9d | Sudeste > 5d | Sul > 4d
+        # Regra Não DOA: hoje > data limite E status ainda não concluído
+        def obter_meta_regiao_doa(regiao_txt):
+            reg = normalizar_texto_sem_acento(regiao_txt)
+            if "NORDESTE" in reg:
+                return 10
+            if "CENTRO" in reg and "OESTE" in reg:
+                return 9
+            if "SUDESTE" in reg:
+                return 5
+            if "SUL" in reg:
+                return 4
+            return None
+
         def avaliar_prazo_rc(idx):
-            status_txt = str(df_rec.loc[idx, col_status_r]).strip().upper() if col_status_r and pd.notna(df_rec.loc[idx, col_status_r]) else ""
-            d_lim = dt_limite_s.loc[idx]
-            d_fim = dt_fim_s.loc[idx]
+            eh_doa = normalizar_texto_sem_acento(df_rec.loc[idx, col_doa]) == "SIM" if col_doa else False
+            status_txt = normalizar_texto_sem_acento(df_rec.loc[idx, col_status_r]) if col_status_r else ""
             concluido = "CONCLU" in status_txt or "FINALIZ" in status_txt
 
-            if pd.isna(d_lim):
-                return "normal"
-            if concluido:
-                if pd.notna(d_fim) and d_fim > d_lim:
-                    return "atraso_concluido"
+            if eh_doa:
+                dias_res = df_rec.loc[idx, "Dias Resolução"]
+                reg_val = df_rec.loc[idx, col_regiao_r] if col_regiao_r else ""
+                meta_dias = obter_meta_regiao_doa(reg_val)
+
+                if pd.isna(dias_res) or meta_dias is None:
+                    return "normal"
+
+                if dias_res > meta_dias:
+                    return "atraso_concluido" if concluido else "atraso_aberto"
                 return "ok"
             else:
-                if hoje > d_lim:
+                d_lim = dt_limite_s.loc[idx]
+                if not concluido and pd.notna(d_lim) and hoje > d_lim:
                     return "atraso_aberto"
-                if hoje == d_lim:
-                    return "vence_hoje"
-                return "no_prazo"
+                return "normal"
 
         df_rec["_prazo_status"] = [avaliar_prazo_rc(i) for i in df_rec.index]
         df_rec["_fora_prazo"] = df_rec["_prazo_status"].isin(["atraso_aberto", "atraso_concluido"])
 
+        if mes_selecionado != "Todos os meses":
+            df_rec = df_rec[df_rec["_mes_abertura"] == mes_selecionado]
+
         if apenas_doa and col_doa:
-            df_rec = df_rec[df_rec[col_doa].astype(str).str.strip().str.upper() == "SIM"]
+            df_rec = df_rec[df_rec[col_doa].apply(normalizar_texto_sem_acento) == "SIM"]
 
         if apenas_fora_prazo_sup:
             df_rec = df_rec[df_rec["_fora_prazo"]]
@@ -1359,7 +1409,7 @@ elif pagina == "Suporte Técnico":
 
         total_rcs = len(df_sup_filtrado)
         if col_status_r:
-            st_upper = df_sup_filtrado[col_status_r].astype(str).str.strip().str.upper()
+            st_upper = df_sup_filtrado[col_status_r].apply(normalizar_texto_sem_acento)
             qtd_concluidos = int(st_upper.str.contains("CONCLU|FINALIZ", regex=True).sum())
             qtd_execucao = total_rcs - qtd_concluidos
         else:
@@ -1367,7 +1417,7 @@ elif pagina == "Suporte Técnico":
             qtd_execucao = total_rcs
 
         if col_doa:
-            df_doa_only = df_sup_filtrado[df_sup_filtrado[col_doa].astype(str).str.strip().str.upper() == "SIM"]
+            df_doa_only = df_sup_filtrado[df_sup_filtrado[col_doa].apply(normalizar_texto_sem_acento) == "SIM"]
             qtd_doa = len(df_doa_only)
             tmr_doa_val = df_doa_only["Dias Resolução"].dropna().mean()
             tmr_doa_str = f"{tmr_doa_val:.1f}".replace(".", ",") + "d" if pd.notna(tmr_doa_val) else "-"
@@ -1393,7 +1443,7 @@ elif pagina == "Suporte Técnico":
                 <div class="kpi-card">
                     <div class="kpi-title">⏳ EM EXECUÇÃO</div>
                     <div class="kpi-value" style="color: {cor_exec};">{qtd_execucao}</div>
-                    <div class="kpi-sub">🚨 Vencidos em aberto: <b>{qtd_atraso_aberto}</b></div>
+                    <div class="kpi-sub">🚨 Fora do prazo (aberto): <b>{qtd_atraso_aberto}</b></div>
                 </div>
             """, unsafe_allow_html=True)
         with k3:
@@ -1402,7 +1452,7 @@ elif pagina == "Suporte Técnico":
                 <div class="kpi-card">
                     <div class="kpi-title">✅ FINALIZADOS</div>
                     <div class="kpi-value" style="color: {cor_conc};">{qtd_concluidos}</div>
-                    <div class="kpi-sub">⚠️ Entregues c/ atraso: <b>{qtd_atraso_concluido}</b></div>
+                    <div class="kpi-sub">⚠️ DOA acima da meta (concl.): <b>{qtd_atraso_concluido}</b></div>
                 </div>
             """, unsafe_allow_html=True)
         with k4:
@@ -1455,7 +1505,7 @@ elif pagina == "Suporte Técnico":
             render_grafico_barras_sup("RETORNO DO PRODUTO", col_retorno, "sup_filtro_retorno", "sup_ch_retorno", "#0284C7")
 
         st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-        st.markdown('<div class="section-title">DETALHAMENTO DAS RECLAMAÇÕES (VERMELHO = PRAZO LIMITE ESTOURADO)</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-title">DETALHAMENTO DAS RECLAMAÇÕES (VERMELHO = FORA DA META REGIONAL DOA / PRAZO LIMITE)</div>', unsafe_allow_html=True)
 
         ordem_sup = [
             col_rc,
@@ -1491,8 +1541,6 @@ elif pagina == "Suporte Técnico":
             p_st = prazos_sup_idx.loc[row.name]
             if p_st in ["atraso_aberto", "atraso_concluido"]:
                 return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold;"] * len(row)
-            if p_st == "vence_hoje":
-                return ["background-color: #92400E; color: #FFFFFF; font-weight: bold;"] * len(row)
             bg_linha = "#030A26" if row.name % 2 == 0 else "#0A153A"
             return [f"background-color: {bg_linha}; color: #FFFFFF;"] * len(row)
 
