@@ -377,11 +377,11 @@ def carregar_aba(chave_aba):
 
     gid = GIDS_ABAS.get(chave_aba, "").strip()
     if gid:
-        url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv&gid={gid}"
+        url = f"[https://docs.google.com/spreadsheets/d/](https://docs.google.com/spreadsheets/d/){SHEET_ID}/export?format=csv&gid={gid}"
     else:
         nome_real = NOMES_ABAS.get(chave_aba, chave_aba).strip()
         aba_encoded = urllib.parse.quote(nome_real)
-        url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
+        url = f"[https://docs.google.com/spreadsheets/d/](https://docs.google.com/spreadsheets/d/){SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
 
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
@@ -406,7 +406,7 @@ def carregar_matriz_responsabilidade():
 
     nome_real = NOMES_ABAS["MATRIZ"]
     aba_encoded = urllib.parse.quote(nome_real)
-    url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
+    url = f"[https://docs.google.com/spreadsheets/d/](https://docs.google.com/spreadsheets/d/){SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
 
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
@@ -486,7 +486,7 @@ def carregar_indicadores_a3():
 
     aba_encoded = urllib.parse.quote("INDICADORES")
     range_encoded = urllib.parse.quote("A1:E45")
-    url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID_A3}/gviz/tq?tqx=out:csv&sheet={aba_encoded}&range={range_encoded}"
+    url = f"[https://docs.google.com/spreadsheets/d/](https://docs.google.com/spreadsheets/d/){SHEET_ID_A3}/gviz/tq?tqx=out:csv&sheet={aba_encoded}&range={range_encoded}"
 
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
@@ -891,39 +891,52 @@ elif pagina == "Laboratório":
 
         hoje = pd.Timestamp.now().normalize()
         if col_emissao:
-            datas_dt = df_base[col_emissao].apply(converter_data_pt)
-            df_base["Dias Úteis"] = calcular_dias_uteis(datas_dt, hoje)
+            datas_emissao_dt = df_base[col_emissao].apply(converter_data_pt)
+            df_base["Dias Úteis"] = calcular_dias_uteis(datas_emissao_dt, hoje)
         else:
             df_base["Dias Úteis"] = 0
+
+        if col_liberacao:
+            datas_lib_dt = df_base[col_liberacao].apply(converter_data_pt)
+            df_base["_dias_liberacao"] = calcular_dias_uteis(datas_lib_dt, hoje)
+        else:
+            df_base["_dias_liberacao"] = np.nan
 
         def classificar_status_prazo(row):
             """
             Retorna:
-              'critico' -> Preto (liberada > 100 dias)
+              'critico' -> Preto (liberada > 100 dias após a data de liberação)
               'atraso'  -> Vermelho (regras reformuladas)
               'normal'  -> Padrão
             """
-            if not col_situacao or pd.isna(row.get("Dias Úteis")):
+            if not col_situacao:
                 return "normal"
             sit = str(row[col_situacao]).strip().lower()
-            dias = row["Dias Úteis"]
+            dias_emissao = row.get("Dias Úteis")
+            dias_lib = row.get("_dias_liberacao")
 
-            # Regra CRÍTICO (Preto): "liberada" por mais de 100 dias após a emissão
-            if sit in ["liberada", "liberado"] and dias > 100:
-                return "critico"
+            # Regras específicas para "liberada" baseadas na data de liberação
+            if sit in ["liberada", "liberado"]:
+                if pd.notna(dias_lib):
+                    if dias_lib > 100:
+                        return "critico"
+                    if dias_lib > 45:
+                        return "atraso"
+                return "normal"
 
-            # Regras ATRASO (Vermelho):
-            if sit == "aguardando_manu" and dias >= 2:
+            if pd.isna(dias_emissao):
+                return "normal"
+
+            # Demais regras baseadas na data de emissão
+            if sit == "aguardando_manu" and dias_emissao >= 2:
                 return "atraso"
-            if sit == "manutencao" and dias >= 3:
+            if sit == "manutencao" and dias_emissao >= 3:
                 return "atraso"
-            if sit == "orcamento" and dias >= 4:
+            if sit == "orcamento" and dias_emissao >= 4:
                 return "atraso"
-            if sit in ["aguardando aprov", "aguardando_aprov"] and dias > 25:
+            if sit in ["aguardando aprov", "aguardando_aprov"] and dias_emissao > 25:
                 return "atraso"
-            if sit in ["liberada", "liberado"] and dias > 45:
-                return "atraso"
-            if sit == "aberta" and dias > 90:
+            if sit == "aberta" and dias_emissao > 90:
                 return "atraso"
 
             return "normal"
@@ -967,7 +980,7 @@ elif pagina == "Laboratório":
                 ])
                 blocos_alerta.append(f"""
                 <div class="critico-box">
-                    <div class="critico-header">⚫ {total_criticas} crítico (&gt;100d)</div>
+                    <div class="critico-header">⚫ {total_criticas} crítico (&gt;100d lib.)</div>
                     {itens_crit}
                 </div>
                 """)
@@ -1039,6 +1052,7 @@ elif pagina == "Laboratório":
             col_mod_tabela = col_modelo_derivado if col_modelo_derivado else col_modelo
             ordem_prioritaria = [
                 col_num,
+                col_emissao,
                 col_situacao,
                 "Dias Úteis",
                 col_custo,
