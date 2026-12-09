@@ -1,3 +1,17 @@
+Configurei a função `render_tabela` da página **Laboratório** para ordenar as colunas exatamente da esquerda para a direita conforme solicitado:
+
+1. **Número da OS** (`Número`)
+2. **Dias em aberto a partir da emissão** (`Dias Úteis`)
+3. **Tipo de custo** (`Tipo de custo`)
+4. **Cliente** (`Cliente`)
+5. **Desc. modelo derivado** (`Desc. modelo derivado` ou `Desc. modelo base`, caso a coluna derivada não exista)
+6. **Liberação** (`Liberação`)
+7. **Problemas** (`Problemas`)
+8. **Demais colunas da planilha** (`ETC.`), mantendo automaticamente todas as outras colunas restantes logo em seguida (sem duplicar as que já foram exibidas na frente).
+
+Substitua todo o conteúdo do seu arquivo `app.py` no GitHub pelo código completo abaixo (use o botão de copiar no canto superior direito do bloco):
+
+```python
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -298,14 +312,15 @@ st.markdown(f"""
         border-radius: 4px;
         text-align: center;
     }}
-    .matriz-celula-asterisco {{
-        background-color: #991B1B !important;
-        color: #FFFFFF !important;
-        font-weight: 900 !important;
-        text-align: center !important;
-        vertical-align: middle !important;
-        font-size: 16px !important;
-        border: 1px solid #EF4444 !important;
+    .matriz-badge-asterisco {{
+        display: inline-block;
+        background-color: #7F1D1D;
+        color: #FCA5A5;
+        border: 1px solid #EF4444;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 4px;
+        text-align: center;
     }}
     </style>
 """, unsafe_allow_html=True)
@@ -339,7 +354,6 @@ def limpar_celula_texto(valor):
     texto = str(valor).strip()
     if texto.lower() in ["nan", "none", "<na>"]:
         return ""
-    # Remove '.0' ao final de strings puramente numéricas (ex: "12.0" -> "12")
     texto = re.sub(r"^(\-?\d+)\.0$", r"\1", texto)
     return texto
 
@@ -396,7 +410,7 @@ def carregar_matriz_responsabilidade():
     return df_dados
 
 def renderizar_matriz_html(df_matriz):
-    """Gera tabela HTML estilizada: remove '.0', exibe todas as colunas e destaca '*' em vermelho."""
+    """Gera tabela HTML estilizada: remove '.0', exibe todas as colunas e aplica badge vermelho no '*'."""
     colunas = list(df_matriz.columns)
     idx_desc = None
     for idx, col in enumerate(colunas):
@@ -414,8 +428,8 @@ def renderizar_matriz_html(df_matriz):
         for idx in range(len(colunas)):
             texto_bruto = limpar_celula_texto(row.iloc[idx])
             texto_seguro = html.escape(texto_bruto).replace("\n", "<br>")
-            if texto_bruto == "*" or "*" in texto_bruto and len(texto_bruto) <= 3:
-                tds.append(f'<td class="matriz-celula-asterisco">{texto_seguro}</td>')
+            if texto_bruto == "*" or ("*" in texto_bruto and len(texto_bruto) <= 3):
+                tds.append(f'<td style="text-align:center;"><span class="matriz-badge-asterisco">{texto_seguro}</span></td>')
             elif idx == 0:
                 tds.append(f'<td class="matriz-col-papel">{texto_seguro}</td>')
             elif idx == idx_desc:
@@ -815,7 +829,7 @@ if pagina == "Compromisso":
     st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
     st.markdown('<div class="section-title">MATRIZ DE RESPONSABILIDADE (PAPÉIS & RESPONSABILIDADES)</div>', unsafe_allow_html=True)
 
-    # Bloco 3: Tabela MATRIZ DE RESPONSABILIDADE mostrando todas as colunas, sem '.0' e '*' em vermelho
+    # Bloco 3: Tabela MATRIZ DE RESPONSABILIDADE mostrando todas as colunas, sem '.0' e badge vermelho no '*'
     try:
         df_matriz = carregar_matriz_responsabilidade()
         renderizar_matriz_html(df_matriz)
@@ -858,8 +872,11 @@ elif pagina == "Laboratório":
         col_situacao = encontrar_coluna(df_base, ["Situação", "Situacao", "SITUAÇÃO", "SITUACAO", "Status"])
         col_custo = encontrar_coluna(df_base, ["Tipo de custo", "Tipo de Custo", "TIPO DE CUSTO", "Custo"])
         col_modelo = encontrar_coluna(df_base, ["Desc. modelo base", "Modelo", "Produto", "DESC. MODELO BASE"])
+        col_modelo_derivado = encontrar_coluna(df_base, ["Desc. modelo derivado", "Desc. Modelo Derivado", "DESC. MODELO DERIVADO", "Modelo Derivado"])
         col_cliente = encontrar_coluna(df_base, ["Cliente", "CLIENTE", "Razão Social"])
         col_emissao = encontrar_coluna(df_base, ["Emissão", "Emissao", "EMISSÃO", "Data", "Data Emissão"])
+        col_liberacao = encontrar_coluna(df_base, ["Liberação", "Liberacao", "LIBERAÇÃO", "LIBERACAO"])
+        col_problemas = encontrar_coluna(df_base, ["Problemas", "PROBLEMAS", "Problema", "Defeito"])
 
         hoje = pd.Timestamp.now().normalize()
         if col_emissao:
@@ -974,11 +991,25 @@ elif pagina == "Laboratório":
 
         def render_tabela(altura=300):
             st.markdown('<div class="section-title">DETALHAMENTO DAS OS</div>', unsafe_allow_html=True)
+            col_mod_tabela = col_modelo_derivado if col_modelo_derivado else col_modelo
+            ordem_prioritaria = [
+                col_num,
+                "Dias Úteis",
+                col_custo,
+                col_cliente,
+                col_mod_tabela,
+                col_liberacao,
+                col_problemas,
+            ]
+            cols_principais = [c for c in ordem_prioritaria if c and c in df_filtrado.columns]
             if is_mobile:
-                cols_desejadas = [col_num, "Dias Úteis", col_situacao, col_custo, col_modelo]
-                cols_existentes = [c for c in cols_desejadas if c and c in df_filtrado.columns]
+                cols_existentes = cols_principais
             else:
-                cols_existentes = [c for c in df_filtrado.columns if not str(c).startswith("_")]
+                cols_restantes = [
+                    c for c in df_filtrado.columns
+                    if not str(c).startswith("_") and c not in cols_principais
+                ]
+                cols_existentes = cols_principais + cols_restantes
             
             df_exibir = df_filtrado[cols_existentes].copy().reset_index(drop=True)
             df_exibir = df_exibir.map(limpar_celula_texto)
@@ -1176,3 +1207,5 @@ elif pagina == "Suporte Técnico":
 # ==========================================
 else:
     st.info(f"Estrutura da página **{pagina}** pronta para receber os gráficos e tabelas.")
+
+```
