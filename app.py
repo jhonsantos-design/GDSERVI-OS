@@ -609,27 +609,38 @@ def encontrar_coluna(df, candidatos):
     return None
 
 def converter_data_pt(valor):
+    """Converte datas em português (com ou sem hora, barra, hífen ou mês por extenso)."""
     if pd.isna(valor):
         return pd.NaT
     texto = str(valor).strip().lower()
     if not texto or texto in ["nan", "none", "-", "nat", ""]:
         return pd.NaT
-    dt = pd.to_datetime(texto, dayfirst=True, errors="coerce")
-    if pd.notna(dt):
-        return dt
-    
+
+    # Extrai apenas a parte da data se vier acompanhada de hora (ex: "05/10/2026 14:30:00")
+    parte_data = texto.split()[0] if re.match(r"^\d{1,4}[/\-]\d{1,2}[/\-]\d{2,4}", texto) else texto
+
+    # Formatos numéricos explícitos (DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD)
+    for fmt in ("%d/%m/%Y", "%d/%m/%y", "%d-%m-%Y", "%d-%m-%y", "%Y-%m-%d", "%Y/%m/%d"):
+        try:
+            return pd.to_datetime(parte_data, format=fmt)
+        except ValueError:
+            pass
+
+    # Meses abreviados em português (ex: "05/out/2026", "05-out-26", "5 de out. de 2026")
     meses = {
         "jan": "01", "fev": "02", "mar": "03", "abr": "04",
         "mai": "05", "jun": "06", "jul": "07", "ago": "08",
         "set": "09", "out": "10", "nov": "11", "dez": "12"
     }
-    match = re.search(r"(\d{1,2})\s+de\s+([a-z]{3})\.?\s+de\s+(\d{4})", texto)
-    if match:
-        dia, mes_str, ano = match.groups()
+    match_mes = re.search(r"(\d{1,2})[/\-\s]+(?:de\s+)?([a-z]{3})\.?(?:\s+de)?[/\-\s]+(\d{2,4})", texto)
+    if match_mes:
+        dia, mes_str, ano = match_mes.groups()
         mes_num = meses.get(mes_str)
         if mes_num:
-            return pd.to_datetime(f"{int(dia):02d}/{mes_num}/{ano}", format="%d/%m/%Y", errors="coerce")
-    return pd.NaT
+            ano_full = f"20{ano}" if len(ano) == 2 else ano
+            return pd.to_datetime(f"{int(dia):02d}/{mes_num}/{ano_full}", format="%d/%m/%Y", errors="coerce")
+
+    return pd.to_datetime(texto, dayfirst=True, errors="coerce")
 
 def calcular_dias_uteis(serie_datas, data_ref):
     def _calc(dt):
@@ -960,16 +971,16 @@ elif pagina == "Laboratório":
 
         if col_liberacao:
             datas_lib_dt = df_base[col_liberacao].apply(converter_data_pt)
-            df_base["_dias_liberacao"] = calcular_dias_uteis(datas_lib_dt, hoje)
+            df_base["Dias Lib."] = calcular_dias_uteis(datas_lib_dt, hoje)
         else:
-            df_base["_dias_liberacao"] = np.nan
+            df_base["Dias Lib."] = np.nan
 
         def avaliar_os_prazo_e_acao(row):
             if not col_situacao:
                 return ("normal", "")
             sit_norm = normalizar_texto_sem_acento(row[col_situacao])
             dias_emissao = row.get("Dias Úteis")
-            dias_lib = row.get("_dias_liberacao")
+            dias_lib = row.get("Dias Lib.")
 
             # Regras específicas para situação "liberada" (aceita LIBERADA / LIBERADO)
             if "LIBERAD" in sit_norm:
@@ -1166,6 +1177,7 @@ elif pagina == "Laboratório":
                 col_emissao,
                 col_situacao,
                 col_liberacao,
+                "Dias Lib.",
                 "Dias Úteis",
                 col_custo,
                 col_cliente,
