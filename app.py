@@ -1193,5 +1193,3 @@ elif pagina == "Suporte Técnico":
 # ==========================================
 else:
     st.info(f"Estrutura da página **{pagina}** pronta para receber os gráficos e tabelas.")
-
-```
