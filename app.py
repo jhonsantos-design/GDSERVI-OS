@@ -176,7 +176,7 @@ st.markdown(f"""
     .kpi-card {{
         border: 1px solid {COR_CARD_BORDA};
         border-radius: 8px;
-        padding: 12px;
+        padding: 10px 12px;
         text-align: center;
         background-color: {COR_CARD_FUNDO};
         box-shadow: 0 2px 4px rgba(0,0,0,0.06);
@@ -198,6 +198,26 @@ st.markdown(f"""
         color: {COR_TEXTO_SECUNDARIO};
         margin-top: 4px;
         font-weight: 600;
+    }}
+    .teste-badge-ok {{
+        background-color: rgba(22, 163, 74, 0.14);
+        border: 1px solid #16A34A;
+        color: {"#4ADE80" if st.session_state["tema_escuro"] else "#15803D"};
+        border-radius: 6px;
+        padding: 4px 8px;
+        margin-top: 6px;
+        font-size: 12px;
+        font-weight: 700;
+    }}
+    .teste-badge-alerta {{
+        background-color: {COR_ATRASO_BG};
+        border: 1px solid {COR_ATRASO_BORDA};
+        color: {COR_ATRASO_TITULO};
+        border-radius: 6px;
+        padding: 4px 8px;
+        margin-top: 6px;
+        font-size: 12px;
+        font-weight: 700;
     }}
     .comp-box {{
         background-color: {COR_CARD_FUNDO};
@@ -402,12 +422,14 @@ NOMES_ABAS = {
     "OS": "3 - OS",
     "RECLAMACOES": "1 - RECLAMAÇÕES",
     "MATRIZ": "MATRIZ DE RESPONSABILIDADE",
+    "PEDIDOS_TESTE": "PEDIDOS PARA TESTE",
 }
 
 GIDS_ABAS = {
     "OS": "",
     "RECLAMACOES": "",  # <-- COLOQUE AQUI O GID DA ABA 1 - RECLAMAÇÕES (EX: "123456789")
     "MATRIZ": "",
+    "PEDIDOS_TESTE": "",
 }
 
 def montar_url_sheets(sheet_id, nome_aba="", gid="", range_celulas=""):
@@ -616,17 +638,14 @@ def converter_data_pt(valor):
     if not texto or texto in ["nan", "none", "-", "nat", ""]:
         return pd.NaT
 
-    # Extrai apenas a parte da data se vier acompanhada de hora (ex: "05/10/2026 14:30:00")
     parte_data = texto.split()[0] if re.match(r"^\d{1,4}[/\-]\d{1,2}[/\-]\d{2,4}", texto) else texto
 
-    # Formatos numéricos explícitos (DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD)
     for fmt in ("%d/%m/%Y", "%d/%m/%y", "%d-%m-%Y", "%d-%m-%y", "%Y-%m-%d", "%Y/%m/%d"):
         try:
             return pd.to_datetime(parte_data, format=fmt)
         except ValueError:
             pass
 
-    # Meses abreviados em português (ex: "05/out/2026", "05-out-26", "5 de out. de 2026")
     meses = {
         "jan": "01", "fev": "02", "mar": "03", "abr": "04",
         "mai": "05", "jun": "06", "jul": "07", "ago": "08",
@@ -982,7 +1001,6 @@ elif pagina == "Laboratório":
             dias_emissao = row.get("Dias Úteis")
             dias_lib = row.get("Dias Lib.")
 
-            # Regras específicas para situação "liberada" (aceita LIBERADA / LIBERADO)
             if "LIBERAD" in sit_norm:
                 dias_ref_lib = dias_lib if pd.notna(dias_lib) else dias_emissao
                 if pd.notna(dias_ref_lib):
@@ -1044,7 +1062,6 @@ elif pagina == "Laboratório":
 
         df_filtrado = filtrar_exceto(excluir_chave=None)
 
-        # Prepara as recomendações de execução (usadas tanto no topo quanto ao lado do status)
         df_acao_crit = df_filtrado[df_filtrado["_acao_execucao"] == "Período de abandono, verificar retorno de notificação"]
         df_acao_45 = df_filtrado[df_filtrado["_acao_execucao"] == "Enviar notificação de retirada"]
 
@@ -1077,6 +1094,52 @@ elif pagina == "Laboratório":
 
             if pilulas_html:
                 st.markdown(f'<div class="banner-acao-topo">{"".join(pilulas_html)}</div>', unsafe_allow_html=True)
+
+        def render_card_pedidos_teste():
+            """Card da aba PEDIDOS PARA TESTE comparando itens do dia vs média diária."""
+            try:
+                df_teste = carregar_aba("PEDIDOS_TESTE")
+                col_dt_t = encontrar_coluna(df_teste, ["DATA", "Data"])
+                col_itens_t = encontrar_coluna(df_teste, ["ITENS PARA TESTE DO HOJE", "ITENS PARA TESTE", "Itens"])
+                col_media_t = encontrar_coluna(df_teste, ["MÉDIA DIÁRIA", "MEDIA DIARIA", "Média"])
+
+                if col_itens_t and col_media_t:
+                    df_t_valido = df_teste[df_teste[col_itens_t].notna()].copy()
+                    if len(df_t_valido) > 0:
+                        linha_alvo = df_t_valido.iloc[-1]
+                        if col_dt_t:
+                            dts_t = df_t_valido[col_dt_t].apply(converter_data_pt)
+                            match_hoje = df_t_valido[dts_t == hoje]
+                            if len(match_hoje) > 0:
+                                linha_alvo = match_hoje.iloc[-1]
+
+                        qtd_hoje = converter_numero_pt(linha_alvo[col_itens_t])
+                        media_diaria = converter_numero_pt(linha_alvo[col_media_t])
+                        data_ref_txt = limpar_celula_texto(linha_alvo[col_dt_t]) if col_dt_t else ""
+
+                        qtd_fmt = f"{int(qtd_hoje)}" if (qtd_hoje is not None and qtd_hoje.is_integer()) else (f"{qtd_hoje:.1f}".replace(".", ",") if qtd_hoje is not None else "-")
+                        media_fmt = f"{media_diaria:.2f}".replace(".", ",") if media_diaria is not None else "-"
+
+                        if qtd_hoje is not None and media_diaria is not None and qtd_hoje > media_diaria:
+                            diff = qtd_hoje - media_diaria
+                            diff_fmt = f"{int(diff)}" if diff.is_integer() else f"{diff:.1f}".replace(".", ",")
+                            cor_val_teste = "#DC2626" if not st.session_state["tema_escuro"] else "#FCA5A5"
+                            status_badge = f'<div class="teste-badge-alerta">🚨 Acima da média (+{diff_fmt})</div>'
+                        else:
+                            cor_val_teste = "#15803D" if not st.session_state["tema_escuro"] else "#4ADE80"
+                            status_badge = '<div class="teste-badge-ok">✅ Dentro da média diária</div>'
+
+                        sub_data = f" ({data_ref_txt})" if data_ref_txt else ""
+                        st.markdown(f"""
+                            <div class="kpi-card">
+                                <div class="kpi-title">🧪 PEDIDOS P/ TESTE{sub_data}</div>
+                                <div class="kpi-value" style="font-size: 38px; color: {cor_val_teste};">{qtd_fmt}</div>
+                                <div class="kpi-sub">Média diária: <b>{media_fmt}</b></div>
+                                {status_badge}
+                            </div>
+                        """, unsafe_allow_html=True)
+            except Exception as err_t:
+                st.warning(f"Aba 'PEDIDOS PARA TESTE': {err_t}")
 
         def render_kpi():
             total_os = len(df_filtrado)
@@ -1124,7 +1187,7 @@ elif pagina == "Laboratório":
                 detalhe_html = "".join(blocos_alerta)
             else:
                 cor_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
-                detalhe_html = f'<div style="color: {cor_ok}; font-weight: bold; font-size: 13px; margin-top: 8px;">✅ Nenhuma OS atrasada</div>'
+                detalhe_html = f'<div style="color: {cor_ok}; font-weight: bold; font-size: 13px; margin-top: 6px;">✅ Nenhuma OS atrasada</div>'
 
             st.markdown(f"""
                 <div class="kpi-card">
@@ -1133,6 +1196,8 @@ elif pagina == "Laboratório":
                     {detalhe_html}
                 </div>
             """, unsafe_allow_html=True)
+
+            render_card_pedidos_teste()
 
         def render_grafico_situacao(altura=300):
             st.markdown('<div class="section-title">OS - POR SITUAÇÃO</div>', unsafe_allow_html=True)
@@ -1342,11 +1407,11 @@ elif pagina == "Laboratório":
         else:
             top_c1, top_c2, top_c3 = st.columns([1.05, 0.85, 2.1])
             with top_c1:
-                render_grafico_situacao(altura=300)
+                render_grafico_situacao(altura=315)
             with top_c2:
                 render_kpi()
             with top_c3:
-                render_tabela(altura=300)
+                render_tabela(altura=315)
 
             st.markdown(f"<hr style='margin: 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
 
