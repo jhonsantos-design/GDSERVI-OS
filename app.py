@@ -248,15 +248,6 @@ st.markdown(f"""
         border-bottom: 1px dashed {COR_ATRASO_BORDA};
         padding: 2px 4px;
     }}
-    .acao-alerta-vermelho {{
-        background-color: #991B1B;
-        color: #FFFFFF;
-        border-radius: 4px;
-        padding: 5px 7px;
-        margin-top: 5px;
-        font-size: 11.5px;
-        line-height: 1.35;
-    }}
     .critico-box {{
         background-color: #000000;
         border: 1px solid #F5B800;
@@ -280,15 +271,31 @@ st.markdown(f"""
         border-bottom: 1px dashed #334155;
         padding: 2px 4px;
     }}
-    .acao-alerta-critico {{
-        background-color: #18181B;
-        border-left: 3px solid #F5B800;
+    .banner-acao-topo {{
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+    }}
+    .pill-acao-vermelha {{
+        background-color: #991B1B;
+        color: #FFFFFF;
+        border: 1px solid #FCA5A5;
+        border-radius: 6px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.3;
+    }}
+    .pill-acao-preta {{
+        background-color: #000000;
         color: #FDE047;
-        border-radius: 3px;
-        padding: 5px 7px;
-        margin-top: 5px;
-        font-size: 11.5px;
-        line-height: 1.35;
+        border: 1px solid #F5B800;
+        border-radius: 6px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.3;
     }}
     .matriz-wrapper {{
         width: 100%;
@@ -906,23 +913,6 @@ elif pagina == "Laboratório":
         for key in ["filtro_sit", "filtro_custo", "filtro_mod", "filtro_cli", "filtro_os"]:
             st.session_state[key] = None
 
-    bar_c1, bar_c2, bar_c3 = st.columns([2.2, 1.0, 0.8])
-    with bar_c1:
-        filtros_ativos = [v for v in [
-            st.session_state["filtro_sit"], st.session_state["filtro_custo"],
-            st.session_state["filtro_mod"], st.session_state["filtro_cli"],
-            st.session_state["filtro_os"]
-        ] if v is not None]
-        if filtros_ativos:
-            st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_ativos])}</span>", unsafe_allow_html=True)
-        else:
-            st.caption("📅 Prazo calculado em dias úteis (segunda a sexta).")
-    with bar_c2:
-        so_atrasadas = st.toggle("🚨 Apenas fora do prazo", value=False)
-    with bar_c3:
-        if filtros_ativos:
-            st.button("🔄 Limpar Filtros", on_click=limpar_filtros, type="primary", use_container_width=True)
-
     try:
         df_base = carregar_aba("OS")
         
@@ -983,8 +973,20 @@ elif pagina == "Laboratório":
 
         resultados_prazo = df_base.apply(avaliar_os_prazo_e_acao, axis=1)
         df_base["_nivel_prazo"] = [r[0] for r in resultados_prazo]
-        df_base["Ação Recomendada"] = [r[1] for r in resultados_prazo]
+        df_base["_acao_execucao"] = [r[1] for r in resultados_prazo]
         df_base["_atrasada"] = df_base["_nivel_prazo"].isin(["atraso", "critico"])
+
+        bar_c1, bar_c2, bar_c3 = st.columns([2.3, 0.9, 0.8])
+        with bar_c2:
+            so_atrasadas = st.toggle("🚨 Apenas fora do prazo", value=False)
+        with bar_c3:
+            filtros_ativos = [v for v in [
+                st.session_state["filtro_sit"], st.session_state["filtro_custo"],
+                st.session_state["filtro_mod"], st.session_state["filtro_cli"],
+                st.session_state["filtro_os"]
+            ] if v is not None]
+            if filtros_ativos:
+                st.button("🔄 Limpar Filtros", on_click=limpar_filtros, type="primary", use_container_width=True)
 
         if so_atrasadas:
             df_base = df_base[df_base["_atrasada"]]
@@ -1005,6 +1007,40 @@ elif pagina == "Laboratório":
 
         df_filtrado = filtrar_exceto(excluir_chave=None)
 
+        # Barra superior exibindo filtros ativos e as recomendações de execução na tela
+        with bar_c1:
+            df_acao_crit = df_filtrado[df_filtrado["_acao_execucao"] == "Período de abandono, verificar retorno de notificação"]
+            df_acao_45 = df_filtrado[df_filtrado["_acao_execucao"] == "Enviar notificação de retirada"]
+
+            pilulas_html = []
+            if len(df_acao_crit) > 0:
+                os_c_txt = ""
+                if col_num:
+                    nums_c = [limpar_celula_texto(x) for x in df_acao_crit[col_num].tolist() if limpar_celula_texto(x)]
+                    if nums_c:
+                        os_c_txt = f" — OS: {', '.join(nums_c[:10])}{'...' if len(nums_c) > 10 else ''}"
+                pilulas_html.append(
+                    f'<div class="pill-acao-preta">⚫ <b>Ação ({len(df_acao_crit)}):</b> Período de abandono, verificar retorno de notificação{os_c_txt}</div>'
+                )
+
+            if len(df_acao_45) > 0:
+                os_45_txt = ""
+                if col_num:
+                    nums_45 = [limpar_celula_texto(x) for x in df_acao_45[col_num].tolist() if limpar_celula_texto(x)]
+                    if nums_45:
+                        os_45_txt = f" — OS: {', '.join(nums_45[:10])}{'...' if len(nums_45) > 10 else ''}"
+                pilulas_html.append(
+                    f'<div class="pill-acao-vermelha">🚨 <b>Ação ({len(df_acao_45)}):</b> Enviar notificação de retirada{os_45_txt}</div>'
+                )
+
+            if filtros_ativos:
+                st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_ativos])}</span>", unsafe_allow_html=True)
+            elif not pilulas_html:
+                st.caption("📅 Prazo calculado em dias úteis (segunda a sexta).")
+
+            if pilulas_html:
+                st.markdown(f'<div class="banner-acao-topo">{"".join(pilulas_html)}</div>', unsafe_allow_html=True)
+
         def render_kpi():
             total_os = len(df_filtrado)
             df_criticas = df_filtrado[df_filtrado["_nivel_prazo"] == "critico"]
@@ -1020,17 +1056,10 @@ elif pagina == "Laboratório":
                     f'<div class="critico-item"><span>{st_nome}:</span><b>{qtd}</b></div>'
                     for st_nome, qtd in cont_crit.items()
                 ])
-                lista_os_crit = ""
-                if col_num:
-                    nums_c = [limpar_celula_texto(x) for x in df_criticas[col_num].tolist() if limpar_celula_texto(x)]
-                    if nums_c:
-                        lista_os_crit = f"<br><b>OS:</b> {', '.join(nums_c[:8])}{'...' if len(nums_c) > 8 else ''}"
-                acao_crit_html = f'<div class="acao-alerta-critico">⚡ <b>Ação:</b> Período de abandono, verificar retorno de notificação{lista_os_crit}</div>'
                 blocos_alerta.append(f"""
                 <div class="critico-box">
                     <div class="critico-header">⚫ {total_criticas} crítico (&gt;100d lib.)</div>
                     {itens_crit}
-                    {acao_crit_html}
                 </div>
                 """)
 
@@ -1040,21 +1069,10 @@ elif pagina == "Laboratório":
                     f'<div class="atraso-item"><span>{st_nome}:</span><b>{qtd}</b></div>'
                     for st_nome, qtd in cont_atraso.items()
                 ])
-                df_lib_45 = df_atrasadas[df_atrasadas["Ação Recomendada"] == "Enviar notificação de retirada"]
-                acao_45_html = ""
-                if len(df_lib_45) > 0:
-                    lista_os_45 = ""
-                    if col_num:
-                        nums_45 = [limpar_celula_texto(x) for x in df_lib_45[col_num].tolist() if limpar_celula_texto(x)]
-                        if nums_45:
-                            lista_os_45 = f"<br><b>OS ({len(nums_45)}):</b> {', '.join(nums_45[:8])}{'...' if len(nums_45) > 8 else ''}"
-                    acao_45_html = f'<div class="acao-alerta-vermelho">📩 <b>Ação ({len(df_lib_45)} liberada &gt;45d):</b> Enviar notificação de retirada{lista_os_45}</div>'
-
                 blocos_alerta.append(f"""
                 <div class="atraso-box">
                     <div class="atraso-header">🚨 {total_atrasadas} fora do prazo</div>
                     {itens}
-                    {acao_45_html}
                 </div>
                 """)
 
@@ -1114,12 +1132,11 @@ elif pagina == "Laboratório":
                 col_num,
                 col_emissao,
                 col_situacao,
+                col_liberacao,
                 "Dias Úteis",
-                "Ação Recomendada",
                 col_custo,
                 col_cliente,
                 col_mod_tabela,
-                col_liberacao,
                 col_problemas,
             ]
             cols_principais = [c for c in ordem_prioritaria if c and c in df_filtrado.columns]
