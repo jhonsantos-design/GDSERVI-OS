@@ -199,6 +199,29 @@ st.markdown(f"""
         margin-top: 4px;
         font-weight: 600;
     }}
+    .custo-prog-track {{
+        width: 100%;
+        height: 10px;
+        background-color: {"#334155" if st.session_state["tema_escuro"] else "#E2E8F0"};
+        border-radius: 999px;
+        overflow: hidden;
+        margin-top: 8px;
+        margin-bottom: 4px;
+    }}
+    .custo-prog-fill {{
+        height: 100%;
+        border-radius: 999px;
+    }}
+    .teste-badge-warn {{
+        background-color: rgba(245, 184, 0, 0.18);
+        border: 1px solid #F5B800;
+        color: {"#FDE047" if st.session_state["tema_escuro"] else "#92400E"};
+        border-radius: 6px;
+        padding: 4px 8px;
+        margin-top: 6px;
+        font-size: 12px;
+        font-weight: 700;
+    }}
     .tmr-regiao-box {{
         margin-top: 6px;
         padding-top: 5px;
@@ -435,6 +458,7 @@ SHEET_ID_A3 = "1Tqxt0js4MXRJpcArj1yDTIgtefmmb_oQE2XJbdfsQh0"
 NOMES_ABAS = {
     "OS": "3 - OS",
     "RECLAMACOES": "1 - RECLAMAÇÕES",
+    "CUSTOS": "2 - CUSTOS",
     "MATRIZ": "MATRIZ DE RESPONSABILIDADE",
     "PEDIDOS_TESTE": "PEDIDOS PARA TESTE",
     "PECAS": "PEÇAS",
@@ -443,6 +467,7 @@ NOMES_ABAS = {
 GIDS_ABAS = {
     "OS": "",
     "RECLAMACOES": "",  # <-- COLOQUE AQUI O GID DA ABA 1 - RECLAMAÇÕES (EX: "123456789")
+    "CUSTOS": "",
     "MATRIZ": "",
     "PEDIDOS_TESTE": "",
     "PECAS": "",
@@ -571,19 +596,37 @@ def renderizar_matriz_html(df_matriz):
     st.markdown(tabela_html, unsafe_allow_html=True)
 
 def converter_numero_pt(valor):
+    """Converte números e moedas em português (ex: 'R$ 111.409,98' ou '10,00') para float."""
     if pd.isna(valor):
         return None
+    if isinstance(valor, (int, float, np.integer, np.floating)):
+        return float(valor)
     texto = str(valor).strip()
     if not texto or texto.lower() in ["nan", "none", "-", ""]:
         return None
     texto_limpo = re.sub(r"[^\d,.\-]", "", texto)
     if not texto_limpo:
         return None
-    texto_limpo = texto_limpo.replace(",", ".")
+    if "," in texto_limpo and "." in texto_limpo:
+        if texto_limpo.rfind(",") > texto_limpo.rfind("."):
+            texto_limpo = texto_limpo.replace(".", "").replace(",", ".")
+        else:
+            texto_limpo = texto_limpo.replace(",", "")
+    elif "," in texto_limpo:
+        texto_limpo = texto_limpo.replace(",", ".")
     try:
         return float(texto_limpo)
     except ValueError:
         return None
+
+def formatar_moeda_br(valor):
+    if valor is None or pd.isna(valor):
+        return "-"
+    sinal = "-" if valor < 0 else ""
+    v_abs = abs(float(valor))
+    texto_en = f"{v_abs:,.2f}"
+    texto_br = texto_en.replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"{sinal}R$ {texto_br}"
 
 @st.cache_data(ttl=180)
 def carregar_indicadores_a3():
@@ -1847,6 +1890,211 @@ elif pagina == "Suporte Técnico":
 
     except Exception as e:
         st.error(f"Erro ao carregar a aba RECLAMAÇÕES: {e}")
+
+# ==========================================
+# PÁGINA 4: CUSTOS (2 - CUSTOS)
+# ==========================================
+elif pagina == "Custos":
+    try:
+        df_custos = carregar_aba("CUSTOS")
+
+        col_gar_acum = encontrar_coluna(df_custos, ["CUSTOS GARANTIA ACUMULADO", "GARANTIA ACUMULADO"])
+        col_gar_lim = encontrar_coluna(df_custos, ["LIMITE MENSAL GARANTIA", "LIMITE GARANTIA"])
+        col_uso_acum = encontrar_coluna(df_custos, ["USO E CONSUMO ACUMULADO", "CONSUMO ACUMULADO"])
+        col_uso_lim = encontrar_coluna(df_custos, ["LIMITE MENSAL USO E CONSUMO", "LIMITE USO E CONSUMO"])
+        col_ptgm_acum = encontrar_coluna(df_custos, ["PTGM ACUMULADO", "PTGM"])
+        col_ptgm_lim = encontrar_coluna(df_custos, ["VALOR LIMITE", "LIMITE PTGM"])
+
+        df_c_valido = df_custos.dropna(how="all").copy()
+        if len(df_c_valido) == 0:
+            st.warning("A aba '2 - CUSTOS' não possui valores preenchidos.")
+        else:
+            linha_c = df_c_valido.iloc[-1]
+
+            gar_acum = converter_numero_pt(linha_c[col_gar_acum]) if col_gar_acum else 0.0
+            gar_lim = converter_numero_pt(linha_c[col_gar_lim]) if col_gar_lim else 0.0
+            uso_acum = converter_numero_pt(linha_c[col_uso_acum]) if col_uso_acum else 0.0
+            uso_lim = converter_numero_pt(linha_c[col_uso_lim]) if col_uso_lim else 0.0
+            ptgm_acum = converter_numero_pt(linha_c[col_ptgm_acum]) if col_ptgm_acum else 0.0
+            ptgm_lim = converter_numero_pt(linha_c[col_ptgm_lim]) if col_ptgm_lim else 0.0
+
+            itens_custo = [
+                {
+                    "titulo": "🛡️ CUSTOS GARANTIA",
+                    "nome_curto": "Custos Garantia",
+                    "acumulado": gar_acum or 0.0,
+                    "limite": gar_lim or 0.0,
+                },
+                {
+                    "titulo": "🧰 USO E CONSUMO",
+                    "nome_curto": "Uso e Consumo",
+                    "acumulado": uso_acum or 0.0,
+                    "limite": uso_lim or 0.0,
+                },
+                {
+                    "titulo": "📦 PTGM",
+                    "nome_curto": "PTGM",
+                    "acumulado": ptgm_acum or 0.0,
+                    "limite": ptgm_lim or 0.0,
+                },
+            ]
+
+            cols_kpi_c = st.columns(3) if not is_mobile else (st.container(), st.container(), st.container())
+
+            for idx_c, item in enumerate(itens_custo):
+                acum = item["acumulado"]
+                lim = item["limite"]
+                pct = (acum / lim * 100.0) if lim > 0 else 0.0
+                saldo = lim - acum
+                pct_barra = min(pct, 100.0)
+
+                if lim > 0 and acum > lim:
+                    cor_val = "#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626"
+                    cor_barra = "#DC2626"
+                    excesso_txt = formatar_moeda_br(abs(saldo))
+                    badge_html = f'<div class="teste-badge-alerta">🚨 LIMITE ULTRAPASSADO (+{excesso_txt})</div>'
+                    saldo_html = f"Excedido em: <b style='color:{cor_val};'>{excesso_txt}</b> ({pct:.1f}%)"
+                elif pct >= 85.0:
+                    cor_val = "#F5B800" if st.session_state["tema_escuro"] else "#B45309"
+                    cor_barra = "#F5B800"
+                    saldo_txt = formatar_moeda_br(saldo)
+                    badge_html = f'<div class="teste-badge-warn">⚠️ Atenção: {pct:.1f}% do limite mensal</div>'
+                    saldo_html = f"Saldo restante: <b>{saldo_txt}</b> ({pct:.1f}%)"
+                else:
+                    cor_val = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
+                    cor_barra = "#16A34A"
+                    saldo_txt = formatar_moeda_br(saldo)
+                    badge_html = f'<div class="teste-badge-ok">✅ Dentro do limite ({pct:.1f}%)</div>'
+                    saldo_html = f"Saldo disponível: <b>{saldo_txt}</b>"
+
+                with cols_kpi_c[idx_c]:
+                    st.markdown(f"""
+                        <div class="kpi-card">
+                            <div class="kpi-title">{item['titulo']}</div>
+                            <div class="kpi-value" style="font-size: {'32px' if is_mobile else '38px'}; color: {cor_val};">{formatar_moeda_br(acum)}</div>
+                            <div class="kpi-sub">Limite mensal: <b>{formatar_moeda_br(lim)}</b></div>
+                            <div class="custo-prog-track">
+                                <div class="custo-prog-fill" style="width: {pct_barra:.1f}%; background-color: {cor_barra};"></div>
+                            </div>
+                            <div class="kpi-sub" style="font-size: 11.5px;">{saldo_html}</div>
+                            {badge_html}
+                        </div>
+                    """, unsafe_allow_html=True)
+
+            st.markdown(f"<hr style='margin: 8px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+
+            cg1, cg2 = st.columns([1.35, 1.0]) if not is_mobile else (st.container(), st.container())
+
+            with cg1:
+                st.markdown('<div class="section-title">ACUMULADO vs. LIMITE MENSAL (R$)</div>', unsafe_allow_html=True)
+                nomes_cat = [it["nome_curto"] for it in itens_custo]
+                vals_acum = [it["acumulado"] for it in itens_custo]
+                vals_lim = [it["limite"] for it in itens_custo]
+                y_max_c = max(vals_acum + vals_lim) * 1.25 if (vals_acum + vals_lim) else 100
+
+                cores_barras_acum = [
+                    "#DC2626" if (it["limite"] > 0 and it["acumulado"] > it["limite"]) else COR_BARRA_PADRAO
+                    for it in itens_custo
+                ]
+
+                fig_c_comp = go.Figure()
+                fig_c_comp.add_trace(go.Bar(
+                    name="Acumulado",
+                    x=nomes_cat,
+                    y=vals_acum,
+                    marker=dict(color=cores_barras_acum, line=dict(color="#F5B800", width=0.8)),
+                    text=[formatar_moeda_br(v) for v in vals_acum],
+                    textposition="outside",
+                    cliponaxis=False,
+                    textfont=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
+                ))
+                fig_c_comp.add_trace(go.Bar(
+                    name="Limite Mensal",
+                    x=nomes_cat,
+                    y=vals_lim,
+                    marker=dict(color="#F5B800", line=dict(color="#030A26", width=0.8)),
+                    text=[formatar_moeda_br(v) for v in vals_lim],
+                    textposition="outside",
+                    cliponaxis=False,
+                    textfont=dict(color=COR_HIST_META_TXT, size=12, weight="bold")
+                ))
+                fig_c_comp.update_layout(
+                    barmode="group",
+                    bargap=0.24,
+                    bargroupgap=0.08,
+                    height=330,
+                    margin=dict(l=12, r=12, t=42, b=30),
+                    plot_bgcolor=COR_PLOT_BG,
+                    paper_bgcolor=COR_PLOT_BG,
+                    yaxis=dict(
+                        range=[0, y_max_c],
+                        gridcolor=COR_CARD_BORDA,
+                        tickfont=dict(color=COR_TEXTO_GERAL, size=11)
+                    ),
+                    xaxis=dict(
+                        tickfont=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
+                    ),
+                    legend=dict(
+                        orientation="h",
+                        yanchor="bottom", y=1.02,
+                        xanchor="center", x=0.5,
+                        font=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
+                    )
+                )
+                st.plotly_chart(fig_c_comp, use_container_width=True, key="chart_custos_comp")
+
+            with cg2:
+                st.markdown('<div class="section-title">% CONSUMIDO DO LIMITE MENSAL</div>', unsafe_allow_html=True)
+                pcts_lista = [
+                    round((it["acumulado"] / it["limite"] * 100.0), 1) if it["limite"] > 0 else 0.0
+                    for it in itens_custo
+                ]
+                cores_pct = [
+                    "#DC2626" if p > 100 else ("#F5B800" if p >= 85 else "#16A34A")
+                    for p in pcts_lista
+                ]
+                x_max_pct = max(max(pcts_lista) * 1.25, 115)
+
+                fig_c_pct = go.Figure()
+                fig_c_pct.add_trace(go.Bar(
+                    x=pcts_lista,
+                    y=nomes_cat,
+                    orientation="h",
+                    marker_color=cores_pct,
+                    text=[f"{p:.1f}%".replace(".", ",") for p in pcts_lista],
+                    textposition="outside",
+                    cliponaxis=False,
+                    textfont=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
+                ))
+                fig_c_pct.add_vline(
+                    x=100,
+                    line_width=2,
+                    line_dash="dash",
+                    line_color="#DC2626",
+                    annotation_text="Teto 100%",
+                    annotation_position="top right",
+                    annotation_font=dict(color="#DC2626", size=11, weight="bold")
+                )
+                fig_c_pct.update_layout(
+                    height=330,
+                    margin=dict(l=10, r=35, t=42, b=30),
+                    plot_bgcolor=COR_PLOT_BG,
+                    paper_bgcolor=COR_PLOT_BG,
+                    xaxis=dict(
+                        range=[0, x_max_pct],
+                        gridcolor=COR_CARD_BORDA,
+                        ticksuffix="%",
+                        tickfont=dict(color=COR_TEXTO_GERAL, size=11)
+                    ),
+                    yaxis=dict(
+                        autorange="reversed",
+                        tickfont=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
+                    )
+                )
+                st.plotly_chart(fig_c_pct, use_container_width=True, key="chart_custos_pct")
+
+    except Exception as e:
+        st.error(f"Erro ao carregar a aba 2 - CUSTOS: {e}")
 
 # ==========================================
 # DEMAIS PÁGINAS
