@@ -4,8 +4,9 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 import html
-from html.parser import HTMLParser
 import re
+import zipfile
+import xml.etree.ElementTree as ET
 import unicodedata
 import urllib.request
 import urllib.parse
@@ -597,41 +598,6 @@ def carregar_aba(chave_aba):
     df.columns = df.columns.str.strip()
     return df
 
-class _ParserTabelaHTMLSheets(HTMLParser):
-    """Extrai linhas, textos e classes CSS das células exportadas em HTML pelo Google Sheets."""
-    def __init__(self):
-        super().__init__()
-        self.in_tr = False
-        self.in_cell = False
-        self.rows = []
-        self.curr_row = []
-        self.curr_text = []
-        self.curr_class = ""
-
-    def handle_starttag(self, tag, attrs):
-        attrs_dict = dict(attrs)
-        if tag == "tr":
-            self.in_tr = True
-            self.curr_row = []
-        elif tag in ("td", "th") and self.in_tr:
-            self.in_cell = True
-            self.curr_text = []
-            self.curr_class = attrs_dict.get("class", "")
-
-    def handle_endtag(self, tag):
-        if tag in ("td", "th") and self.in_cell:
-            self.in_cell = False
-            txt = "".join(self.curr_text).strip()
-            self.curr_row.append((txt, self.curr_class))
-        elif tag == "tr" and self.in_tr:
-            self.in_tr = False
-            if self.curr_row:
-                self.rows.append(self.curr_row)
-
-    def handle_data(self, data):
-        if self.in_cell:
-            self.curr_text.append(data)
-
 def _classificar_rgb_para_gatilho(r, g, b):
     # Ignora branco, cinza claro e azul escuro do cabeçalho
     if r > 220 and g > 220 and b > 220:
@@ -641,98 +607,131 @@ def _classificar_rgb_para_gatilho(r, g, b):
     # Vermelho (A3): R alto, G baixo, B baixo
     if r >= 170 and g <= 75 and b <= 75:
         return "A3"
-    # Laranja / Amarelo-Ouro (3W): R alto, G intermediário (75..210), B baixo
+    # Laranja / Amarelo-Ouro (3W): R alto, G intermediário (75..215), B baixo
     if r >= 180 and 75 < g <= 215 and b <= 95:
         return "3W"
     return ""
 
 @st.cache_data(ttl=180)
+def _ler_mapa_cores_xlsx(aba_alvo_nome):
+    """Lê as cores de preenchimento das células diretamente do XLSX exportado pelo Google Sheets."""
+    mapa_cores = {}
+    try:
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+
+        path = f"/spreadsheets/d/{SHEET_ID}/export"
+        url_xlsx = urllib.parse.urlunparse(("https", "docs.google.com", path, "", "format=xlsx", ""))
+        req = urllib.request.Request(url_xlsx, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
+            xlsx_bytes = response.read()
+
+        with zipfile.ZipFile(io.BytesIO(xlsx_bytes), "r") as zf:
+            # 1. Lê estilos (fills -> cellXfs)
+            styles_xml = ET.fromstring(zf.read("xl/styles.xml"))
+            ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+
+            fills_rgb = []
+            for fill in styles_xml.findall(".//m:fills/m:fill", ns):
+                pat = fill.find("m:patternFill", ns)
+                tipo_cor = ""
+                if pat is not None and pat.attrib.get("patternType") not in (None, "none"):
+                    fg = pat.find("m:fgColor", ns)
+                    if fg is not None and "rgb" in fg.attrib:
+                        argb = fg.attrib["rgb"]
+                        hx = argb[-6:]
+                        if len(hx) == 6:
+                            r, g, b = int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16)
+                            tipo_cor = _classificar_rgb_para_gatilho(r, g, b)
+                fills_rgb.append(tipo_cor)
+
+            xf_para_tipo = []
+            for xf in styles_xml.findall(".//m:cellXfs/m:xf", ns):
+                fill_id = int(xf.attrib.get("fillId", "0"))
+                tipo = fills_rgb[fill_id] if fill_id < len(fills_rgb) else ""
+                xf_para_tipo.append(tipo)
+
+            # 2. Localiza qual sheet XML corresponde à aba APONTAMENTOS
+            wb_xml = ET.fromstring(zf.read("xl/workbook.xml"))
+            rels_xml = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+            rid_to_target = {}
+            for rel in rels_xml:
+                rid_to_target[rel.attrib["Id"]] = rel.attrib["Target"]
+
+            target_sheet = None
+            alvo_norm = normalizar_texto_sem_acento(aba_alvo_nome)
+            for sh in wb_xml.findall(".//m:sheets/m:sheet", ns):
+                if normalizar_texto_sem_acento(sh.attrib.get("name", "")) == alvo_norm:
+                    rid = sh.attrib.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id")
+                    target_sheet = rid_to_target.get(rid)
+                    break
+
+            if target_sheet:
+                if not target_sheet.startswith("xl/"):
+                    target_sheet = f"xl/{target_sheet.lstrip('/')}"
+                sh_xml = ET.fromstring(zf.read(target_sheet))
+                for c_el in sh_xml.findall(".//m:sheetData/m:row/m:c", ns):
+                    ref = c_el.attrib.get("r", "")
+                    s_idx = int(c_el.attrib.get("s", "0"))
+                    tipo_c = xf_para_tipo[s_idx] if s_idx < len(xf_para_tipo) else ""
+                    if ref and tipo_c:
+                        mapa_cores[ref] = tipo_c
+    except Exception:
+        pass
+    return mapa_cores
+
+def _indice_para_col_excel(idx_zero):
+    """Converte índice 0 -> 'A', 1 -> 'B', 2 -> 'C', etc."""
+    resultado = ""
+    n = idx_zero + 1
+    while n > 0:
+        n, rem = divmod(n - 1, 26)
+        resultado = chr(65 + rem) + resultado
+    return resultado
+
+@st.cache_data(ttl=180)
 def carregar_apontamentos_com_cores():
-    """Lê a aba APONTAMENTOS via HTML exportado do Google Sheets para capturar X + cores reais (3W laranja / A3 vermelho)."""
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
+    """Lê a aba APONTAMENTOS via CSV (garantindo 100% dos X e colunas 1..30) e aplica as cores reais do XLSX."""
+    df_ap_raw = carregar_aba("APONTAMENTOS")
+    mapa_cores = _ler_mapa_cores_xlsx(NOMES_ABAS["APONTAMENTOS"])
 
-    # Tenta ler via gviz out:html (retorna CSS inline com background-color de cada célula!)
-    path = f"/spreadsheets/d/{SHEET_ID}/gviz/tq"
-    params = {"tqx": "out:html", "sheet": NOMES_ABAS["APONTAMENTOS"]}
-    url_html = urllib.parse.urlunparse(("https", "docs.google.com", path, "", urllib.parse.urlencode(params), ""))
+    colunas = list(df_ap_raw.columns)
+    col_item = colunas[0]
+    col_desc = colunas[1]
 
-    req = urllib.request.Request(url_html, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
-        html_raw = response.read().decode("utf-8", errors="replace")
-
-    # Mapeia classes CSS (.s1, .s2...) -> background-color (#ff0000, rgb(...), etc.)
-    mapa_classes_cor = {}
-    for cls_nome, bloco_css in re.findall(r"\.([a-zA-Z0-9_\-]+)\s*\{([^}]*)\}", html_raw):
-        bg_hex = re.search(r"background-color\s*:\s*#([0-9a-fA-F]{6})", bloco_css)
-        if bg_hex:
-            hx = bg_hex.group(1)
-            r, g, b = int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16)
-            tipo = _classificar_rgb_para_gatilho(r, g, b)
-            if tipo:
-                mapa_classes_cor[cls_nome] = tipo
+    # Identifica todas as colunas numéricas (1, 2, 3 ... 30)
+    cols_dias = []
+    for idx_c, c_nome in enumerate(colunas):
+        if idx_c < 2:
             continue
-        bg_rgb = re.search(r"background-color\s*:\s*rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)", bloco_css)
-        if bg_rgb:
-            r, g, b = int(bg_rgb.group(1)), int(bg_rgb.group(2)), int(bg_rgb.group(3))
-            tipo = _classificar_rgb_para_gatilho(r, g, b)
-            if tipo:
-                mapa_classes_cor[cls_nome] = tipo
+        lbl = limpar_celula_texto(c_nome)
+        if lbl.isdigit():
+            cols_dias.append((idx_c, c_nome, lbl))
 
-    parser = _ParserTabelaHTMLSheets()
-    parser.feed(html_raw)
-    linhas_html = parser.rows
-
-    # Localiza a linha de cabeçalho ("Item" | "Descrição" | "1" | "2" ...)
-    idx_header = None
-    for idx_r, row_cells in enumerate(linhas_html):
-        txts = [normalizar_texto_sem_acento(c[0]) for c in row_cells]
-        if "ITEM" in txts and any("DESCR" in t for t in txts):
-            idx_header = idx_r
-            break
-
-    if idx_header is None:
-        idx_header = 0
-
-    header_cells = linhas_html[idx_header]
-    indices_dias = []
-    nomes_dias = []
-    for idx_c, (txt_c, _) in enumerate(header_cells):
-        lbl = limpar_celula_texto(txt_c)
-        if idx_c >= 2 and lbl.isdigit():
-            indices_dias.append(idx_c)
-            nomes_dias.append(lbl)
-
+    nomes_dias = [c[2] for c in cols_dias]
     registros = []
-    for row_cells in linhas_html[idx_header + 1:]:
-        if len(row_cells) < 2:
-            continue
-        item_txt = limpar_celula_texto(row_cells[0][0])
-        desc_txt = limpar_celula_texto(row_cells[1][0])
 
+    for row_idx, row in df_ap_raw.iterrows():
+        item_txt = limpar_celula_texto(row[col_item])
+        desc_txt = limpar_celula_texto(row[col_desc])
+
+        # Ignora linhas vazias (27..30) e linhas de legenda (3W / A3)
         if not item_txt.isdigit() or not desc_txt:
             continue
 
+        # No Excel, a linha 1 é o cabeçalho, então row_idx 0 corresponde à linha 2
+        excel_row_num = row_idx + 2
         marcacoes = []
         tem_cor_3w = False
         tem_cor_a3 = False
         qtd_x = 0
 
-        for idx_c in indices_dias:
-            if idx_c < len(row_cells):
-                val_c, cls_c = row_cells[idx_c]
-            else:
-                val_c, cls_c = "", ""
-
-            v_str = limpar_celula_texto(val_c)
+        for idx_c, c_orig, _ in cols_dias:
+            v_str = limpar_celula_texto(row[c_orig])
             eh_x = v_str.upper() == "X"
-
-            tipo_cor = ""
-            for cls_item in cls_c.split():
-                if cls_item in mapa_classes_cor:
-                    tipo_cor = mapa_classes_cor[cls_item]
-                    break
+            coord_excel = f"{_indice_para_col_excel(idx_c)}{excel_row_num}"
+            tipo_cor = mapa_cores.get(coord_excel, "")
 
             if eh_x:
                 qtd_x += 1
