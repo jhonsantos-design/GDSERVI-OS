@@ -340,6 +340,7 @@ st.markdown(f"""
 # Planilhas conectadas
 SHEET_ID = "1cVPTnNjHplHsHaXUTfLDWQuN6jVsEww8Jr7GMD9piA4"
 SHEET_ID_A3 = "1Tqxt0js4MXRJpcArj1yDTIgtefmmb_oQE2XJbdfsQh0"
+BASE_URL_SHEETS = "https://" + "docs.google.com/spreadsheets/d"
 
 NOMES_ABAS = {
     "OS": "3 - OS",
@@ -352,6 +353,14 @@ GIDS_ABAS = {
     "RECLAMACOES": "",
     "MATRIZ": "",
 }
+
+def sanitizar_url(url):
+    """Remove qualquer colchete ou formatação Markdown caso o texto seja colado com auto-link."""
+    url_limpa = str(url).strip()
+    match = re.match(r"^\[([^\]]+)\]\(.*\)$", url_limpa)
+    if match:
+        url_limpa = match.group(1)
+    return url_limpa.lstrip("[").rstrip("]")
 
 def limpar_celula_texto(valor):
     """Remove o '.0' de números inteiros lidos como float e trata valores nulos."""
@@ -377,12 +386,13 @@ def carregar_aba(chave_aba):
 
     gid = GIDS_ABAS.get(chave_aba, "").strip()
     if gid:
-        url = f"[https://docs.google.com/spreadsheets/d/](https://docs.google.com/spreadsheets/d/){SHEET_ID}/export?format=csv&gid={gid}"
+        url = f"{BASE_URL_SHEETS}/{SHEET_ID}/export?format=csv&gid={gid}"
     else:
         nome_real = NOMES_ABAS.get(chave_aba, chave_aba).strip()
         aba_encoded = urllib.parse.quote(nome_real)
-        url = f"[https://docs.google.com/spreadsheets/d/](https://docs.google.com/spreadsheets/d/){SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
+        url = f"{BASE_URL_SHEETS}/{SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
 
+    url = sanitizar_url(url)
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
         conteudo = response.read().decode("utf-8", errors="replace")
@@ -406,7 +416,7 @@ def carregar_matriz_responsabilidade():
 
     nome_real = NOMES_ABAS["MATRIZ"]
     aba_encoded = urllib.parse.quote(nome_real)
-    url = f"[https://docs.google.com/spreadsheets/d/](https://docs.google.com/spreadsheets/d/){SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}"
+    url = sanitizar_url(f"{BASE_URL_SHEETS}/{SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba_encoded}")
 
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
@@ -486,7 +496,7 @@ def carregar_indicadores_a3():
 
     aba_encoded = urllib.parse.quote("INDICADORES")
     range_encoded = urllib.parse.quote("A1:E45")
-    url = f"[https://docs.google.com/spreadsheets/d/](https://docs.google.com/spreadsheets/d/){SHEET_ID_A3}/gviz/tq?tqx=out:csv&sheet={aba_encoded}&range={range_encoded}"
+    url = sanitizar_url(f"{BASE_URL_SHEETS}/{SHEET_ID_A3}/gviz/tq?tqx=out:csv&sheet={aba_encoded}&range={range_encoded}")
 
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
