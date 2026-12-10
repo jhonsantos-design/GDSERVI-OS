@@ -1268,19 +1268,7 @@ st.markdown(f"""
     </div>
 """, unsafe_allow_html=True)
 
-nav_prev, nav_c1, nav_next, nav_c2, nav_c3, nav_c4, nav_c5 = st.columns([0.42, 2.31, 0.42, 0.5, 0.52, 0.45, 0.48])
-
-with nav_prev:
-    if st.button("◀", help="Página anterior (Foque com Tab e aperte Enter)", use_container_width=True):
-        idx_a = opcoes_menu.index(st.session_state["pagina_atual"])
-        st.session_state["pagina_atual"] = opcoes_menu[(idx_a - 1) % len(opcoes_menu)]
-        st.rerun()
-
-with nav_next:
-    if st.button("▶", help="Próxima página (Foque com Tab e aperte Enter)", use_container_width=True):
-        idx_a = opcoes_menu.index(st.session_state["pagina_atual"])
-        st.session_state["pagina_atual"] = opcoes_menu[(idx_a + 1) % len(opcoes_menu)]
-        st.rerun()
+nav_c1, nav_c2, nav_c3, nav_c4, nav_c5 = st.columns([2.6, 0.5, 0.52, 0.45, 0.48])
 
 with nav_c2:
     tema_sel = st.toggle("🌙 Escuro", value=st.session_state["tema_escuro"])
@@ -2783,7 +2771,6 @@ elif pagina == "Apontamentos":
             else:
                 df_ap_filt = df_ap_filt.sort_values("Item", ascending=True).reset_index(drop=True)
 
-            # Paginação nativa por teclado (8 linhas por página para caber na TV sem barra de rolagem!)
             linhas_por_pag = 8
             total_linhas_ap = len(df_ap_filt)
             total_pags_ap = max(1, (total_linhas_ap + linhas_por_pag - 1) // linhas_por_pag)
@@ -2810,7 +2797,6 @@ elif pagina == "Apontamentos":
 
             df_ap_pagina = df_ap_filt.iloc[ini_r:fim_r]
 
-            # Filtra quais dias mostrar conforme o seletor (1-15, 16-30 ou todos)
             indices_dias_visiveis = []
             for i_d, d_lbl in enumerate(nomes_dias):
                 d_num = int(d_lbl) if d_lbl.isdigit() else 0
