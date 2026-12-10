@@ -607,6 +607,19 @@ st.markdown(f"""
         justify-content: space-between;
         align-items: center;
     }}
+    .radar-header-acomp {{
+        background-color: #030A26;
+        color: #38BDF8;
+        border: 2px solid #38BDF8;
+        font-weight: 900;
+        font-size: 20px;
+        padding: 10px 14px;
+        border-radius: 8px;
+        margin-bottom: 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }}
     .radar-item {{
         display: flex;
         align-items: center;
@@ -630,6 +643,9 @@ st.markdown(f"""
     }}
     .radar-item-ok {{
         border-left-color: #16A34A;
+    }}
+    .radar-item-acomp {{
+        border-left-color: #0284C7;
     }}
     .radar-num {{
         font-weight: 900;
@@ -830,20 +846,22 @@ GIDS_ABAS = {
     "PECAS": "",
 }
 
-def processar_clique_grafico(evento, chart_key, filtro_key, extrair_valor_fn):
-    """Evita loop infinito de rerun ao clicar em barras/setores dos gráficos Plotly."""
+def processar_clique_grafico(evento, chart_key, filtro_key, extrair_valor_fn, curve_filtro=None):
+    """Controla cliques nos gráficos sem entrar em loop de rerun quando o gráfico é redesenhado."""
     if not evento:
         return
     pontos = evento.selection.points
-    sig_atual = str(pontos[0]) if pontos else None
-    last_key = f"_last_sel_{chart_key}"
-    sig_anterior = st.session_state.get(last_key)
+    if curve_filtro is not None and pontos:
+        pontos = [p for p in pontos if p.get("curve_number") == curve_filtro]
 
-    if sig_atual != sig_anterior:
-        st.session_state[last_key] = sig_atual
-        if sig_atual is not None:
-            clicado = extrair_valor_fn(pontos[0])
-            st.session_state[filtro_key] = None if st.session_state[filtro_key] == clicado else clicado
+    val_atual = str(extrair_valor_fn(pontos[0])).strip() if pontos else None
+    last_key = f"_last_val_{chart_key}"
+    val_anterior = st.session_state.get(last_key)
+
+    if val_atual != val_anterior:
+        st.session_state[last_key] = val_atual
+        if val_atual is not None:
+            st.session_state[filtro_key] = None if st.session_state[filtro_key] == val_atual else val_atual
             st.rerun()
 
 def montar_url_sheets(sheet_id, nome_aba="", gid="", range_celulas=""):
@@ -1599,9 +1617,9 @@ elif pagina == "Laboratório":
     def limpar_filtros():
         for key in ["filtro_sit", "filtro_custo", "filtro_mod", "filtro_cli", "filtro_os"]:
             st.session_state[key] = None
-            st.session_state.pop(f"_last_sel_{key}", None)
+            st.session_state.pop(f"_last_val_{key}", None)
         for ck in ["chart_sit", "chart_custo", "chart_mod", "chart_cli"]:
-            st.session_state.pop(f"_last_sel_{ck}", None)
+            st.session_state.pop(f"_last_val_{ck}", None)
 
     try:
         df_base = carregar_aba("OS")
@@ -1926,8 +1944,8 @@ elif pagina == "Laboratório":
             if evento_tabela and col_num:
                 rows_sel = evento_tabela.selection.rows
                 sig_tab = str(rows_sel[0]) if rows_sel else None
-                if sig_tab != st.session_state.get("_last_sel_tabela_os"):
-                    st.session_state["_last_sel_tabela_os"] = sig_tab
+                if sig_tab != st.session_state.get("_last_val_tabela_os"):
+                    st.session_state["_last_val_tabela_os"] = sig_tab
                     if sig_tab is not None:
                         os_clicada = str(df_exibir.loc[rows_sel[0], col_num])
                         st.session_state["filtro_os"] = None if st.session_state["filtro_os"] == os_clicada else os_clicada
@@ -2065,7 +2083,7 @@ elif pagina == "Laboratório":
         st.error(f"Erro ao carregar a aba OS: {e}")
 
 # ==========================================
-# PÁGINA 3: SUPORTE TÉCNICO (VERMELHO APENAS QUANDO EM PROCESSO + DOA + FORA DO PRAZO)
+# PÁGINA 3: SUPORTE TÉCNICO (CLIQUE ESTÁVEL NA REGIÃO + VERMELHO EM PROCESSO DOA ATRASADO)
 # ==========================================
 elif pagina == "Suporte Técnico":
     for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc", "sup_filtro_doa"]:
@@ -2076,7 +2094,7 @@ elif pagina == "Suporte Técnico":
         for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc", "sup_filtro_doa"]:
             st.session_state[key] = None
         for ck in ["sup_ch_regiao", "sup_ch_status", "sup_ch_acao", "sup_ch_retorno", "tabela_reclamacoes_interativa"]:
-            st.session_state.pop(f"_last_sel_{ck}", None)
+            st.session_state.pop(f"_last_val_{ck}", None)
 
     try:
         df_rec = carregar_aba("RECLAMACOES")
@@ -2201,7 +2219,6 @@ elif pagina == "Suporte Técnico":
                 return "normal"
 
         df_rec["_prazo_status"] = [avaliar_prazo_rc(i) for i in df_rec.index]
-        # Regra crítica: Em processo + DOA + fora do prazo
         df_rec["_fora_prazo"] = df_rec["_prazo_status"] == "atraso_doa_aberto"
 
         if busca_sup.strip():
@@ -2363,14 +2380,14 @@ elif pagina == "Suporte Técnico":
                 st.warning(f"Aba 'PEÇAS': {err_p}")
 
         # ==========================================
-        # LINHA 2: GRÁFICO TMR DOA POR REGIÃO VS META + ATENÇÃO IMEDIATA (EM PROCESSO + DOA + FORA PRAZO)
+        # LINHA 2: GRÁFICO TMR DOA POR REGIÃO VS META + ATENÇÃO IMEDIATA
         # ==========================================
         st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
         v_col1, v_col2 = st.columns([1.25, 1.0]) if not is_mobile else (st.container(), st.container())
 
         with v_col1:
             st.markdown('<div class="section-title">🎯 TMR DOA POR REGIÃO vs. META REGIONAL (DIAS ÚTEIS)</div>', unsafe_allow_html=True)
-            if col_regiao_r and len(df_doa_only) > 0:
+            if col_regiao_r:
                 df_g_reg = filtrar_sup_exceto("sup_filtro_regiao")
                 if col_doa:
                     df_g_reg = df_g_reg[df_g_reg[col_doa].apply(normalizar_texto_sem_acento) == "SIM"]
@@ -2384,7 +2401,7 @@ elif pagina == "Suporte Técnico":
                         Qtd=("Dias Resolução", "count")
                     ).reset_index()
                     df_reg_stats["Meta"] = df_reg_stats["_reg_limpa"].apply(lambda r: obter_meta_regiao_doa(r) or 10)
-                    df_reg_stats = df_reg_stats.sort_values("Media", ascending=True)
+                    df_reg_stats = df_reg_stats.sort_values("Media", ascending=True).reset_index(drop=True)
 
                     cores_reg_bar = []
                     for _, rr in df_reg_stats.iterrows():
@@ -2417,7 +2434,8 @@ elif pagina == "Suporte Técnico":
                         marker=dict(symbol="line-ns-open", size=26, line=dict(width=4, color="#F5B800")),
                         text=[f"Meta {int(mt)}d" for mt in df_reg_stats["Meta"]],
                         textposition="top center",
-                        textfont=dict(color=COR_HIST_META_TXT, size=14, weight="bold")
+                        textfont=dict(color=COR_HIST_META_TXT, size=14, weight="bold"),
+                        hoverinfo="skip"
                     ))
                     fig_reg.update_layout(
                         height=280,
@@ -2435,11 +2453,11 @@ elif pagina == "Suporte Técnico":
                         clickmode="event+select"
                     )
                     ev_reg = st.plotly_chart(fig_reg, use_container_width=True, on_select="rerun", key="sup_ch_regiao")
-                    processar_clique_grafico(ev_reg, "sup_ch_regiao", "sup_filtro_regiao", lambda p: p["y"])
+                    processar_clique_grafico(ev_reg, "sup_ch_regiao", "sup_filtro_regiao", lambda p: p["y"], curve_filtro=0)
                 else:
                     st.info("Sem dados de DOA por região para o filtro atual.")
             else:
-                st.info("Sem casos DOA registrados para o filtro atual.")
+                st.info("Coluna de região não encontrada.")
 
         with v_col2:
             st.markdown('<div class="section-title">🚨 ATENÇÃO IMEDIATA (EM PROCESSO • DOA • FORA PRAZO)</div>', unsafe_allow_html=True)
@@ -2632,7 +2650,6 @@ elif pagina == "Suporte Técnico":
 
         def estilizar_linhas_sup(row):
             p_st = prazos_sup_idx.loc[row.name]
-            # Destaca em vermelho APENAS quando: Em processo + DOA + fora do prazo
             if p_st == "atraso_doa_aberto":
                 return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold; font-size: 17px;"] * len(row)
             bg_linha = "#030A26" if row.name % 2 == 0 else "#0A153A"
@@ -2658,8 +2675,8 @@ elif pagina == "Suporte Técnico":
         if ev_tab_sup and col_rc:
             rows_sel_s = ev_tab_sup.selection.rows
             sig_tab_s = str(rows_sel_s[0]) if rows_sel_s else None
-            if sig_tab_s != st.session_state.get("_last_sel_tabela_reclamacoes_interativa"):
-                st.session_state["_last_sel_tabela_reclamacoes_interativa"] = sig_tab_s
+            if sig_tab_s != st.session_state.get("_last_val_tabela_reclamacoes_interativa"):
+                st.session_state["_last_val_tabela_reclamacoes_interativa"] = sig_tab_s
                 if sig_tab_s is not None:
                     rc_clicada = str(df_sup_exibir.loc[rows_sel_s[0], col_rc]).strip()
                     st.session_state["sup_filtro_rc"] = None if st.session_state["sup_filtro_rc"] == rc_clicada else rc_clicada
@@ -2874,7 +2891,7 @@ elif pagina == "Custos":
         st.error(f"Erro ao carregar a aba 2 - CUSTOS: {e}")
 
 # ==========================================
-# PÁGINA 5: APONTAMENTOS
+# PÁGINA 5: APONTAMENTOS (4 CARDS NO RADAR INCLUINDO EM ACOMPANHAMENTO)
 # ==========================================
 elif pagina == "Apontamentos":
     if "apont_pagina_idx" not in st.session_state:
@@ -2930,11 +2947,15 @@ elif pagina == "Apontamentos":
                     </div>
                 """, unsafe_allow_html=True)
 
-            st.markdown('<div class="section-title">RADAR DE SITUAÇÕES CRÍTICAS E AÇÕES IMEDIATAS</div>', unsafe_allow_html=True)
+            # ==========================================
+            # PAINEL DE RADAR (4 CARDS: ABRIR A3, ABRIR 3W, 3W ABERTO E EM ACOMPANHAMENTO)
+            # ==========================================
+            st.markdown('<div class="section-title">RADAR DE SITUAÇÕES E AÇÕES</div>', unsafe_allow_html=True)
 
             df_a3_lista = df_ap[df_ap["StatusAcao"] == "Abrir A3"].sort_values(["Qtd", "Item"], ascending=[False, True])
             df_abrir_3w_lista = df_ap[df_ap["StatusAcao"] == "Abrir 3W"].sort_values(["Qtd", "Item"], ascending=[False, True])
             df_3w_aberto_lista = df_ap[df_ap["StatusAcao"] == "3W ABERTO"].sort_values(["Qtd", "Item"], ascending=[False, True])
+            df_acomp_lista = df_ap[df_ap["StatusAcao"] == "em acompanhamento"].sort_values(["Qtd", "Item"], ascending=[False, True])
 
             def montar_lista_radar(df_sub, classe_item, msg_vazio):
                 if len(df_sub) == 0:
@@ -2949,34 +2970,42 @@ elif pagina == "Apontamentos":
                     )
                 return "".join(blocos)
 
-            rc1, rc2, rc3 = st.columns(3) if not is_mobile else (st.container(), st.container(), st.container())
-
-            with rc1:
-                html_a3_col = (
+            # Grade 2x2 no desktop para manter fontes grandes e leitura limpa na TV
+            r_top1, r_top2 = st.columns(2) if not is_mobile else (st.container(), st.container())
+            with r_top1:
+                st.markdown(
                     f'<div class="radar-col-card">'
                     f'<div class="radar-header-a3"><span>🔴 ABRIR A3</span><span>{len(df_a3_lista)}</span></div>'
                     f'{montar_lista_radar(df_a3_lista, "radar-item-a3", "✅ Nenhum desvio em nível A3")}'
-                    f'</div>'
+                    f'</div>',
+                    unsafe_allow_html=True
                 )
-                st.markdown(html_a3_col, unsafe_allow_html=True)
-
-            with rc2:
-                html_3w_pend_col = (
+            with r_top2:
+                st.markdown(
                     f'<div class="radar-col-card">'
                     f'<div class="radar-header-3w"><span>🟠 ABRIR 3W</span><span>{len(df_abrir_3w_lista)}</span></div>'
                     f'{montar_lista_radar(df_abrir_3w_lista, "radar-item-3w", "✅ Nenhum 3W pendente de abertura")}'
-                    f'</div>'
+                    f'</div>',
+                    unsafe_allow_html=True
                 )
-                st.markdown(html_3w_pend_col, unsafe_allow_html=True)
 
-            with rc3:
-                html_3w_ok_col = (
+            r_bot1, r_bot2 = st.columns(2) if not is_mobile else (st.container(), st.container())
+            with r_bot1:
+                st.markdown(
                     f'<div class="radar-col-card">'
                     f'<div class="radar-header-ok"><span>🟢 3W ABERTO</span><span>{len(df_3w_aberto_lista)}</span></div>'
                     f'{montar_lista_radar(df_3w_aberto_lista, "radar-item-ok", "Nenhum plano 3W ativo")}'
-                    f'</div>'
+                    f'</div>',
+                    unsafe_allow_html=True
                 )
-                st.markdown(html_3w_ok_col, unsafe_allow_html=True)
+            with r_bot2:
+                st.markdown(
+                    f'<div class="radar-col-card">'
+                    f'<div class="radar-header-acomp"><span>🔵 EM ACOMPANHAMENTO</span><span>{len(df_acomp_lista)}</span></div>'
+                    f'{montar_lista_radar(df_acomp_lista, "radar-item-acomp", "Nenhum item em acompanhamento")}'
+                    f'</div>',
+                    unsafe_allow_html=True
+                )
 
             st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
             st.markdown('<div class="section-title">MATRIZ DE APONTAMENTOS DIÁRIOS (NAVEGAÇÃO POR TECLADO: TAB + ENTER / SETAS)</div>', unsafe_allow_html=True)
@@ -3161,7 +3190,7 @@ elif pagina == "3W":
         st.session_state["w3_filtro_resp"] = None
         st.session_state["w3_pagina_idx"] = 0
         for ck in ["chart_w3_area", "chart_w3_resp"]:
-            st.session_state.pop(f"_last_sel_{ck}", None)
+            st.session_state.pop(f"_last_val_{ck}", None)
 
     try:
         df_w3 = carregar_aba("W3")
