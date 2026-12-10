@@ -914,6 +914,7 @@ def carregar_aba(chave_aba):
 
     df = pd.read_csv(io.StringIO(conteudo))
     df.columns = df.columns.str.strip()
+    df = df.loc[:, ~df.columns.duplicated()].copy()
     return df
 
 def _classificar_rgb_para_gatilho(r, g, b):
@@ -1872,8 +1873,15 @@ elif pagina == "Laboratório":
                     if not str(c).startswith("_") and c not in cols_principais
                 ]
                 cols_existentes = cols_principais + cols_restantes
+
+            cols_unicas = []
+            vistos = set()
+            for c in cols_existentes:
+                if c not in vistos:
+                    cols_unicas.append(c)
+                    vistos.add(c)
             
-            df_exibir = df_filtrado[cols_existentes].copy().reset_index(drop=True)
+            df_exibir = df_filtrado[cols_unicas].copy().reset_index(drop=True)
             df_exibir = df_exibir.map(limpar_celula_texto)
             niveis_idx = df_filtrado["_nivel_prazo"].reset_index(drop=True)
 
@@ -2061,7 +2069,7 @@ elif pagina == "Suporte Técnico":
         df_rec = carregar_aba("RECLAMACOES")
 
         col_rc = encontrar_coluna(df_rec, ["RC", "Número", "Numero"])
-        col_emissao_r = encontrar_coluna(df_rec, ["EMISSÃO", "EMISSAO", "Emissão", "Data"])
+        col_emissao_r = encontrar_coluna(df_rec, ["DIRECIONADO EM", "DIRECIONADO", "EMISSÃO", "EMISSAO", "Emissão"])
         col_doa = encontrar_coluna(df_rec, ["DOA?", "DOA"])
         col_cliente_r = encontrar_coluna(df_rec, ["CLIENTE", "Cliente"])
         col_regiao_r = encontrar_coluna(df_rec, ["REGIÃO", "REGIAO", "Região"])
@@ -2070,7 +2078,7 @@ elif pagina == "Suporte Técnico":
         col_acao = encontrar_coluna(df_rec, ["AÇÃO", "ACAO", "Ação"])
         col_status_r = encontrar_coluna(df_rec, ["STATUS", "Status", "Situação"])
         col_nf = encontrar_coluna(df_rec, ["NF", "Nota Fiscal"])
-        col_limite = encontrar_coluna(df_rec, ["DATA LIMITE PARA RESOLUÇÃO", "DATA LIMITE", "Prazo"])
+        col_limite = encontrar_coluna(df_rec, ["DATA LIMITE PARA RESOLUÇÃO", "DATA LIMITE"])
         col_finalizacao = encontrar_coluna(df_rec, ["DATA DE FINALIZAÇÃO", "DATA FINALIZAÇÃO", "Finalização"])
         col_total_dias = encontrar_coluna(df_rec, ["TOTAL DE DIAS", "Dias"])
         col_retorno = encontrar_coluna(df_rec, ["RETORNO DO PRODUTO", "Retorno"])
@@ -2239,6 +2247,7 @@ elif pagina == "Suporte Técnico":
         else:
             df_doa_only = pd.DataFrame()
             qtd_doa = 0
+            tmr_doa_val = np.nan
             tmr_doa_str = "-"
 
         qtd_atraso_aberto = int((df_sup_filtrado["_prazo_status"] == "atraso_aberto").sum())
@@ -2520,7 +2529,6 @@ elif pagina == "Suporte Técnico":
         st.markdown(f"<hr style='margin: 8px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
         st.markdown('<div class="section-title">DETALHAMENTO DAS RECLAMAÇÕES (FILTRE NO CABEÇALHO OU SELECIONE UMA LINHA)</div>', unsafe_allow_html=True)
 
-        # Barra de filtros de cabeçalho das colunas principais (operável por teclado Tab + Setas)
         hc1, hc2, hc3, hc4, hc5 = st.columns(5) if not is_mobile else (st.container(), st.container(), st.container(), st.container(), st.container())
 
         with hc1:
@@ -2573,9 +2581,8 @@ elif pagina == "Suporte Técnico":
                     st.session_state["sup_filtro_retorno"] = novo_ret
                     st.rerun()
 
-        # Prepara DataFrame interativo com coluna visual de Prazo e ordenação/filtro nativo no cabeçalho
         df_tab_sup = df_sup_filtrado.copy()
-        df_tab_sup["Prazo"] = df_tab_sup["_prazo_status"].map({
+        df_tab_sup["Status Prazo"] = df_tab_sup["_prazo_status"].map({
             "atraso_aberto": "🚨 Fora prazo",
             "atraso_concluido": "⚠️ Acima meta",
             "ok": "✅ No prazo",
@@ -2588,7 +2595,7 @@ elif pagina == "Suporte Técnico":
             col_doa,
             col_status_r,
             "Dias Resolução",
-            "Prazo",
+            "Status Prazo",
             col_limite,
             col_finalizacao,
             col_acao,
@@ -2609,7 +2616,15 @@ elif pagina == "Suporte Técnico":
             ]
             cols_sup_exibir = cols_sup_principais + cols_sup_restantes
 
-        df_sup_exibir = df_tab_sup[cols_sup_exibir].copy().reset_index(drop=True)
+        # Remove eventuais nomes de colunas duplicados antes de estilizar
+        cols_unicas_sup = []
+        vistos_sup = set()
+        for c in cols_sup_exibir:
+            if c not in vistos_sup:
+                cols_unicas_sup.append(c)
+                vistos_sup.add(c)
+
+        df_sup_exibir = df_tab_sup[cols_unicas_sup].copy().reset_index(drop=True)
         df_sup_exibir = df_sup_exibir.map(limpar_celula_texto)
         prazos_sup_idx = df_tab_sup["_prazo_status"].reset_index(drop=True)
 
