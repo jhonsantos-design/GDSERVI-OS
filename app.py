@@ -35,9 +35,9 @@ PALETA_AZUL_ESCURO = [
 if st.session_state["tema_escuro"]:
     COR_FUNDO_APP = "#0B1120"
     COR_TEXTO_GERAL = "#F8FAFC"
-    COR_TEXTO_SECUNDARIO = "#CBD5E1"
+    COR_TEXTO_SECUNDARIO = "#E2E8F0"
     COR_CARD_FUNDO = "#1E293B"
-    COR_CARD_BORDA = "#334155"
+    COR_CARD_BORDA = "#475569"
     COR_KPI_VALOR = "#F5B800"
     COR_PLOT_BG = "#1E293B"
     COR_BARRA_PADRAO = "#38BDF8"
@@ -69,7 +69,7 @@ if st.session_state["tema_escuro"]:
 else:
     COR_FUNDO_APP = "#F8FAFC"
     COR_TEXTO_GERAL = "#030A26"
-    COR_TEXTO_SECUNDARIO = "#334155"
+    COR_TEXTO_SECUNDARIO = "#1E293B"
     COR_CARD_FUNDO = "#FFFFFF"
     COR_CARD_BORDA = "#CBD5E1"
     COR_KPI_VALOR = "#030A26"
@@ -102,19 +102,23 @@ else:
     COR_HIST_YTD_TXT = "#1E3A8A"
 
 is_mobile = st.session_state["modo_celular"]
-PADDING_LATERAL = "0.6rem" if is_mobile else "1.5rem"
-FONT_TITULO = "19px" if is_mobile else "24px"
-FONT_KPI = "44px" if is_mobile else "56px"
+PADDING_LATERAL = "0.6rem" if is_mobile else "1.4rem"
+FONT_TITULO = "21px" if is_mobile else "28px"
+FONT_KPI = "50px" if is_mobile else "68px"
+FONT_KPI_MEDIO = "38px" if is_mobile else "48px"
+FONT_EIXO_PLOT = 13 if is_mobile else 15
+FONT_BARRA_PLOT = 13 if is_mobile else 15
 
 st.markdown(f"""
     <style>
     .stApp {{
         background-color: {COR_FUNDO_APP};
         color: {COR_TEXTO_GERAL};
+        font-size: 16px;
     }}
     .block-container {{
         padding-top: 0.6rem;
-        padding-bottom: 0.8rem;
+        padding-bottom: 0.9rem;
         padding-left: {PADDING_LATERAL};
         padding-right: {PADDING_LATERAL};
     }}
@@ -125,27 +129,35 @@ st.markdown(f"""
         color: {COR_TEXTO_GERAL};
     }}
     .section-title {{
-        font-size: 14px;
-        font-weight: 700;
-        margin-top: 6px;
-        margin-bottom: 4px;
-        letter-spacing: 0.3px;
+        font-size: {"16px" if is_mobile else "18px"};
+        font-weight: 800;
+        margin-top: 8px;
+        margin-bottom: 6px;
+        letter-spacing: 0.4px;
+        border-bottom: 2px solid {COR_CARD_BORDA};
+        padding-bottom: 3px;
     }}
     [data-testid="stWidgetLabel"] p {{
         color: {COR_TEXTO_GERAL};
-        font-weight: 600;
-        font-size: 13px;
+        font-weight: 700;
+        font-size: 15px;
     }}
     [data-baseweb="button-group"] button {{
         background-color: {COR_CONTROLE_BG};
         color: {COR_TEXTO_GERAL};
         border-color: {COR_CONTROLE_BORDA};
+        font-size: 15px !important;
+        padding: 6px 14px !important;
+    }}
+    [data-baseweb="button-group"] button p {{
+        font-size: 15px !important;
+        font-weight: 700 !important;
     }}
     [data-baseweb="button-group"] button[aria-checked="true"] {{
         background-color: #030A26 !important;
         color: #F5B800 !important;
         border-color: #F5B800 !important;
-        font-weight: bold;
+        font-weight: 800;
     }}
     [data-baseweb="button-group"] button[aria-checked="true"] p {{
         color: #F5B800 !important;
@@ -154,80 +166,83 @@ st.markdown(f"""
         border: 2px solid #030A26;
         border-radius: 6px;
         background-color: #030A26;
+        font-size: 15px;
     }}
     .top-navbar {{
         background-color: #030A26;
         border: 1px solid #1E293B;
-        padding: 8px 14px;
-        border-radius: 6px;
+        padding: 10px 18px;
+        border-radius: 8px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 8px;
+        margin-bottom: 10px;
     }}
     .brand-title {{
         color: #F5B800;
         font-size: {FONT_TITULO};
-        font-weight: bold;
-        letter-spacing: 1px;
+        font-weight: 900;
+        letter-spacing: 1.2px;
     }}
     .clock-info {{
         color: #FFFFFF;
-        font-size: 12px;
-        font-weight: 500;
+        font-size: 15px;
+        font-weight: 700;
     }}
     .kpi-card {{
-        border: 1px solid {COR_CARD_BORDA};
-        border-radius: 8px;
-        padding: 10px 12px;
+        border: 1.5px solid {COR_CARD_BORDA};
+        border-radius: 10px;
+        padding: 12px 14px;
         text-align: center;
         background-color: {COR_CARD_FUNDO};
-        box-shadow: 0 2px 4px rgba(0,0,0,0.06);
-        margin-bottom: 8px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        margin-bottom: 10px;
     }}
     .kpi-title {{
-        font-size: 13px;
-        font-weight: bold;
+        font-size: {"14px" if is_mobile else "16px"};
+        font-weight: 800;
         color: {COR_TEXTO_SECUNDARIO};
+        letter-spacing: 0.3px;
     }}
     .kpi-value {{
         font-size: {FONT_KPI};
-        font-weight: bold;
+        font-weight: 900;
         color: {COR_KPI_VALOR};
         line-height: 1.05;
+        margin-top: 2px;
     }}
     .kpi-sub {{
-        font-size: 12px;
+        font-size: {"13px" if is_mobile else "15px"};
         color: {COR_TEXTO_SECUNDARIO};
-        margin-top: 4px;
-        font-weight: 600;
+        margin-top: 5px;
+        font-weight: 700;
     }}
     .custo-prog-track {{
         width: 100%;
-        height: 10px;
+        height: 12px;
         background-color: {"#334155" if st.session_state["tema_escuro"] else "#E2E8F0"};
         border-radius: 999px;
         overflow: hidden;
-        margin-top: 8px;
-        margin-bottom: 4px;
+        margin-top: 9px;
+        margin-bottom: 5px;
     }}
     .custo-prog-fill {{
         height: 100%;
         border-radius: 999px;
     }}
     .teste-badge-warn {{
-        background-color: rgba(245, 184, 0, 0.18);
-        border: 1px solid #F5B800;
+        background-color: rgba(245, 184, 0, 0.2);
+        border: 1.5px solid #F5B800;
         color: {"#FDE047" if st.session_state["tema_escuro"] else "#92400E"};
         border-radius: 6px;
-        padding: 4px 8px;
-        margin-top: 6px;
-        font-size: 12px;
-        font-weight: 700;
+        padding: 5px 10px;
+        margin-top: 7px;
+        font-size: 14px;
+        font-weight: 800;
     }}
     .tmr-regiao-box {{
-        margin-top: 6px;
-        padding-top: 5px;
+        margin-top: 8px;
+        padding-top: 6px;
         border-top: 1px dashed {COR_CARD_BORDA};
         text-align: left;
     }}
@@ -235,40 +250,40 @@ st.markdown(f"""
         display: flex;
         justify-content: space-between;
         align-items: center;
-        font-size: 11.5px;
-        padding: 1.5px 4px;
+        font-size: 14px;
+        padding: 2px 4px;
         color: {COR_TEXTO_GERAL};
     }}
     .teste-badge-ok {{
-        background-color: rgba(22, 163, 74, 0.14);
-        border: 1px solid #16A34A;
+        background-color: rgba(22, 163, 74, 0.16);
+        border: 1.5px solid #16A34A;
         color: {"#4ADE80" if st.session_state["tema_escuro"] else "#15803D"};
         border-radius: 6px;
-        padding: 4px 8px;
-        margin-top: 6px;
-        font-size: 12px;
-        font-weight: 700;
+        padding: 5px 10px;
+        margin-top: 7px;
+        font-size: 14px;
+        font-weight: 800;
     }}
     .teste-badge-alerta {{
         background-color: {COR_ATRASO_BG};
-        border: 1px solid {COR_ATRASO_BORDA};
+        border: 1.5px solid {COR_ATRASO_BORDA};
         color: {COR_ATRASO_TITULO};
         border-radius: 6px;
-        padding: 4px 8px;
-        margin-top: 6px;
-        font-size: 12px;
-        font-weight: 700;
+        padding: 5px 10px;
+        margin-top: 7px;
+        font-size: 14px;
+        font-weight: 800;
     }}
     .comp-box {{
         background-color: {COR_CARD_FUNDO};
         border: 1px solid {COR_CARD_BORDA};
-        border-left: 5px solid #030A26;
-        border-radius: 6px;
-        padding: 9px 13px;
-        margin-bottom: 8px;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-        font-size: 13px;
-        line-height: 1.4;
+        border-left: 6px solid #030A26;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-bottom: 10px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.06);
+        font-size: {"14px" if is_mobile else "16px"};
+        line-height: 1.5;
         color: {COR_TEXTO_GERAL};
     }}
     .comp-box-gold {{
@@ -278,80 +293,80 @@ st.markdown(f"""
         border-left-color: #DC2626;
     }}
     .comp-label {{
-        font-weight: 800;
+        font-weight: 900;
         color: {"#F5B800" if st.session_state["tema_escuro"] else "#030A26"};
         text-transform: uppercase;
-        font-size: 12px;
-        letter-spacing: 0.4px;
-        margin-bottom: 2px;
+        font-size: {"13px" if is_mobile else "15px"};
+        letter-spacing: 0.5px;
+        margin-bottom: 4px;
     }}
     .atraso-box {{
         background-color: {COR_ATRASO_BG};
-        border: 1px solid {COR_ATRASO_BORDA};
-        border-radius: 6px;
-        padding: 6px;
+        border: 1.5px solid {COR_ATRASO_BORDA};
+        border-radius: 8px;
+        padding: 8px;
         margin-top: 8px;
         text-align: left;
     }}
     .atraso-header {{
         color: {COR_ATRASO_TITULO};
-        font-weight: bold;
-        font-size: 13px;
+        font-weight: 800;
+        font-size: 15px;
         text-align: center;
         margin-bottom: 4px;
     }}
     .atraso-item {{
-        font-size: 12px;
+        font-size: 14px;
         color: {COR_ATRASO_TEXTO};
         display: flex;
         justify-content: space-between;
         border-bottom: 1px dashed {COR_ATRASO_BORDA};
-        padding: 2px 4px;
+        padding: 3px 4px;
     }}
     .acao-alerta-vermelho {{
         background-color: #991B1B;
         color: #FFFFFF;
         border: 1px solid #FCA5A5;
-        border-radius: 5px;
-        padding: 6px 8px;
-        margin-top: 6px;
-        font-size: 11.5px;
-        line-height: 1.35;
+        border-radius: 6px;
+        padding: 7px 10px;
+        margin-top: 7px;
+        font-size: 13.5px;
+        line-height: 1.4;
         text-align: left;
     }}
     .critico-box {{
         background-color: #000000;
-        border: 1px solid #F5B800;
-        border-radius: 6px;
-        padding: 6px;
-        margin-top: 6px;
+        border: 1.5px solid #F5B800;
+        border-radius: 8px;
+        padding: 8px;
+        margin-top: 8px;
         text-align: left;
     }}
     .critico-header {{
         color: #F5B800;
-        font-weight: bold;
-        font-size: 13px;
+        font-weight: 800;
+        font-size: 15px;
         text-align: center;
         margin-bottom: 4px;
     }}
     .critico-item {{
-        font-size: 12px;
+        font-size: 14px;
         color: #FFFFFF;
         display: flex;
         justify-content: space-between;
         border-bottom: 1px dashed #334155;
-        padding: 2px 4px;
+        padding: 3px 4px;
     }}
     .acao-alerta-critico {{
         background-color: #000000;
         border: 1px solid #F5B800;
         border-left: 4px solid #F5B800;
         color: #FDE047;
-        border-radius: 5px;
-        padding: 6px 8px;
-        margin-top: 6px;
-        font-size: 11.5px;
-        line-height: 1.35;
+        border-radius: 6px;
+        padding: 7px 10px;
+        margin-top: 7px;
+        font-size: 13.5px;
+        line-height: 1.4;
         text-align: left;
     }}
     .banner-acao-topo {{
@@ -364,34 +379,34 @@ st.markdown(f"""
     .pill-acao-vermelha {{
         background-color: #991B1B;
         color: #FFFFFF;
-        border: 1px solid #FCA5A5;
+        border: 1.5px solid #FCA5A5;
         border-radius: 6px;
-        padding: 5px 10px;
-        font-size: 12px;
-        font-weight: 600;
-        line-height: 1.3;
+        padding: 6px 12px;
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1.35;
     }}
     .pill-acao-preta {{
         background-color: #000000;
         color: #FDE047;
-        border: 1px solid #F5B800;
+        border: 1.5px solid #F5B800;
         border-radius: 6px;
-        padding: 5px 10px;
-        font-size: 12px;
-        font-weight: 600;
-        line-height: 1.3;
+        padding: 6px 12px;
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1.35;
     }}
     .matriz-wrapper {{
         width: 100%;
         overflow-x: auto;
         border: 2px solid #030A26;
         border-radius: 8px;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+        box-shadow: 0 2px 6px rgba(0,0,0,0.14);
     }}
     .matriz-table {{
         width: 100%;
         border-collapse: collapse;
-        font-size: {"12px" if is_mobile else "13px"};
+        font-size: {"14px" if is_mobile else "16px"};
         background-color: #030A26;
         color: #FFFFFF;
     }}
@@ -400,17 +415,18 @@ st.markdown(f"""
         color: #F5B800;
         font-weight: 800;
         text-align: left;
-        padding: 10px 10px;
+        padding: 12px 12px;
         border-bottom: 2px solid #F5B800;
         border-right: 1px solid #1E293B;
         white-space: normal;
         vertical-align: bottom;
+        font-size: {"14px" if is_mobile else "16px"};
     }}
     .matriz-table td {{
-        padding: 9px 10px;
+        padding: 10px 12px;
         border-bottom: 1px solid #1E293B;
         border-right: 1px solid #1E293B;
-        vertical-align: top;
+        vertical-align: middle;
         line-height: 1.45;
         white-space: normal;
         word-wrap: break-word;
@@ -423,59 +439,156 @@ st.markdown(f"""
     }}
     .matriz-col-papel {{
         color: #F5B800;
-        font-weight: 700;
-        min-width: 140px;
+        font-weight: 800;
+        min-width: 160px;
     }}
     .matriz-col-desc {{
         color: #F8FAFC;
-        min-width: 280px;
+        min-width: 300px;
         white-space: normal !important;
     }}
     .matriz-badge-raci {{
         display: inline-block;
         background-color: #14532D;
         color: #4ADE80;
-        border: 1px solid #22C55E;
+        border: 1.5px solid #22C55E;
         font-weight: 800;
-        padding: 2px 8px;
-        border-radius: 4px;
+        padding: 3px 10px;
+        border-radius: 5px;
         text-align: center;
+        font-size: 14px;
     }}
     .matriz-badge-asterisco {{
         display: inline-block;
         background-color: #7F1D1D;
         color: #FCA5A5;
-        border: 1px solid #EF4444;
+        border: 1.5px solid #EF4444;
         font-weight: 800;
-        padding: 2px 8px;
-        border-radius: 4px;
+        padding: 3px 10px;
+        border-radius: 5px;
         text-align: center;
+        font-size: 14px;
     }}
+    /* RADAR CRÍTICO DE APONTAMENTOS */
+    .radar-col-card {{
+        background-color: {COR_CARD_FUNDO};
+        border: 1.5px solid {COR_CARD_BORDA};
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin-bottom: 10px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        height: 100%;
+    }}
+    .radar-header-a3 {{
+        background-color: #991B1B;
+        color: #FFFFFF;
+        font-weight: 900;
+        font-size: 16px;
+        padding: 8px 12px;
+        border-radius: 7px;
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }}
+    .radar-header-3w {{
+        background-color: #B45309;
+        color: #FFFFFF;
+        font-weight: 900;
+        font-size: 16px;
+        padding: 8px 12px;
+        border-radius: 7px;
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }}
+    .radar-header-ok {{
+        background-color: #14532D;
+        color: #4ADE80;
+        border: 1px solid #22C55E;
+        font-weight: 900;
+        font-size: 16px;
+        padding: 8px 12px;
+        border-radius: 7px;
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }}
+    .radar-item {{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 10px;
+        margin-bottom: 7px;
+        border-radius: 7px;
+        background-color: {"#0F172A" if st.session_state["tema_escuro"] else "#F1F5F9"};
+        border-left: 5px solid #64748B;
+        font-size: {"14px" if is_mobile else "15.5px"};
+        line-height: 1.35;
+        color: {COR_TEXTO_GERAL};
+    }}
+    .radar-item-a3 {{
+        border-left-color: #DC2626;
+    }}
+    .radar-item-3w {{
+        border-left-color: #D97706;
+    }}
+    .radar-item-ok {{
+        border-left-color: #16A34A;
+    }}
+    .radar-num {{
+        font-weight: 900;
+        color: {"#F5B800" if st.session_state["tema_escuro"] else "#030A26"};
+        margin-right: 4px;
+    }}
+    .radar-pill-qtd {{
+        font-weight: 900;
+        font-size: 14px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        white-space: nowrap;
+        background-color: #030A26;
+        color: #F5B800;
+    }}
+    .radar-empty {{
+        text-align: center;
+        padding: 18px 8px;
+        font-size: 15px;
+        font-weight: 700;
+        color: {COR_TEXTO_SECUNDARIO};
+        opacity: 0.8;
+    }}
+    /* TABELA APONTAMENTOS TV */
     .apont-table {{
         width: 100%;
         border-collapse: collapse;
-        font-size: 12px;
+        font-size: {"14px" if is_mobile else "15.5px"};
         background-color: #030A26;
         color: #FFFFFF;
     }}
     .apont-table th {{
         background-color: #030A26;
         color: #F5B800;
-        font-weight: 800;
+        font-weight: 900;
         text-align: center;
-        padding: 7px 5px;
+        padding: 10px 7px;
         border-bottom: 2px solid #F5B800;
         border-right: 1px solid #1E293B;
         white-space: nowrap;
         position: sticky;
         top: 0;
-        z-index: 2;
+        z-index: 3;
+        font-size: {"13px" if is_mobile else "15px"};
     }}
     .apont-table td {{
-        padding: 6px 6px;
+        padding: 9px 8px;
         border-bottom: 1px solid #1E293B;
         border-right: 1px solid #1E293B;
         vertical-align: middle;
+        line-height: 1.35;
     }}
     .apont-table tr:nth-child(even) td {{
         background-color: #0A153A;
@@ -483,37 +596,56 @@ st.markdown(f"""
     .apont-table tr:nth-child(odd) td {{
         background-color: #030A26;
     }}
+    .apont-sticky-col {{
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        background-color: inherit !important;
+    }}
+    .apont-prog-wrap {{
+        width: 90px;
+        height: 10px;
+        background-color: #1E293B;
+        border-radius: 999px;
+        overflow: hidden;
+        margin: 0 auto;
+        border: 1px solid #334155;
+    }}
+    .apont-prog-bar {{
+        height: 100%;
+        border-radius: 999px;
+    }}
     .apont-badge-3w-aberto {{
         display: inline-block;
         background-color: #14532D;
         color: #4ADE80;
-        border: 1px solid #22C55E;
-        font-weight: 800;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-size: 11px;
+        border: 1.5px solid #22C55E;
+        font-weight: 900;
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 13.5px;
         white-space: nowrap;
     }}
     .apont-badge-3w {{
         display: inline-block;
         background-color: #D97706;
         color: #FFFFFF;
-        border: 1px solid #FCD34D;
-        font-weight: 800;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-size: 11px;
+        border: 1.5px solid #FCD34D;
+        font-weight: 900;
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 13.5px;
         white-space: nowrap;
     }}
     .apont-badge-a3 {{
         display: inline-block;
         background-color: #DC2626;
         color: #FFFFFF;
-        border: 1px solid #FCA5A5;
-        font-weight: 800;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-size: 11px;
+        border: 1.5px solid #FCA5A5;
+        font-weight: 900;
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 13.5px;
         white-space: nowrap;
     }}
     .apont-badge-ok {{
@@ -521,60 +653,60 @@ st.markdown(f"""
         background-color: #1E293B;
         color: #CBD5E1;
         border: 1px solid #475569;
-        font-weight: 600;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-size: 11px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 13px;
         white-space: nowrap;
     }}
     .w3-badge-conc {{
         display: inline-block;
         background-color: #14532D;
         color: #4ADE80;
-        border: 1px solid #22C55E;
-        font-weight: 800;
-        padding: 2px 9px;
+        border: 1.5px solid #22C55E;
+        font-weight: 900;
+        padding: 4px 11px;
         border-radius: 999px;
-        font-size: 11px;
+        font-size: 13.5px;
         white-space: nowrap;
     }}
     .w3-badge-and {{
         display: inline-block;
         background-color: #78350F;
         color: #FDE047;
-        border: 1px solid #F5B800;
-        font-weight: 800;
-        padding: 2px 9px;
+        border: 1.5px solid #F5B800;
+        font-weight: 900;
+        padding: 4px 11px;
         border-radius: 999px;
-        font-size: 11px;
+        font-size: 13.5px;
         white-space: nowrap;
     }}
     .w3-badge-atr {{
         display: inline-block;
         background-color: #7F1D1D;
         color: #FCA5A5;
-        border: 1px solid #EF4444;
-        font-weight: 800;
-        padding: 2px 9px;
+        border: 1.5px solid #EF4444;
+        font-weight: 900;
+        padding: 4px 11px;
         border-radius: 999px;
-        font-size: 11px;
+        font-size: 13.5px;
         white-space: nowrap;
     }}
     .w3-area-pill {{
         display: inline-block;
         background-color: #1E293B;
         color: #F5B800;
-        border: 1px solid #334155;
-        font-weight: 700;
-        padding: 2px 8px;
+        border: 1px solid #475569;
+        font-weight: 800;
+        padding: 4px 10px;
         border-radius: 6px;
-        font-size: 11px;
+        font-size: 13.5px;
         white-space: nowrap;
     }}
     .w3-table a {{
         color: #38BDF8 !important;
         text-decoration: underline;
-        font-weight: 600;
+        font-weight: 700;
     }}
     </style>
 """, unsafe_allow_html=True)
@@ -787,7 +919,6 @@ def carregar_apontamentos_com_cores():
     df_ap_raw = carregar_aba("APONTAMENTOS")
     mapa_cores = _ler_mapa_cores_xlsx(NOMES_ABAS["APONTAMENTOS"])
 
-    # Carrega a lista de problemas cadastrados na aba 3W para cruzamento
     lista_problemas_3w_norm = []
     try:
         df_3w_ref = carregar_aba("W3")
@@ -849,12 +980,19 @@ def carregar_apontamentos_com_cores():
         if tem_cor_a3 or qtd_x >= 10:
             gatilho = "A3"
             status_acao = "Abrir A3"
+            prioridade = 1
         elif tem_cor_3w or qtd_x >= 5:
             gatilho = "3W"
-            status_acao = "3W ABERTO" if tem_na_aba_3w else "Abrir 3W"
+            if tem_na_aba_3w:
+                status_acao = "3W ABERTO"
+                prioridade = 3
+            else:
+                status_acao = "Abrir 3W"
+                prioridade = 2
         else:
             gatilho = "Monitoramento"
             status_acao = "em acompanhamento"
+            prioridade = 4
 
         registros.append({
             "Item": int(item_txt),
@@ -862,6 +1000,7 @@ def carregar_apontamentos_com_cores():
             "Qtd": qtd_x,
             "Gatilho": gatilho,
             "StatusAcao": status_acao,
+            "Prioridade": prioridade,
             "Tem3W": tem_na_aba_3w,
             "Marcacoes": marcacoes,
         })
@@ -1153,7 +1292,7 @@ if pagina == "Compromisso":
         val_fmt = val_fmt.rstrip("0").rstrip(".")
         return val_fmt.replace(".", ",")
 
-    def criar_grafico_tmr_df(titulo, df_ind, incluir_linha_tendencia=False, altura=365):
+    def criar_grafico_tmr_df(titulo, df_ind, incluir_linha_tendencia=False, altura=385):
         meses = df_ind["mes"].tolist()
         metas = df_ind["meta"].tolist()
         reais = df_ind["real"].tolist()
@@ -1161,7 +1300,7 @@ if pagina == "Compromisso":
         ytd = [v if (v is not None and not pd.isna(v) and v != 0) else None for v in df_ind["ytd"].tolist()]
 
         todos_vals = [v for v in (metas + reais + meta_acum + ytd) if v is not None and not pd.isna(v)]
-        y_max = max(todos_vals) * 1.28 if todos_vals else 10
+        y_max = max(todos_vals) * 1.30 if todos_vals else 10
 
         pares_validos = [
             (m, r) for m, r in zip(metas, reais)
@@ -1188,7 +1327,7 @@ if pagina == "Compromisso":
             textposition="outside",
             textangle=0,
             cliponaxis=False,
-            textfont=dict(color=COR_HIST_META_TXT, size=12, weight="bold")
+            textfont=dict(color=COR_HIST_META_TXT, size=FONT_BARRA_PLOT, weight="bold")
         ))
 
         fig.add_trace(go.Bar(
@@ -1200,7 +1339,7 @@ if pagina == "Compromisso":
             textposition="outside",
             textangle=0,
             cliponaxis=False,
-            textfont=dict(color=COR_HIST_REAL_TXT, size=12, weight="bold")
+            textfont=dict(color=COR_HIST_REAL_TXT, size=FONT_BARRA_PLOT, weight="bold")
         ))
 
         if any(v is not None for v in meta_acum):
@@ -1213,7 +1352,7 @@ if pagina == "Compromisso":
                 textposition="outside",
                 textangle=0,
                 cliponaxis=False,
-                textfont=dict(color=COR_HIST_ACUM_TXT, size=12, weight="bold")
+                textfont=dict(color=COR_HIST_ACUM_TXT, size=FONT_BARRA_PLOT, weight="bold")
             ))
 
         if any(v is not None for v in ytd):
@@ -1226,7 +1365,7 @@ if pagina == "Compromisso":
                 textposition="outside",
                 textangle=0,
                 cliponaxis=False,
-                textfont=dict(color=COR_HIST_YTD_TXT, size=12, weight="bold")
+                textfont=dict(color=COR_HIST_YTD_TXT, size=FONT_BARRA_PLOT, weight="bold")
             ))
 
         if incluir_linha_tendencia:
@@ -1235,7 +1374,7 @@ if pagina == "Compromisso":
                 x=meses,
                 y=metas,
                 mode="lines",
-                line=dict(color="#EF4444", width=2.5),
+                line=dict(color="#EF4444", width=3),
                 showlegend=False
             ))
 
@@ -1245,7 +1384,7 @@ if pagina == "Compromisso":
             x=0.99, y=1.15,
             xanchor="right", yanchor="top",
             showarrow=False,
-            font=dict(size=24),
+            font=dict(size=26),
             bgcolor=rosto_bg,
             bordercolor=rosto_borda,
             borderwidth=1.5,
@@ -1255,31 +1394,31 @@ if pagina == "Compromisso":
         fig.update_layout(
             title=dict(
                 text=f"<b>{titulo}</b>",
-                font=dict(size=13 if is_mobile else 14, color=COR_TEXTO_GERAL),
+                font=dict(size=15 if is_mobile else 17, color=COR_TEXTO_GERAL),
                 x=0.45, xanchor="center", y=0.97
             ),
             barmode="group",
             bargap=0.14,
             bargroupgap=0.05,
-            uniformtext=dict(minsize=11, mode="show"),
+            uniformtext=dict(minsize=13, mode="show"),
             height=altura,
-            margin=dict(l=12, r=12, t=72, b=36),
+            margin=dict(l=14, r=14, t=78, b=40),
             plot_bgcolor=COR_PLOT_BG,
             paper_bgcolor=COR_PLOT_BG,
             yaxis=dict(
                 range=[0, y_max],
                 gridcolor=COR_CARD_BORDA,
-                tickfont=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
+                tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")
             ),
             xaxis=dict(
                 tickangle=0,
-                tickfont=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
+                tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")
             ),
             legend=dict(
                 orientation="h",
                 yanchor="bottom", y=1.01,
                 xanchor="center", x=0.45,
-                font=dict(color=COR_TEXTO_GERAL, size=11, weight="bold")
+                font=dict(color=COR_TEXTO_GERAL, size=13, weight="bold")
             )
         )
         return fig
@@ -1326,7 +1465,7 @@ if pagina == "Compromisso":
         elif is_mobile:
             for i, df_bloco in enumerate(blocos_ind[:3]):
                 st.plotly_chart(
-                    criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 2), altura=345),
+                    criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 2), altura=365),
                     use_container_width=True, key=f"hist_mob_{i}"
                 )
         else:
@@ -1334,7 +1473,7 @@ if pagina == "Compromisso":
             for i, df_bloco in enumerate(blocos_ind[:3]):
                 with colunas_graficos[i]:
                     st.plotly_chart(
-                        criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 2), altura=365),
+                        criar_grafico_tmr_df(titulos_graficos[i], df_bloco, incluir_linha_tendencia=(i == 2), altura=390),
                         use_container_width=True, key=f"hist_desk_{i}"
                     )
 
@@ -1482,9 +1621,9 @@ elif pagina == "Laboratório":
                 )
 
             if filtros_ativos:
-                st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_ativos])}</span>", unsafe_allow_html=True)
+                st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:15px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_ativos])}</span>", unsafe_allow_html=True)
             elif not pilulas_html:
-                st.caption("📅 Prazo calculado em dias úteis (segunda a sexta).")
+                st.markdown(f"<span style='color:{COR_TEXTO_SECUNDARIO}; font-size:14px; font-weight:600;'>📅 Prazo calculado em dias úteis (segunda a sexta).</span>", unsafe_allow_html=True)
 
             if pilulas_html:
                 st.markdown(f'<div class="banner-acao-topo">{"".join(pilulas_html)}</div>', unsafe_allow_html=True)
@@ -1527,7 +1666,7 @@ elif pagina == "Laboratório":
                         st.markdown(f"""
                             <div class="kpi-card">
                                 <div class="kpi-title">🧪 PEDIDOS P/ TESTE{sub_data}</div>
-                                <div class="kpi-value" style="font-size: 38px; color: {cor_val_teste};">{qtd_fmt}</div>
+                                <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_val_teste};">{qtd_fmt}</div>
                                 <div class="kpi-sub">Média diária: <b>{media_fmt}</b></div>
                                 {status_badge}
                             </div>
@@ -1581,7 +1720,7 @@ elif pagina == "Laboratório":
                 detalhe_html = "".join(blocos_alerta)
             else:
                 cor_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
-                detalhe_html = f'<div style="color: {cor_ok}; font-weight: bold; font-size: 13px; margin-top: 6px;">✅ Nenhuma OS atrasada</div>'
+                detalhe_html = f'<div style="color: {cor_ok}; font-weight: 800; font-size: 15px; margin-top: 6px;">✅ Nenhuma OS atrasada</div>'
 
             st.markdown(f"""
                 <div class="kpi-card">
@@ -1593,7 +1732,7 @@ elif pagina == "Laboratório":
 
             render_card_pedidos_teste()
 
-        def render_grafico_situacao(altura=300):
+        def render_grafico_situacao(altura=325):
             st.markdown('<div class="section-title">OS - POR SITUAÇÃO</div>', unsafe_allow_html=True)
             if col_situacao:
                 df_g_sit = filtrar_exceto("filtro_sit")
@@ -1613,13 +1752,13 @@ elif pagina == "Laboratório":
                 fig_sit = px.bar(cont_sit, x="Quantidade", y="Situação", orientation="h", text="Quantidade")
                 fig_sit.update_traces(
                     marker_color=cores_sit, textposition="auto",
-                    insidetextfont=dict(color=cores_txt_sit, weight="bold"),
-                    outsidetextfont=dict(color=COR_TEXTO_GERAL, weight="bold")
+                    insidetextfont=dict(color=cores_txt_sit, size=FONT_BARRA_PLOT, weight="bold"),
+                    outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold")
                 )
                 fig_sit.update_layout(
-                    height=altura, margin=dict(l=0, r=25, t=5, b=5),
+                    height=altura, margin=dict(l=0, r=30, t=5, b=5),
                     xaxis_visible=False, yaxis_title=None,
-                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=11 if is_mobile else 12)),
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
                 evento_sit = st.plotly_chart(fig_sit, use_container_width=True, on_select="rerun", key="chart_sit")
@@ -1628,7 +1767,7 @@ elif pagina == "Laboratório":
                     st.session_state["filtro_sit"] = None if st.session_state["filtro_sit"] == clicado else clicado
                     st.rerun()
 
-        def render_tabela(altura=300):
+        def render_tabela(altura=325):
             st.markdown('<div class="section-title">DETALHAMENTO DAS OS</div>', unsafe_allow_html=True)
             col_mod_tabela = col_modelo_derivado if col_modelo_derivado else col_modelo
             ordem_prioritaria = [
@@ -1660,17 +1799,17 @@ elif pagina == "Laboratório":
             def estilizar_linhas(row):
                 nivel = niveis_idx.loc[row.name]
                 if nivel == "critico":
-                    return [f"background-color: {COR_TABELA_CRITICO_BG}; color: {COR_TABELA_CRITICO_TXT}; font-weight: bold;"] * len(row)
+                    return [f"background-color: {COR_TABELA_CRITICO_BG}; color: {COR_TABELA_CRITICO_TXT}; font-weight: bold; font-size: 14px;"] * len(row)
                 if nivel == "atraso":
-                    return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold;"] * len(row)
+                    return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold; font-size: 14px;"] * len(row)
                 bg_linha = "#030A26" if row.name % 2 == 0 else "#0A153A"
-                return [f"background-color: {bg_linha}; color: #FFFFFF;"] * len(row)
+                return [f"background-color: {bg_linha}; color: #FFFFFF; font-size: 14px;"] * len(row)
 
             styler = (
                 df_exibir.style
                 .apply(estilizar_linhas, axis=1)
                 .set_table_styles([
-                    {"selector": "th", "props": [("background-color", "#030A26"), ("color", "#F5B800"), ("font-weight", "bold")]}
+                    {"selector": "th", "props": [("background-color", "#030A26"), ("color", "#F5B800"), ("font-weight", "bold"), ("font-size", "14px")]}
                 ])
             )
 
@@ -1685,7 +1824,7 @@ elif pagina == "Laboratório":
                 st.session_state["filtro_os"] = None if st.session_state["filtro_os"] == os_clicada else os_clicada
                 st.rerun()
 
-        def render_grafico_custo(altura=315):
+        def render_grafico_custo(altura=325):
             st.markdown('<div class="section-title">OS - TIPO DE CUSTO</div>', unsafe_allow_html=True)
             if col_custo:
                 df_g_custo = filtrar_exceto("filtro_custo")
@@ -1705,13 +1844,13 @@ elif pagina == "Laboratório":
                 fig_custo = px.bar(cont_custo, x="Quantidade", y="Tipo de Custo", orientation="h", text="Quantidade")
                 fig_custo.update_traces(
                     marker_color=cores_custo, textposition="auto",
-                    insidetextfont=dict(color=cores_txt_custo, weight="bold"),
-                    outsidetextfont=dict(color=COR_CUSTO_TXT_FORA, weight="bold")
+                    insidetextfont=dict(color=cores_txt_custo, size=FONT_BARRA_PLOT, weight="bold"),
+                    outsidetextfont=dict(color=COR_CUSTO_TXT_FORA, size=FONT_BARRA_PLOT, weight="bold")
                 )
                 fig_custo.update_layout(
-                    height=altura, margin=dict(l=0, r=25, t=5, b=5),
+                    height=altura, margin=dict(l=0, r=30, t=5, b=5),
                     xaxis_visible=False, yaxis_title=None,
-                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=11 if is_mobile else 12)),
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
                 ev_custo = st.plotly_chart(fig_custo, use_container_width=True, on_select="rerun", key="chart_custo")
@@ -1720,7 +1859,7 @@ elif pagina == "Laboratório":
                     st.session_state["filtro_custo"] = None if st.session_state["filtro_custo"] == clicado else clicado
                     st.rerun()
 
-        def render_grafico_modelo(altura=315):
+        def render_grafico_modelo(altura=325):
             st.markdown('<div class="section-title">OS - POR MODELO DE PRODUTO</div>', unsafe_allow_html=True)
             if col_modelo:
                 df_g_mod = filtrar_exceto("filtro_mod")
@@ -1744,13 +1883,13 @@ elif pagina == "Laboratório":
                 fig_mod = px.bar(cont_mod, x="Quantidade", y="Modelo_Exib", orientation="h", text="Quantidade", custom_data=["Modelo"])
                 fig_mod.update_traces(
                     marker_color=cores_mod, textposition="auto",
-                    insidetextfont=dict(color=cores_txt_mod, weight="bold"),
-                    outsidetextfont=dict(color=COR_TEXTO_GERAL, weight="bold")
+                    insidetextfont=dict(color=cores_txt_mod, size=FONT_BARRA_PLOT, weight="bold"),
+                    outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold")
                 )
                 fig_mod.update_layout(
-                    height=altura, margin=dict(l=0, r=25, t=5, b=5),
+                    height=altura, margin=dict(l=0, r=30, t=5, b=5),
                     xaxis_visible=False, yaxis_title=None,
-                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=10 if is_mobile else 11)),
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=12 if is_mobile else 13, weight="bold")),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
                 ev_mod = st.plotly_chart(fig_mod, use_container_width=True, on_select="rerun", key="chart_mod")
@@ -1759,7 +1898,7 @@ elif pagina == "Laboratório":
                     st.session_state["filtro_mod"] = None if st.session_state["filtro_mod"] == clicado else clicado
                     st.rerun()
 
-        def render_grafico_cliente(altura=315):
+        def render_grafico_cliente(altura=325):
             st.markdown('<div class="section-title">OS - POR CLIENTE</div>', unsafe_allow_html=True)
             if col_cliente:
                 df_g_cli = filtrar_exceto("filtro_cli")
@@ -1777,13 +1916,13 @@ elif pagina == "Laboratório":
                 fig_cli.update_traces(
                     marker=dict(colors=cores_pizza, line=dict(color="#FFFFFF", width=1.5)),
                     textinfo="value",
-                    textfont=dict(color="#FFFFFF", size=13, weight="bold")
+                    textfont=dict(color="#FFFFFF", size=15, weight="bold")
                 )
                 
                 legenda_cfg = (
-                    dict(orientation="h", yanchor="top", y=-0.05, xanchor="center", x=0.5, font=dict(color=COR_TEXTO_GERAL, size=10))
+                    dict(orientation="h", yanchor="top", y=-0.05, xanchor="center", x=0.5, font=dict(color=COR_TEXTO_GERAL, size=12, weight="bold"))
                     if is_mobile else
-                    dict(orientation="v", yanchor="middle", y=0.5, xanchor="left", x=1.0, font=dict(color=COR_TEXTO_GERAL, size=11))
+                    dict(orientation="v", yanchor="middle", y=0.5, xanchor="left", x=1.0, font=dict(color=COR_TEXTO_GERAL, size=13, weight="bold"))
                 )
                 fig_cli.update_layout(
                     height=altura, margin=dict(l=0, r=0, t=5, b=5),
@@ -1798,29 +1937,29 @@ elif pagina == "Laboratório":
 
         if is_mobile:
             render_kpi()
-            render_grafico_situacao(altura=240)
-            render_tabela(altura=260)
-            render_grafico_custo(altura=230)
-            render_grafico_modelo(altura=280)
-            render_grafico_cliente(altura=360)
+            render_grafico_situacao(altura=260)
+            render_tabela(altura=280)
+            render_grafico_custo(altura=250)
+            render_grafico_modelo(altura=300)
+            render_grafico_cliente(altura=380)
         else:
             top_c1, top_c2, top_c3 = st.columns([1.05, 0.85, 2.1])
             with top_c1:
-                render_grafico_situacao(altura=315)
+                render_grafico_situacao(altura=330)
             with top_c2:
                 render_kpi()
             with top_c3:
-                render_tabela(altura=315)
+                render_tabela(altura=330)
 
             st.markdown(f"<hr style='margin: 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
 
             bot_c1, bot_c2, bot_c3 = st.columns([1.05, 1.45, 1.3])
             with bot_c1:
-                render_grafico_custo(altura=315)
+                render_grafico_custo(altura=325)
             with bot_c2:
-                render_grafico_modelo(altura=315)
+                render_grafico_modelo(altura=325)
             with bot_c3:
-                render_grafico_cliente(altura=315)
+                render_grafico_cliente(altura=325)
 
     except Exception as e:
         st.error(f"Erro ao carregar a aba OS: {e}")
@@ -1901,9 +2040,9 @@ elif pagina == "Suporte Técnico":
                 st.button("🔄 Limpar", on_click=limpar_filtros_sup, type="primary", use_container_width=True)
         with bar_s1:
             if filtros_sup_ativos:
-                st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_sup_ativos])}</span>", unsafe_allow_html=True)
+                st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:15px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_sup_ativos])}</span>", unsafe_allow_html=True)
             else:
-                st.caption("📅 Dias úteis • DOA: NE 10d | CO 9d | SE 5d | S 4d.")
+                st.markdown(f"<span style='color:{COR_TEXTO_SECUNDARIO}; font-size:14px; font-weight:600;'>📅 Dias úteis • DOA: NE 10d | CO 9d | SE 5d | S 4d.</span>", unsafe_allow_html=True)
 
         def calcular_dias_rc(idx):
             d_ini = dt_emissao_s.loc[idx]
@@ -2008,7 +2147,7 @@ elif pagina == "Suporte Técnico":
                         if meta_r is not None:
                             acima = media_r > meta_r
                             cor_r = ("#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626") if acima else ("#4ADE80" if st.session_state["tema_escuro"] else "#15803D")
-                            meta_txt = f" <span style='opacity:0.75; font-size:10.5px;'>(meta {meta_r}d)</span>"
+                            meta_txt = f" <span style='opacity:0.8; font-size:12.5px;'>(meta {meta_r}d)</span>"
                         else:
                             cor_r = COR_KPI_VALOR
                             meta_txt = ""
@@ -2028,7 +2167,7 @@ elif pagina == "Suporte Técnico":
             st.markdown(f"""
                 <div class="kpi-card">
                     <div class="kpi-title">TOTAL DE RCs</div>
-                    <div class="kpi-value" style="font-size: 40px;">{total_rcs}</div>
+                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO};">{total_rcs}</div>
                     <div class="kpi-sub">Casos DOA: <b>{qtd_doa}</b></div>
                 </div>
             """, unsafe_allow_html=True)
@@ -2037,7 +2176,7 @@ elif pagina == "Suporte Técnico":
             st.markdown(f"""
                 <div class="kpi-card">
                     <div class="kpi-title">⏳ EM EXECUÇÃO</div>
-                    <div class="kpi-value" style="font-size: 40px; color: {cor_exec};">{qtd_execucao}</div>
+                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_exec};">{qtd_execucao}</div>
                     <div class="kpi-sub">🚨 Fora do prazo (aberto): <b>{qtd_atraso_aberto}</b></div>
                 </div>
             """, unsafe_allow_html=True)
@@ -2046,7 +2185,7 @@ elif pagina == "Suporte Técnico":
             st.markdown(f"""
                 <div class="kpi-card">
                     <div class="kpi-title">✅ FINALIZADOS</div>
-                    <div class="kpi-value" style="font-size: 40px; color: {cor_conc};">{qtd_concluidos}</div>
+                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_conc};">{qtd_concluidos}</div>
                     <div class="kpi-sub">⚠️ DOA acima da meta (concl.): <b>{qtd_atraso_concluido}</b></div>
                 </div>
             """, unsafe_allow_html=True)
@@ -2054,7 +2193,7 @@ elif pagina == "Suporte Técnico":
             st.markdown(f"""
                 <div class="kpi-card">
                     <div class="kpi-title">🎯 TMR DOA (DIAS ÚTEIS)</div>
-                    <div class="kpi-value" style="font-size: 38px;">{tmr_doa_str}</div>
+                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO};">{tmr_doa_str}</div>
                     <div class="kpi-sub">Meta A3 dez/26: <b>10 dias</b></div>
                     {regioes_tmr_html}
                 </div>
@@ -2111,7 +2250,7 @@ elif pagina == "Suporte Técnico":
                         st.markdown(f"""
                             <div class="kpi-card">
                                 <div class="kpi-title">📧 E-MAILS PEÇAS{sub_dt_p}</div>
-                                <div class="kpi-value" style="font-size: 38px; color: {cor_val_p};">{resp_fmt}</div>
+                                <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_val_p};">{resp_fmt}</div>
                                 <div class="kpi-sub">Média diária: <b>{media_p_fmt}</b></div>
                                 {badge_p}
                                 {extra_p_html}
@@ -2120,7 +2259,7 @@ elif pagina == "Suporte Técnico":
             except Exception as err_p:
                 st.warning(f"Aba 'PEÇAS': {err_p}")
 
-        def render_grafico_barras_sup(titulo, col_alvo, chave_filtro, key_chart, cor_padrao, altura=250):
+        def render_grafico_barras_sup(titulo, col_alvo, chave_filtro, key_chart, cor_padrao, altura=265):
             st.markdown(f'<div class="section-title">{titulo}</div>', unsafe_allow_html=True)
             if col_alvo and col_alvo in df_rec.columns:
                 df_g = filtrar_sup_exceto(chave_filtro)
@@ -2138,12 +2277,12 @@ elif pagina == "Suporte Técnico":
                 fig.update_traces(
                     marker_color=cores,
                     textposition="outside",
-                    outsidetextfont=dict(color=COR_TEXTO_GERAL, weight="bold")
+                    outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold")
                 )
                 fig.update_layout(
-                    height=altura, margin=dict(l=0, r=30, t=5, b=5),
+                    height=altura, margin=dict(l=0, r=35, t=5, b=5),
                     xaxis_visible=False, yaxis_title=None,
-                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=11 if is_mobile else 12)),
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
                 ev = st.plotly_chart(fig, use_container_width=True, on_select="rerun", key=key_chart)
@@ -2196,21 +2335,21 @@ elif pagina == "Suporte Técnico":
         def estilizar_linhas_sup(row):
             p_st = prazos_sup_idx.loc[row.name]
             if p_st in ["atraso_aberto", "atraso_concluido"]:
-                return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold;"] * len(row)
+                return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold; font-size: 14px;"] * len(row)
             bg_linha = "#030A26" if row.name % 2 == 0 else "#0A153A"
-            return [f"background-color: {bg_linha}; color: #FFFFFF;"] * len(row)
+            return [f"background-color: {bg_linha}; color: #FFFFFF; font-size: 14px;"] * len(row)
 
         styler_sup = (
             df_sup_exibir.style
             .apply(estilizar_linhas_sup, axis=1)
             .set_table_styles([
-                {"selector": "th", "props": [("background-color", "#030A26"), ("color", "#F5B800"), ("font-weight", "bold")]}
+                {"selector": "th", "props": [("background-color", "#030A26"), ("color", "#F5B800"), ("font-weight", "bold"), ("font-size", "14px")]}
             ])
         )
 
         ev_tab_sup = st.dataframe(
             styler_sup,
-            height=340,
+            height=360,
             use_container_width=True,
             hide_index=True,
             on_select="rerun",
@@ -2306,12 +2445,12 @@ elif pagina == "Custos":
                     st.markdown(f"""
                         <div class="kpi-card">
                             <div class="kpi-title">{item['titulo']}</div>
-                            <div class="kpi-value" style="font-size: {'32px' if is_mobile else '38px'}; color: {cor_val};">{formatar_moeda_br(acum)}</div>
+                            <div class="kpi-value" style="font-size: {'36px' if is_mobile else '46px'}; color: {cor_val};">{formatar_moeda_br(acum)}</div>
                             <div class="kpi-sub">Limite mensal: <b>{formatar_moeda_br(lim)}</b></div>
                             <div class="custo-prog-track">
                                 <div class="custo-prog-fill" style="width: {pct_barra:.1f}%; background-color: {cor_barra};"></div>
                             </div>
-                            <div class="kpi-sub" style="font-size: 11.5px;">{saldo_html}</div>
+                            <div class="kpi-sub">{saldo_html}</div>
                             {badge_html}
                         </div>
                     """, unsafe_allow_html=True)
@@ -2325,7 +2464,7 @@ elif pagina == "Custos":
                 nomes_cat = [it["nome_curto"] for it in itens_custo]
                 vals_acum = [it["acumulado"] for it in itens_custo]
                 vals_lim = [it["limite"] for it in itens_custo]
-                y_max_c = max(vals_acum + vals_lim) * 1.25 if (vals_acum + vals_lim) else 100
+                y_max_c = max(vals_acum + vals_lim) * 1.28 if (vals_acum + vals_lim) else 100
 
                 cores_barras_acum = [
                     "#DC2626" if (it["limite"] > 0 and it["acumulado"] > it["limite"]) else COR_BARRA_PADRAO
@@ -2341,7 +2480,7 @@ elif pagina == "Custos":
                     text=[formatar_moeda_br(v) for v in vals_acum],
                     textposition="outside",
                     cliponaxis=False,
-                    textfont=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
+                    textfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold")
                 ))
                 fig_c_comp.add_trace(go.Bar(
                     name="Limite Mensal",
@@ -2351,29 +2490,29 @@ elif pagina == "Custos":
                     text=[formatar_moeda_br(v) for v in vals_lim],
                     textposition="outside",
                     cliponaxis=False,
-                    textfont=dict(color=COR_HIST_META_TXT, size=12, weight="bold")
+                    textfont=dict(color=COR_HIST_META_TXT, size=FONT_BARRA_PLOT, weight="bold")
                 ))
                 fig_c_comp.update_layout(
                     barmode="group",
                     bargap=0.24,
                     bargroupgap=0.08,
-                    height=330,
-                    margin=dict(l=12, r=12, t=42, b=30),
+                    height=350,
+                    margin=dict(l=14, r=14, t=48, b=34),
                     plot_bgcolor=COR_PLOT_BG,
                     paper_bgcolor=COR_PLOT_BG,
                     yaxis=dict(
                         range=[0, y_max_c],
                         gridcolor=COR_CARD_BORDA,
-                        tickfont=dict(color=COR_TEXTO_GERAL, size=11)
+                        tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")
                     ),
                     xaxis=dict(
-                        tickfont=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
+                        tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")
                     ),
                     legend=dict(
                         orientation="h",
                         yanchor="bottom", y=1.02,
                         xanchor="center", x=0.5,
-                        font=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
+                        font=dict(color=COR_TEXTO_GERAL, size=14, weight="bold")
                     )
                 )
                 st.plotly_chart(fig_c_comp, use_container_width=True, key="chart_custos_comp")
@@ -2388,7 +2527,7 @@ elif pagina == "Custos":
                     "#DC2626" if p > 100 else ("#F5B800" if p >= 85 else "#16A34A")
                     for p in pcts_lista
                 ]
-                x_max_pct = max(max(pcts_lista) * 1.25, 115)
+                x_max_pct = max(max(pcts_lista) * 1.28, 118)
 
                 fig_c_pct = go.Figure()
                 fig_c_pct.add_trace(go.Bar(
@@ -2399,31 +2538,31 @@ elif pagina == "Custos":
                     text=[f"{p:.1f}%".replace(".", ",") for p in pcts_lista],
                     textposition="outside",
                     cliponaxis=False,
-                    textfont=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
+                    textfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold")
                 ))
                 fig_c_pct.add_vline(
                     x=100,
-                    line_width=2,
+                    line_width=2.5,
                     line_dash="dash",
                     line_color="#DC2626",
                     annotation_text="Teto 100%",
                     annotation_position="top right",
-                    annotation_font=dict(color="#DC2626", size=11, weight="bold")
+                    annotation_font=dict(color="#DC2626", size=13, weight="bold")
                 )
                 fig_c_pct.update_layout(
-                    height=330,
-                    margin=dict(l=10, r=35, t=42, b=30),
+                    height=350,
+                    margin=dict(l=10, r=40, t=48, b=34),
                     plot_bgcolor=COR_PLOT_BG,
                     paper_bgcolor=COR_PLOT_BG,
                     xaxis=dict(
                         range=[0, x_max_pct],
                         gridcolor=COR_CARD_BORDA,
                         ticksuffix="%",
-                        tickfont=dict(color=COR_TEXTO_GERAL, size=11)
+                        tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")
                     ),
                     yaxis=dict(
                         autorange="reversed",
-                        tickfont=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
+                        tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")
                     )
                 )
                 st.plotly_chart(fig_c_pct, use_container_width=True, key="chart_custos_pct")
@@ -2432,7 +2571,7 @@ elif pagina == "Custos":
         st.error(f"Erro ao carregar a aba 2 - CUSTOS: {e}")
 
 # ==========================================
-# PÁGINA 5: APONTAMENTOS (GATILHOS 3W E A3 + CRUZAMENTO ABA 3W)
+# PÁGINA 5: APONTAMENTOS (RADAR CRÍTICO + MATRIZ COMPLETA)
 # ==========================================
 elif pagina == "Apontamentos":
     try:
@@ -2443,7 +2582,107 @@ elif pagina == "Apontamentos":
         else:
             df_ap = pd.DataFrame(registros_apont)
 
-            ap_b1, ap_b2, ap_b3 = st.columns([1.6, 1.1, 0.9])
+            # KPIs superiores ampliados para TV
+            total_itens_ap = len(df_ap)
+            qtd_3w_aberto_ap = int((df_ap["StatusAcao"] == "3W ABERTO").sum())
+            qtd_abrir_3w_ap = int((df_ap["StatusAcao"] == "Abrir 3W").sum())
+            qtd_abrir_a3_ap = int((df_ap["StatusAcao"] == "Abrir A3").sum())
+
+            ak1, ak2, ak3, ak4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
+            with ak1:
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">📋 DESVIOS APONTADOS</div>
+                        <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO};">{total_itens_ap}</div>
+                        <div class="kpi-sub">Ocorrências (X): <b>{int(df_ap['Qtd'].sum())}</b></div>
+                    </div>
+                """, unsafe_allow_html=True)
+            with ak2:
+                cor_a3 = "#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626"
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">🔴 ABRIR A3 (CRÍTICO)</div>
+                        <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_a3};">{qtd_abrir_a3_ap}</div>
+                        <div class="kpi-sub">Gatilho: <b>≥ 10 ocorrências</b></div>
+                    </div>
+                """, unsafe_allow_html=True)
+            with ak3:
+                cor_3w = "#F59E0B" if st.session_state["tema_escuro"] else "#D97706"
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">🟠 ABRIR 3W (PENDENTE)</div>
+                        <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_3w};">{qtd_abrir_3w_ap}</div>
+                        <div class="kpi-sub">Gatilho: <b>5 a 9 ocorrências</b></div>
+                    </div>
+                """, unsafe_allow_html=True)
+            with ak4:
+                cor_3w_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">🟢 3W ABERTO</div>
+                        <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_3w_ok};">{qtd_3w_aberto_ap}</div>
+                        <div class="kpi-sub">Já cadastrados na aba 3W</div>
+                    </div>
+                """, unsafe_allow_html=True)
+
+            # ==========================================
+            # PAINEL DE RADAR CRÍTICO (3 COLUNAS VISUAIS PARA REUNIÃO)
+            # ==========================================
+            st.markdown('<div class="section-title">RADAR DE SITUAÇÕES CRÍTICAS E AÇÕES IMEDIATAS</div>', unsafe_allow_html=True)
+
+            df_a3_lista = df_ap[df_ap["StatusAcao"] == "Abrir A3"].sort_values(["Qtd", "Item"], ascending=[False, True])
+            df_abrir_3w_lista = df_ap[df_ap["StatusAcao"] == "Abrir 3W"].sort_values(["Qtd", "Item"], ascending=[False, True])
+            df_3w_aberto_lista = df_ap[df_ap["StatusAcao"] == "3W ABERTO"].sort_values(["Qtd", "Item"], ascending=[False, True])
+
+            def montar_lista_radar(df_sub, classe_item, msg_vazio):
+                if len(df_sub) == 0:
+                    return f'<div class="radar-empty">{msg_vazio}</div>'
+                blocos = []
+                for _, r_it in df_sub.iterrows():
+                    blocos.append(
+                        f'<div class="radar-item {classe_item}">'
+                        f'<div><span class="radar-num">#{r_it["Item"]}</span> {html.escape(r_it["Descrição"])}</div>'
+                        f'<span class="radar-pill-qtd">{r_it["Qtd"]}x</span>'
+                        f'</div>'
+                    )
+                return "".join(blocos)
+
+            rc1, rc2, rc3 = st.columns(3) if not is_mobile else (st.container(), st.container(), st.container())
+
+            with rc1:
+                html_a3_col = (
+                    f'<div class="radar-col-card">'
+                    f'<div class="radar-header-a3"><span>🔴 ABRIR A3</span><span>{len(df_a3_lista)}</span></div>'
+                    f'{montar_lista_radar(df_a3_lista, "radar-item-a3", "✅ Nenhum desvio em nível A3")}'
+                    f'</div>'
+                )
+                st.markdown(html_a3_col, unsafe_allow_html=True)
+
+            with rc2:
+                html_3w_pend_col = (
+                    f'<div class="radar-col-card">'
+                    f'<div class="radar-header-3w"><span>🟠 ABRIR 3W</span><span>{len(df_abrir_3w_lista)}</span></div>'
+                    f'{montar_lista_radar(df_abrir_3w_lista, "radar-item-3w", "✅ Nenhum 3W pendente de abertura")}'
+                    f'</div>'
+                )
+                st.markdown(html_3w_pend_col, unsafe_allow_html=True)
+
+            with rc3:
+                html_3w_ok_col = (
+                    f'<div class="radar-col-card">'
+                    f'<div class="radar-header-ok"><span>🟢 3W ABERTO</span><span>{len(df_3w_aberto_lista)}</span></div>'
+                    f'{montar_lista_radar(df_3w_aberto_lista, "radar-item-ok", "Nenhum plano 3W ativo")}'
+                    f'</div>'
+                )
+                st.markdown(html_3w_ok_col, unsafe_allow_html=True)
+
+            # ==========================================
+            # FILTROS E TABELA COMPLETA DE APONTAMENTOS
+            # ==========================================
+            st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+            st.markdown('<div class="section-title">MATRIZ COMPLETA DE APONTAMENTOS DIÁRIOS</div>', unsafe_allow_html=True)
+
+            ap_b1, ap_b2, ap_b3 = st.columns([1.6, 1.15, 0.95])
             with ap_b1:
                 busca_ap = st.text_input(
                     "Buscar desvio",
@@ -2467,7 +2706,7 @@ elif pagina == "Apontamentos":
             with ap_b3:
                 ordenar_ap = st.selectbox(
                     "Ordenar",
-                    options=["Ordenar: Item (1..N)", "Ordenar: Maior Ocorrência"],
+                    options=["Ordenar: Mais Críticos Primeiro", "Ordenar: Item (1..N)"],
                     index=0,
                     label_visibility="collapsed"
                 )
@@ -2484,124 +2723,61 @@ elif pagina == "Apontamentos":
             elif filtro_gatilho != "Todos os apontamentos":
                 df_ap_filt = df_ap_filt[df_ap_filt["StatusAcao"] == filtro_gatilho]
 
-            if ordenar_ap == "Ordenar: Maior Ocorrência":
-                df_ap_filt = df_ap_filt.sort_values(["Qtd", "Item"], ascending=[False, True])
+            if ordenar_ap == "Ordenar: Mais Críticos Primeiro":
+                df_ap_filt = df_ap_filt.sort_values(["Prioridade", "Qtd", "Item"], ascending=[True, False, True])
             else:
                 df_ap_filt = df_ap_filt.sort_values("Item", ascending=True)
-
-            total_itens_ap = len(df_ap_filt)
-            qtd_3w_aberto_ap = int((df_ap_filt["StatusAcao"] == "3W ABERTO").sum())
-            qtd_abrir_3w_ap = int((df_ap_filt["StatusAcao"] == "Abrir 3W").sum())
-            qtd_abrir_a3_ap = int((df_ap_filt["StatusAcao"] == "Abrir A3").sum())
-
-            ak1, ak2, ak3, ak4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
-            with ak1:
-                st.markdown(f"""
-                    <div class="kpi-card">
-                        <div class="kpi-title">📋 DESVIOS APONTADOS</div>
-                        <div class="kpi-value" style="font-size: 40px;">{total_itens_ap}</div>
-                        <div class="kpi-sub">Ocorrências (X): <b>{int(df_ap_filt['Qtd'].sum())}</b></div>
-                    </div>
-                """, unsafe_allow_html=True)
-            with ak2:
-                cor_3w_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
-                st.markdown(f"""
-                    <div class="kpi-card">
-                        <div class="kpi-title">🟢 3W ABERTO</div>
-                        <div class="kpi-value" style="font-size: 40px; color: {cor_3w_ok};">{qtd_3w_aberto_ap}</div>
-                        <div class="kpi-sub">Já cadastrados na aba 3W</div>
-                    </div>
-                """, unsafe_allow_html=True)
-            with ak3:
-                cor_3w = "#F59E0B" if st.session_state["tema_escuro"] else "#D97706"
-                st.markdown(f"""
-                    <div class="kpi-card">
-                        <div class="kpi-title">🟠 ABRIR 3W</div>
-                        <div class="kpi-value" style="font-size: 40px; color: {cor_3w};">{qtd_abrir_3w_ap}</div>
-                        <div class="kpi-sub">Atingiu 3W sem registro</div>
-                    </div>
-                """, unsafe_allow_html=True)
-            with ak4:
-                cor_a3 = "#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626"
-                st.markdown(f"""
-                    <div class="kpi-card">
-                        <div class="kpi-title">🔴 ABRIR A3</div>
-                        <div class="kpi-value" style="font-size: 40px; color: {cor_a3};">{qtd_abrir_a3_ap}</div>
-                        <div class="kpi-sub">Meta gatilho: <b>10 ocorrências</b></div>
-                    </div>
-                """, unsafe_allow_html=True)
-
-            st.markdown('<div class="section-title">TOP DESVIOS REINCIDENTES (COR = GATILHO 3W LARANJA / A3 VERMELHO)</div>', unsafe_allow_html=True)
-            df_top_ap = df_ap_filt[df_ap_filt["Qtd"] > 0].sort_values(["Qtd", "Item"], ascending=[False, True]).head(10)
-            if len(df_top_ap) > 0:
-                df_top_ap = df_top_ap.iloc[::-1].copy()
-                df_top_ap["Label"] = df_top_ap.apply(
-                    lambda r: f"#{r['Item']} - {r['Descrição'][:48]}{'...' if len(r['Descrição']) > 48 else ''}",
-                    axis=1
-                )
-                cores_bar_ap = [
-                    "#DC2626" if g == "A3" else ("#D97706" if g == "3W" else COR_BARRA_PADRAO)
-                    for g in df_top_ap["Gatilho"]
-                ]
-                fig_ap = go.Figure(go.Bar(
-                    x=df_top_ap["Qtd"],
-                    y=df_top_ap["Label"],
-                    orientation="h",
-                    marker_color=cores_bar_ap,
-                    text=df_top_ap["Qtd"],
-                    textposition="outside",
-                    cliponaxis=False,
-                    textfont=dict(color=COR_TEXTO_GERAL, size=12, weight="bold")
-                ))
-                fig_ap.update_layout(
-                    height=270,
-                    margin=dict(l=10, r=30, t=5, b=5),
-                    xaxis=dict(visible=False, range=[0, max(df_top_ap["Qtd"].max() * 1.2, 6)]),
-                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=11)),
-                    plot_bgcolor=COR_PLOT_BG,
-                    paper_bgcolor=COR_PLOT_BG
-                )
-                st.plotly_chart(fig_ap, use_container_width=True, key="chart_apontamentos")
-
-            st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-            st.markdown('<div class="section-title">MATRIZ DE APONTAMENTOS DIÁRIOS (CRUZAMENTO AUTOMÁTICO COM ABA 3W)</div>', unsafe_allow_html=True)
 
             ths_dias = []
             for d_lbl in nomes_dias:
                 if d_lbl == "5":
-                    ths_dias.append('<th style="background-color:#D97706; color:#FFFFFF; min-width:26px;">5</th>')
+                    ths_dias.append('<th style="background-color:#D97706; color:#FFFFFF; min-width:32px;">5</th>')
                 elif d_lbl == "10":
-                    ths_dias.append('<th style="background-color:#DC2626; color:#FFFFFF; min-width:26px;">10</th>')
+                    ths_dias.append('<th style="background-color:#DC2626; color:#FFFFFF; min-width:32px;">10</th>')
                 else:
-                    ths_dias.append(f'<th style="min-width:24px;">{html.escape(d_lbl)}</th>')
+                    ths_dias.append(f'<th style="min-width:28px;">{html.escape(d_lbl)}</th>')
 
             linhas_ap_html = []
             for _, row_ap in df_ap_filt.iterrows():
                 st_acao = row_ap["StatusAcao"]
+                qtd_val = row_ap["Qtd"]
+
                 if st_acao == "Abrir A3":
                     badge_g = '<span class="apont-badge-a3">🔴 Abrir A3</span>'
+                    cor_prog = "#DC2626"
                 elif st_acao == "3W ABERTO":
                     badge_g = '<span class="apont-badge-3w-aberto">🟢 3W ABERTO</span>'
+                    cor_prog = "#22C55E"
                 elif st_acao == "Abrir 3W":
                     badge_g = '<span class="apont-badge-3w">🟠 Abrir 3W</span>'
+                    cor_prog = "#F59E0B"
                 else:
                     badge_g = '<span class="apont-badge-ok">em acompanhamento</span>'
+                    cor_prog = "#38BDF8"
+
+                pct_prog = min(int((qtd_val / 10.0) * 100), 100)
+                barra_html = (
+                    f'<div class="apont-prog-wrap" title="{qtd_val}/10 ocorrências">'
+                    f'<div class="apont-prog-bar" style="width:{pct_prog}%; background-color:{cor_prog};"></div>'
+                    f'</div>'
+                )
 
                 tds_dias = []
                 for eh_x, tipo_cor in row_ap["Marcacoes"]:
                     txt_x = "X" if eh_x else ""
                     if tipo_cor == "A3":
-                        tds_dias.append(f'<td style="background-color:#DC2626; color:#FFFFFF; font-weight:800; text-align:center;">{txt_x}</td>')
+                        tds_dias.append(f'<td style="background-color:#DC2626; color:#FFFFFF; font-weight:900; text-align:center;">{txt_x}</td>')
                     elif tipo_cor == "3W":
-                        tds_dias.append(f'<td style="background-color:#D97706; color:#FFFFFF; font-weight:800; text-align:center;">{txt_x}</td>')
+                        tds_dias.append(f'<td style="background-color:#D97706; color:#FFFFFF; font-weight:900; text-align:center;">{txt_x}</td>')
                     else:
-                        tds_dias.append(f'<td style="text-align:center; font-weight:700;">{txt_x}</td>')
+                        tds_dias.append(f'<td style="text-align:center; font-weight:800;">{txt_x}</td>')
 
                 linha_tr = (
                     f'<tr>'
-                    f'<td style="text-align:center; color:#F5B800; font-weight:800;">{row_ap["Item"]}</td>'
-                    f'<td style="min-width:290px;">{html.escape(row_ap["Descrição"])}</td>'
-                    f'<td style="text-align:center; font-weight:800;">{row_ap["Qtd"]}</td>'
+                    f'<td class="apont-sticky-col" style="text-align:center; color:#F5B800; font-weight:900; min-width:52px;">{row_ap["Item"]}</td>'
+                    f'<td style="min-width:340px; font-weight:600;">{html.escape(row_ap["Descrição"])}</td>'
+                    f'<td style="text-align:center; font-weight:900; font-size:16px;">{qtd_val}</td>'
+                    f'<td style="text-align:center;">{barra_html}</td>'
                     f'<td style="text-align:center; white-space:nowrap;">{badge_g}</td>'
                     f'{"".join(tds_dias)}'
                     f'</tr>'
@@ -2609,13 +2785,14 @@ elif pagina == "Apontamentos":
                 linhas_ap_html.append(linha_tr)
 
             tabela_ap_html = (
-                f'<div class="matriz-wrapper" style="max-height: 430px; overflow-y: auto;">'
+                f'<div class="matriz-wrapper" style="max-height: 480px; overflow-y: auto;">'
                 f'<table class="apont-table">'
                 f'<thead><tr>'
-                f'<th style="width:45px;">Item</th>'
-                f'<th style="text-align:left;">Descrição</th>'
-                f'<th style="width:55px;">Total</th>'
-                f'<th style="width:135px;">Status / Ação</th>'
+                f'<th class="apont-sticky-col" style="min-width:52px;">Item</th>'
+                f'<th style="text-align:left; min-width:340px;">Descrição do Desvio</th>'
+                f'<th style="min-width:65px;">Total</th>'
+                f'<th style="min-width:105px;">Meta (10)</th>'
+                f'<th style="min-width:165px;">Status / Ação</th>'
                 f'{"".join(ths_dias)}'
                 f'</tr></thead>'
                 f'<tbody>{"".join(linhas_ap_html)}</tbody>'
@@ -2697,7 +2874,7 @@ elif pagina == "3W":
 
         if filtros_w3_ativos:
             st.markdown(
-                f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:13px;'>🔍 Filtros ativos: {' | '.join(filtros_w3_ativos)}</span>",
+                f"<span style='color:{COR_TEXTO_GERAL}; font-weight:bold; font-size:15px;'>🔍 Filtros ativos: {' | '.join(filtros_w3_ativos)}</span>",
                 unsafe_allow_html=True
             )
 
@@ -2741,7 +2918,7 @@ elif pagina == "3W":
             st.markdown(f"""
                 <div class="kpi-card">
                     <div class="kpi-title">📋 TOTAL DE 3W</div>
-                    <div class="kpi-value" style="font-size: 40px;">{total_w3}</div>
+                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO};">{total_w3}</div>
                     <div class="kpi-sub">Taxa de conclusão: <b>{pct_conc_w3:.0f}%</b></div>
                 </div>
             """, unsafe_allow_html=True)
@@ -2750,7 +2927,7 @@ elif pagina == "3W":
             st.markdown(f"""
                 <div class="kpi-card">
                     <div class="kpi-title">✅ CONCLUÍDOS</div>
-                    <div class="kpi-value" style="font-size: 40px; color: {cor_w3_ok};">{qtd_conc_w3}</div>
+                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_w3_ok};">{qtd_conc_w3}</div>
                     <div class="kpi-sub">Ações finalizadas</div>
                 </div>
             """, unsafe_allow_html=True)
@@ -2759,7 +2936,7 @@ elif pagina == "3W":
             st.markdown(f"""
                 <div class="kpi-card">
                     <div class="kpi-title">⏳ EM ANDAMENTO</div>
-                    <div class="kpi-value" style="font-size: 40px; color: {cor_w3_and};">{qtd_and_w3}</div>
+                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_w3_and};">{qtd_and_w3}</div>
                     <div class="kpi-sub">Dentro do prazo</div>
                 </div>
             """, unsafe_allow_html=True)
@@ -2768,7 +2945,7 @@ elif pagina == "3W":
             st.markdown(f"""
                 <div class="kpi-card">
                     <div class="kpi-title">🚨 EM ATRASO</div>
-                    <div class="kpi-value" style="font-size: 40px; color: {cor_w3_atr};">{qtd_atr_w3}</div>
+                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_w3_atr};">{qtd_atr_w3}</div>
                     <div class="kpi-sub">Prazo fim vencido</div>
                 </div>
             """, unsafe_allow_html=True)
@@ -2798,13 +2975,13 @@ elif pagina == "3W":
                 fig_area.update_traces(
                     marker_color=cores_area,
                     textposition="auto",
-                    insidetextfont=dict(color=cores_txt_area, weight="bold"),
-                    outsidetextfont=dict(color=COR_TEXTO_GERAL, weight="bold")
+                    insidetextfont=dict(color=cores_txt_area, size=FONT_BARRA_PLOT, weight="bold"),
+                    outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold")
                 )
                 fig_area.update_layout(
-                    height=240, margin=dict(l=0, r=25, t=5, b=5),
+                    height=260, margin=dict(l=0, r=30, t=5, b=5),
                     xaxis_visible=False, yaxis_title=None,
-                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=12)),
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
                 ev_area = st.plotly_chart(fig_area, use_container_width=True, on_select="rerun", key="chart_w3_area")
@@ -2836,13 +3013,13 @@ elif pagina == "3W":
                 fig_resp.update_traces(
                     marker_color=cores_resp,
                     textposition="auto",
-                    insidetextfont=dict(color=cores_txt_resp, weight="bold"),
-                    outsidetextfont=dict(color=COR_TEXTO_GERAL, weight="bold")
+                    insidetextfont=dict(color=cores_txt_resp, size=FONT_BARRA_PLOT, weight="bold"),
+                    outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold")
                 )
                 fig_resp.update_layout(
-                    height=240, margin=dict(l=0, r=25, t=5, b=5),
+                    height=260, margin=dict(l=0, r=30, t=5, b=5),
                     xaxis_visible=False, yaxis_title=None,
-                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=12)),
+                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
                 ev_resp = st.plotly_chart(fig_resp, use_container_width=True, on_select="rerun", key="chart_w3_resp")
@@ -2878,23 +3055,23 @@ elif pagina == "3W":
 
             linhas_w3_html.append(
                 f'<tr>'
-                f'<td style="text-align:center; color:#F5B800; font-weight:800;">{idx_item}</td>'
-                f'<td style="min-width:220px; font-weight:600;">{prob_txt}</td>'
+                f'<td style="text-align:center; color:#F5B800; font-weight:900;">{idx_item}</td>'
+                f'<td style="min-width:240px; font-weight:700;">{prob_txt}</td>'
                 f'<td style="text-align:center;">{area_pill}</td>'
-                f'<td style="min-width:280px;">{acao_html}</td>'
-                f'<td style="text-align:center; font-weight:700; white-space:nowrap;">{resp_txt}</td>'
+                f'<td style="min-width:300px;">{acao_html}</td>'
+                f'<td style="text-align:center; font-weight:800; white-space:nowrap;">{resp_txt}</td>'
                 f'<td style="text-align:center; white-space:nowrap;">{ini_txt}</td>'
                 f'<td style="text-align:center; white-space:nowrap;">{fim_txt}</td>'
-                f'<td style="text-align:center; font-weight:700;">{dias_u_fmt}</td>'
+                f'<td style="text-align:center; font-weight:800;">{dias_u_fmt}</td>'
                 f'<td style="text-align:center;">{badge_st}</td>'
                 f'</tr>'
             )
 
         tabela_w3_html = (
-            f'<div class="matriz-wrapper" style="max-height: 440px; overflow-y: auto;">'
+            f'<div class="matriz-wrapper" style="max-height: 480px; overflow-y: auto;">'
             f'<table class="matriz-table w3-table">'
             f'<thead><tr>'
-            f'<th style="width:42px; text-align:center;">#</th>'
+            f'<th style="width:48px; text-align:center;">#</th>'
             f'<th>PROBLEMA</th>'
             f'<th style="text-align:center;">ÁREA</th>'
             f'<th>AÇÃO</th>'
