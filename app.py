@@ -2065,7 +2065,7 @@ elif pagina == "Laboratório":
         st.error(f"Erro ao carregar a aba OS: {e}")
 
 # ==========================================
-# PÁGINA 3: SUPORTE TÉCNICO (SEM LOOP DE RERUN + VERMELHO APENAS EM PROCESSO ATRASADO)
+# PÁGINA 3: SUPORTE TÉCNICO (VERMELHO APENAS QUANDO EM PROCESSO + DOA + FORA DO PRAZO)
 # ==========================================
 elif pagina == "Suporte Técnico":
     for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc", "sup_filtro_doa"]:
@@ -2138,7 +2138,7 @@ elif pagina == "Suporte Técnico":
         with bar_s3:
             apenas_doa = st.toggle("🎯 Apenas DOA", value=False)
         with bar_s4:
-            apenas_fora_prazo_sup = st.toggle("🚨 Fora do prazo", value=False)
+            apenas_fora_prazo_sup = st.toggle("🚨 DOA fora prazo", value=False)
         with bar_s5:
             filtros_sup_ativos = [v for v in [
                 st.session_state["sup_filtro_status"], st.session_state["sup_filtro_acao"],
@@ -2192,16 +2192,17 @@ elif pagina == "Suporte Técnico":
                     return "normal"
 
                 if dias_res > meta_dias:
-                    return "atraso_concluido" if concluido else "atraso_aberto"
+                    return "atraso_concluido" if concluido else "atraso_doa_aberto"
                 return "ok"
             else:
                 d_lim = dt_limite_s.loc[idx]
                 if not concluido and pd.notna(d_lim) and hoje > d_lim:
-                    return "atraso_aberto"
+                    return "atraso_nao_doa_aberto"
                 return "normal"
 
         df_rec["_prazo_status"] = [avaliar_prazo_rc(i) for i in df_rec.index]
-        df_rec["_fora_prazo"] = df_rec["_prazo_status"] == "atraso_aberto"
+        # Regra crítica: Em processo + DOA + fora do prazo
+        df_rec["_fora_prazo"] = df_rec["_prazo_status"] == "atraso_doa_aberto"
 
         if busca_sup.strip():
             termo_s = normalizar_texto_sem_acento(busca_sup)
@@ -2263,7 +2264,7 @@ elif pagina == "Suporte Técnico":
             tmr_doa_val = np.nan
             tmr_doa_str = "-"
 
-        qtd_atraso_aberto = int((df_sup_filtrado["_prazo_status"] == "atraso_aberto").sum())
+        qtd_atraso_doa_aberto = int((df_sup_filtrado["_prazo_status"] == "atraso_doa_aberto").sum())
         qtd_atraso_concluido = int((df_sup_filtrado["_prazo_status"] == "atraso_concluido").sum())
 
         # ==========================================
@@ -2284,7 +2285,7 @@ elif pagina == "Suporte Técnico":
                 <div class="kpi-card">
                     <div class="kpi-title">⏳ EM EXECUÇÃO</div>
                     <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_exec};">{qtd_execucao}</div>
-                    <div class="kpi-sub">🚨 Fora prazo (aberto): <b>{qtd_atraso_aberto}</b></div>
+                    <div class="kpi-sub">🚨 DOA fora prazo: <b>{qtd_atraso_doa_aberto}</b></div>
                 </div>
             """, unsafe_allow_html=True)
         with k3:
@@ -2362,7 +2363,7 @@ elif pagina == "Suporte Técnico":
                 st.warning(f"Aba 'PEÇAS': {err_p}")
 
         # ==========================================
-        # LINHA 2: GRÁFICO TMR DOA POR REGIÃO VS META + ATENÇÃO IMEDIATA (SOMENTE EM PROCESSO)
+        # LINHA 2: GRÁFICO TMR DOA POR REGIÃO VS META + ATENÇÃO IMEDIATA (EM PROCESSO + DOA + FORA PRAZO)
         # ==========================================
         st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
         v_col1, v_col2 = st.columns([1.25, 1.0]) if not is_mobile else (st.container(), st.container())
@@ -2441,12 +2442,12 @@ elif pagina == "Suporte Técnico":
                 st.info("Sem casos DOA registrados para o filtro atual.")
 
         with v_col2:
-            st.markdown('<div class="section-title">🚨 ATENÇÃO IMEDIATA (EM PROCESSO FORA DO PRAZO)</div>', unsafe_allow_html=True)
-            df_alertas_rc = df_sup_filtrado[df_sup_filtrado["_prazo_status"] == "atraso_aberto"].sort_values("Dias Resolução", ascending=False)
+            st.markdown('<div class="section-title">🚨 ATENÇÃO IMEDIATA (EM PROCESSO • DOA • FORA PRAZO)</div>', unsafe_allow_html=True)
+            df_alertas_rc = df_sup_filtrado[df_sup_filtrado["_prazo_status"] == "atraso_doa_aberto"].sort_values("Dias Resolução", ascending=False)
             if len(df_alertas_rc) == 0:
                 st.markdown(
-                    '<div class="radar-col-card"><div class="radar-header-ok"><span>✅ PRAZOS EM DIA</span><span>0</span></div>'
-                    '<div class="radar-empty">Nenhuma RC em processo fora do prazo!</div></div>',
+                    '<div class="radar-col-card"><div class="radar-header-ok"><span>✅ DOA EM PROCESSO NO PRAZO</span><span>0</span></div>'
+                    '<div class="radar-empty">Nenhuma RC DOA em processo fora do prazo!</div></div>',
                     unsafe_allow_html=True
                 )
             else:
@@ -2463,10 +2464,10 @@ elif pagina == "Suporte Técnico":
                         f'<span class="radar-pill-qtd">{dias_v}d</span>'
                         f'</div>'
                     )
-                extra_mais = f'<div style="text-align:center; font-size:15px; font-weight:800; opacity:0.85;">+ {len(df_alertas_rc) - 4} outras RCs em processo fora do prazo na tabela abaixo</div>' if len(df_alertas_rc) > 4 else ""
+                extra_mais = f'<div style="text-align:center; font-size:15px; font-weight:800; opacity:0.85;">+ {len(df_alertas_rc) - 4} outras RCs DOA em processo fora do prazo na tabela abaixo</div>' if len(df_alertas_rc) > 4 else ""
                 st.markdown(
                     f'<div class="radar-col-card">'
-                    f'<div class="radar-header-a3"><span>🚨 EM PROCESSO FORA PRAZO</span><span>{len(df_alertas_rc)}</span></div>'
+                    f'<div class="radar-header-a3"><span>🚨 DOA EM PROCESSO FORA PRAZO</span><span>{len(df_alertas_rc)}</span></div>'
                     f'{"".join(itens_alerta_rc)}{extra_mais}'
                     f'</div>',
                     unsafe_allow_html=True
@@ -2525,10 +2526,10 @@ elif pagina == "Suporte Técnico":
                 processar_clique_grafico(ev, "sup_ch_retorno", "sup_filtro_retorno", lambda p: p["y"])
 
         # ==========================================
-        # LINHA 4: TABELA INTERATIVA (VERMELHO APENAS PARA EM PROCESSO FORA DO PRAZO)
+        # LINHA 4: TABELA INTERATIVA (VERMELHO = EM PROCESSO + DOA + FORA DO PRAZO)
         # ==========================================
         st.markdown(f"<hr style='margin: 8px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-        st.markdown('<div class="section-title">DETALHAMENTO DAS RECLAMAÇÕES (VERMELHO = EM PROCESSO FORA DO PRAZO)</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-title">DETALHAMENTO DAS RECLAMAÇÕES (VERMELHO = EM PROCESSO + DOA + FORA DO PRAZO)</div>', unsafe_allow_html=True)
 
         hc1, hc2, hc3, hc4, hc5 = st.columns(5) if not is_mobile else (st.container(), st.container(), st.container(), st.container(), st.container())
 
@@ -2584,7 +2585,8 @@ elif pagina == "Suporte Técnico":
 
         df_tab_sup = df_sup_filtrado.copy()
         df_tab_sup["Status Prazo"] = df_tab_sup["_prazo_status"].map({
-            "atraso_aberto": "🚨 Fora prazo",
+            "atraso_doa_aberto": "🚨 DOA fora prazo",
+            "atraso_nao_doa_aberto": "⚠️ Fora prazo (Não DOA)",
             "atraso_concluido": "⚠️ Acima meta (concl.)",
             "ok": "✅ No prazo",
             "normal": "✅ No prazo",
@@ -2630,8 +2632,8 @@ elif pagina == "Suporte Técnico":
 
         def estilizar_linhas_sup(row):
             p_st = prazos_sup_idx.loc[row.name]
-            # Destaca em vermelho APENAS o que estiver em processo (aberto) e fora do prazo
-            if p_st == "atraso_aberto":
+            # Destaca em vermelho APENAS quando: Em processo + DOA + fora do prazo
+            if p_st == "atraso_doa_aberto":
                 return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold; font-size: 17px;"] * len(row)
             bg_linha = "#030A26" if row.name % 2 == 0 else "#0A153A"
             return [f"background-color: {bg_linha}; color: #FFFFFF; font-size: 17px;"] * len(row)
