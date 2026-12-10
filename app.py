@@ -170,7 +170,6 @@ st.markdown(f"""
     [data-baseweb="button-group"] button[aria-checked="true"] p {{
         color: #F5B800 !important;
     }}
-    /* Contraste garantido nos botões (Subir/Descer paginação de tabelas, Limpar, etc.) */
     .stButton button {{
         background-color: #030A26 !important;
         color: #F5B800 !important;
@@ -204,7 +203,6 @@ st.markdown(f"""
     input, select, [data-baseweb="select"] div, [data-baseweb="input"] input {{
         font-size: 17px !important;
     }}
-    /* Contraste garantido nos menus selectbox (incluindo barra de tabelas e tempo TV) */
     [data-baseweb="select"] > div {{
         background-color: #030A26 !important;
         color: #FFFFFF !important;
@@ -242,7 +240,7 @@ st.markdown(f"""
         color: #CBD5E1 !important;
     }}
     [data-testid="stDataFrame"] {{
-        border: 2px solid #030A26;
+        border: 2.5px solid #030A26;
         border-radius: 8px;
         background-color: #030A26;
         font-size: 18px !important;
@@ -801,11 +799,6 @@ st.markdown(f"""
     .w3-table a {{
         color: #38BDF8 !important;
         text-decoration: underline;
-        font-weight: 800;
-    }}
-    .sup-row-atraso td {{
-        background-color: #7F1D1D !important;
-        color: #FFFFFF !important;
         font-weight: 800;
     }}
     </style>
@@ -2053,19 +2046,16 @@ elif pagina == "Laboratório":
         st.error(f"Erro ao carregar a aba OS: {e}")
 
 # ==========================================
-# PÁGINA 3: SUPORTE TÉCNICO (LAYOUT VISUAL PARA TV + TECLADO)
+# PÁGINA 3: SUPORTE TÉCNICO (INTERATIVO + FILTROS NO CABEÇALHO)
 # ==========================================
 elif pagina == "Suporte Técnico":
-    for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc"]:
+    for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc", "sup_filtro_doa"]:
         if key not in st.session_state:
             st.session_state[key] = None
-    if "sup_pagina_idx" not in st.session_state:
-        st.session_state["sup_pagina_idx"] = 0
 
     def limpar_filtros_sup():
-        for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc"]:
+        for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc", "sup_filtro_doa"]:
             st.session_state[key] = None
-        st.session_state["sup_pagina_idx"] = 0
 
     try:
         df_rec = carregar_aba("RECLAMACOES")
@@ -2132,7 +2122,7 @@ elif pagina == "Suporte Técnico":
             filtros_sup_ativos = [v for v in [
                 st.session_state["sup_filtro_status"], st.session_state["sup_filtro_acao"],
                 st.session_state["sup_filtro_retorno"], st.session_state["sup_filtro_regiao"],
-                st.session_state["sup_filtro_rc"]
+                st.session_state["sup_filtro_rc"], st.session_state["sup_filtro_doa"]
             ] if v is not None]
             if filtros_sup_ativos:
                 st.button("🔄 Limpar", on_click=limpar_filtros_sup, type="primary", use_container_width=True)
@@ -2217,15 +2207,17 @@ elif pagina == "Suporte Técnico":
         def filtrar_sup_exceto(excluir_chave=None):
             df_t = df_rec.copy()
             if excluir_chave != "sup_filtro_status" and st.session_state["sup_filtro_status"] and col_status_r:
-                df_t = df_t[df_t[col_status_r] == st.session_state["sup_filtro_status"]]
+                df_t = df_t[df_t[col_status_r].astype(str).str.strip() == st.session_state["sup_filtro_status"]]
             if excluir_chave != "sup_filtro_acao" and st.session_state["sup_filtro_acao"] and col_acao:
-                df_t = df_t[df_t[col_acao] == st.session_state["sup_filtro_acao"]]
+                df_t = df_t[df_t[col_acao].astype(str).str.strip() == st.session_state["sup_filtro_acao"]]
             if excluir_chave != "sup_filtro_retorno" and st.session_state["sup_filtro_retorno"] and col_retorno:
-                df_t = df_t[df_t[col_retorno] == st.session_state["sup_filtro_retorno"]]
+                df_t = df_t[df_t[col_retorno].astype(str).str.strip() == st.session_state["sup_filtro_retorno"]]
             if excluir_chave != "sup_filtro_regiao" and st.session_state["sup_filtro_regiao"] and col_regiao_r:
                 df_t = df_t[df_t[col_regiao_r].astype(str).str.strip() == st.session_state["sup_filtro_regiao"]]
+            if excluir_chave != "sup_filtro_doa" and st.session_state["sup_filtro_doa"] and col_doa:
+                df_t = df_t[df_t[col_doa].astype(str).str.strip() == st.session_state["sup_filtro_doa"]]
             if excluir_chave != "sup_filtro_rc" and st.session_state["sup_filtro_rc"] and col_rc:
-                df_t = df_t[df_t[col_rc].astype(str) == str(st.session_state["sup_filtro_rc"])]
+                df_t = df_t[df_t[col_rc].astype(str).str.strip() == str(st.session_state["sup_filtro_rc"])]
             return df_t
 
         df_sup_filtrado = filtrar_sup_exceto(excluir_chave=None).reset_index(drop=True)
@@ -2431,7 +2423,6 @@ elif pagina == "Suporte Técnico":
 
         with v_col2:
             st.markdown('<div class="section-title">🚨 ATENÇÃO IMEDIATA (EM PROCESSO FORA DO PRAZO)</div>', unsafe_allow_html=True)
-            # Filtra APENAS status em processo (exclui finalizados/concluídos)
             df_alertas_rc = df_sup_filtrado[df_sup_filtrado["_prazo_status"] == "atraso_aberto"].sort_values("Dias Resolução", ascending=False)
             if len(df_alertas_rc) == 0:
                 st.markdown(
@@ -2524,102 +2515,133 @@ elif pagina == "Suporte Técnico":
                     st.rerun()
 
         # ==========================================
-        # LINHA 4: TABELA DE RECLAMAÇÕES PAGINADA POR TECLADO
+        # LINHA 4: TABELA INTERATIVA COM FILTROS NO CABEÇALHO
         # ==========================================
         st.markdown(f"<hr style='margin: 8px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-        st.markdown('<div class="section-title">DETALHAMENTO DAS RECLAMAÇÕES (NAVEGAÇÃO POR TECLADO: TAB + ENTER)</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-title">DETALHAMENTO DAS RECLAMAÇÕES (FILTRE NO CABEÇALHO OU SELECIONE UMA LINHA)</div>', unsafe_allow_html=True)
 
-        sup_por_pag = 7
-        total_sup_linhas = len(df_sup_filtrado)
-        total_pags_sup = max(1, (total_sup_linhas + sup_por_pag - 1) // sup_por_pag)
-        if st.session_state["sup_pagina_idx"] >= total_pags_sup:
-            st.session_state["sup_pagina_idx"] = 0
+        # Barra de filtros de cabeçalho das colunas principais (operável por teclado Tab + Setas)
+        hc1, hc2, hc3, hc4, hc5 = st.columns(5) if not is_mobile else (st.container(), st.container(), st.container(), st.container(), st.container())
 
-        sp_c1, sp_c2, sp_c3 = st.columns([1.0, 1.4, 1.0])
-        with sp_c1:
-            if st.button("⬆ RCs ANTERIORES (SUBIR)", key="btn_sup_prev", disabled=(st.session_state["sup_pagina_idx"] == 0), use_container_width=True):
-                st.session_state["sup_pagina_idx"] = max(0, st.session_state["sup_pagina_idx"] - 1)
-                st.rerun()
-        with sp_c2:
-            ini_s = st.session_state["sup_pagina_idx"] * sup_por_pag
-            fim_s = min(ini_s + sup_por_pag, total_sup_linhas)
-            st.markdown(
-                f'<div class="page-indicator-box">📄 Exibindo RCs {ini_s + 1 if total_sup_linhas > 0 else 0} a {fim_s} de {total_sup_linhas} &nbsp;(Página {st.session_state["sup_pagina_idx"] + 1}/{total_pags_sup})</div>',
-                unsafe_allow_html=True
-            )
-        with sp_c3:
-            if st.button("⬇ PRÓXIMAS RCs (DESCER)", key="btn_sup_next", disabled=(st.session_state["sup_pagina_idx"] >= total_pags_sup - 1), use_container_width=True):
-                st.session_state["sup_pagina_idx"] = min(total_pags_sup - 1, st.session_state["sup_pagina_idx"] + 1)
-                st.rerun()
+        with hc1:
+            if col_status_r and col_status_r in df_rec.columns:
+                op_st = ["STATUS: Todos"] + sorted([x for x in df_rec[col_status_r].dropna().astype(str).str.strip().unique() if x])
+                idx_st = op_st.index(st.session_state["sup_filtro_status"]) if st.session_state["sup_filtro_status"] in op_st else 0
+                sel_st = st.selectbox("Filtrar Status", options=op_st, index=idx_st, label_visibility="collapsed", key="hdr_sup_status")
+                novo_st = None if sel_st == "STATUS: Todos" else sel_st
+                if novo_st != st.session_state["sup_filtro_status"]:
+                    st.session_state["sup_filtro_status"] = novo_st
+                    st.rerun()
 
-        df_sup_pag = df_sup_filtrado.iloc[ini_s:fim_s]
+        with hc2:
+            if col_regiao_r and col_regiao_r in df_rec.columns:
+                op_reg = ["REGIÃO: Todas"] + sorted([x for x in df_rec[col_regiao_r].dropna().astype(str).str.strip().unique() if x])
+                idx_reg = op_reg.index(st.session_state["sup_filtro_regiao"]) if st.session_state["sup_filtro_regiao"] in op_reg else 0
+                sel_reg = st.selectbox("Filtrar Região", options=op_reg, index=idx_reg, label_visibility="collapsed", key="hdr_sup_regiao")
+                novo_reg = None if sel_reg == "REGIÃO: Todas" else sel_reg
+                if novo_reg != st.session_state["sup_filtro_regiao"]:
+                    st.session_state["sup_filtro_regiao"] = novo_reg
+                    st.rerun()
 
-        linhas_sup_html = []
-        for _, row_s in df_sup_pag.iterrows():
-            rc_t = html.escape(limpar_celula_texto(row_s[col_rc])) if col_rc else "-"
-            em_t = html.escape(limpar_celula_texto(row_s[col_emissao_r])) if col_emissao_r else "-"
-            doa_t = html.escape(limpar_celula_texto(row_s[col_doa])) if col_doa else "-"
-            st_t = html.escape(limpar_celula_texto(row_s[col_status_r])) if col_status_r else "-"
-            dias_t = limpar_celula_texto(row_s["Dias Resolução"])
-            dias_fmt = f"{dias_t}d" if dias_t else "-"
-            acao_t = html.escape(limpar_celula_texto(row_s[col_acao])) if col_acao else "-"
-            ret_t = html.escape(limpar_celula_texto(row_s[col_retorno])) if col_retorno else "-"
-            cli_t = html.escape(limpar_celula_texto(row_s[col_cliente_r])) if col_cliente_r else "-"
-            reg_t = html.escape(limpar_celula_texto(row_s[col_regiao_r])) if col_regiao_r else "-"
-            prod_t = html.escape(limpar_celula_texto(row_s[col_produto_r])) if col_produto_r else "-"
-            falha_t = html.escape(limpar_celula_texto(row_s[col_previa])) if col_previa else "-"
+        with hc3:
+            if col_doa and col_doa in df_rec.columns:
+                op_doa = ["DOA?: Todos"] + sorted([x for x in df_rec[col_doa].dropna().astype(str).str.strip().unique() if x])
+                idx_doa = op_doa.index(st.session_state["sup_filtro_doa"]) if st.session_state["sup_filtro_doa"] in op_doa else 0
+                sel_doa = st.selectbox("Filtrar DOA", options=op_doa, index=idx_doa, label_visibility="collapsed", key="hdr_sup_doa")
+                novo_doa = None if sel_doa == "DOA?: Todos" else sel_doa
+                if novo_doa != st.session_state["sup_filtro_doa"]:
+                    st.session_state["sup_filtro_doa"] = novo_doa
+                    st.rerun()
 
-            p_st = row_s["_prazo_status"]
-            if p_st == "atraso_aberto":
-                badge_p_sup = '<span class="w3-badge-atr">🚨 Fora prazo</span>'
-                classe_tr_sup = ' class="sup-row-atraso"'
-            elif p_st == "atraso_concluido":
-                badge_p_sup = '<span class="w3-badge-and">⚠️ Acima meta</span>'
-                classe_tr_sup = ' class="sup-row-atraso"'
-            else:
-                badge_p_sup = '<span class="w3-badge-conc">✅ No prazo</span>'
-                classe_tr_sup = ""
+        with hc4:
+            if col_acao and col_acao in df_rec.columns:
+                op_ac = ["AÇÃO: Todas"] + sorted([x for x in df_rec[col_acao].dropna().astype(str).str.strip().unique() if x])
+                idx_ac = op_ac.index(st.session_state["sup_filtro_acao"]) if st.session_state["sup_filtro_acao"] in op_ac else 0
+                sel_ac = st.selectbox("Filtrar Ação", options=op_ac, index=idx_ac, label_visibility="collapsed", key="hdr_sup_acao")
+                novo_ac = None if sel_ac == "AÇÃO: Todas" else sel_ac
+                if novo_ac != st.session_state["sup_filtro_acao"]:
+                    st.session_state["sup_filtro_acao"] = novo_ac
+                    st.rerun()
 
-            doa_pill = f'<span class="w3-area-pill">{doa_t}</span>' if doa_t.upper() == "SIM" else doa_t
+        with hc5:
+            if col_retorno and col_retorno in df_rec.columns:
+                op_ret = ["RETORNO: Todos"] + sorted([x for x in df_rec[col_retorno].dropna().astype(str).str.strip().unique() if x])
+                idx_ret = op_ret.index(st.session_state["sup_filtro_retorno"]) if st.session_state["sup_filtro_retorno"] in op_ret else 0
+                sel_ret = st.selectbox("Filtrar Retorno", options=op_ret, index=idx_ret, label_visibility="collapsed", key="hdr_sup_retorno")
+                novo_ret = None if sel_ret == "RETORNO: Todos" else sel_ret
+                if novo_ret != st.session_state["sup_filtro_retorno"]:
+                    st.session_state["sup_filtro_retorno"] = novo_ret
+                    st.rerun()
 
-            linhas_sup_html.append(
-                f'<tr{classe_tr_sup}>'
-                f'<td style="text-align:center; color:#F5B800; font-weight:900; white-space:nowrap;">{rc_t}</td>'
-                f'<td style="text-align:center; white-space:nowrap;">{em_t}</td>'
-                f'<td style="text-align:center;">{doa_pill}</td>'
-                f'<td style="text-align:center; white-space:nowrap;">{st_t}</td>'
-                f'<td style="text-align:center; font-weight:900; font-size:20px;">{dias_fmt}</td>'
-                f'<td style="text-align:center;">{badge_p_sup}</td>'
-                f'<td style="min-width:170px;">{acao_t}</td>'
-                f'<td style="text-align:center;">{ret_t}</td>'
-                f'<td style="min-width:190px; font-weight:700;">{cli_t}</td>'
-                f'<td style="text-align:center; white-space:nowrap;">{reg_t}</td>'
-                f'<td style="min-width:180px;">{prod_t}</td>'
-                f'<td style="min-width:220px;">{falha_t}</td>'
-                f'</tr>'
-            )
+        # Prepara DataFrame interativo com coluna visual de Prazo e ordenação/filtro nativo no cabeçalho
+        df_tab_sup = df_sup_filtrado.copy()
+        df_tab_sup["Prazo"] = df_tab_sup["_prazo_status"].map({
+            "atraso_aberto": "🚨 Fora prazo",
+            "atraso_concluido": "⚠️ Acima meta",
+            "ok": "✅ No prazo",
+            "normal": "✅ No prazo",
+        }).fillna("✅ No prazo")
 
-        tabela_sup_html = (
-            f'<div class="matriz-wrapper" tabindex="0">'
-            f'<table class="matriz-table">'
-            f'<thead><tr>'
-            f'<th style="text-align:center;">RC</th>'
-            f'<th style="text-align:center;">EMISSÃO</th>'
-            f'<th style="text-align:center;">DOA?</th>'
-            f'<th style="text-align:center;">STATUS</th>'
-            f'<th style="text-align:center;">DIAS ÚTEIS</th>'
-            f'<th style="text-align:center;">PRAZO</th>'
-            f'<th>AÇÃO</th>'
-            f'<th style="text-align:center;">RETORNO</th>'
-            f'<th>CLIENTE</th>'
-            f'<th style="text-align:center;">REGIÃO</th>'
-            f'<th>PRODUTO</th>'
-            f'<th>PRÉVIA DA FALHA</th>'
-            f'</tr></thead>'
-            f'<tbody>{"".join(linhas_sup_html)}</tbody>'
-            f'</table></div>'
+        ordem_sup = [
+            col_rc,
+            col_emissao_r,
+            col_doa,
+            col_status_r,
+            "Dias Resolução",
+            "Prazo",
+            col_limite,
+            col_finalizacao,
+            col_acao,
+            col_retorno,
+            col_cliente_r,
+            col_regiao_r,
+            col_produto_r,
+            col_previa,
+            col_nf,
+        ]
+        cols_sup_principais = [c for c in ordem_sup if c and c in df_tab_sup.columns]
+        if is_mobile:
+            cols_sup_exibir = cols_sup_principais[:9]
+        else:
+            cols_sup_restantes = [
+                c for c in df_tab_sup.columns
+                if not str(c).startswith("_") and c not in cols_sup_principais and c != col_total_dias
+            ]
+            cols_sup_exibir = cols_sup_principais + cols_sup_restantes
+
+        df_sup_exibir = df_tab_sup[cols_sup_exibir].copy().reset_index(drop=True)
+        df_sup_exibir = df_sup_exibir.map(limpar_celula_texto)
+        prazos_sup_idx = df_tab_sup["_prazo_status"].reset_index(drop=True)
+
+        def estilizar_linhas_sup(row):
+            p_st = prazos_sup_idx.loc[row.name]
+            if p_st in ["atraso_aberto", "atraso_concluido"]:
+                return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold; font-size: 17px;"] * len(row)
+            bg_linha = "#030A26" if row.name % 2 == 0 else "#0A153A"
+            return [f"background-color: {bg_linha}; color: #FFFFFF; font-size: 17px;"] * len(row)
+
+        styler_sup = (
+            df_sup_exibir.style
+            .apply(estilizar_linhas_sup, axis=1)
+            .set_table_styles([
+                {"selector": "th", "props": [("background-color", "#030A26"), ("color", "#F5B800"), ("font-weight", "bold"), ("font-size", "17px")]}
+            ])
         )
-        st.markdown(tabela_sup_html, unsafe_allow_html=True)
+
+        ev_tab_sup = st.dataframe(
+            styler_sup,
+            height=420,
+            use_container_width=True,
+            hide_index=True,
+            on_select="rerun",
+            selection_mode="single-row",
+            key="tabela_reclamacoes_interativa"
+        )
+        if ev_tab_sup and ev_tab_sup.selection.rows and col_rc:
+            idx_r = ev_tab_sup.selection.rows[0]
+            rc_clicada = str(df_sup_exibir.loc[idx_r, col_rc]).strip()
+            st.session_state["sup_filtro_rc"] = None if st.session_state["sup_filtro_rc"] == rc_clicada else rc_clicada
+            st.rerun()
 
     except Exception as e:
         st.error(f"Erro ao carregar a aba RECLAMAÇÕES: {e}")
