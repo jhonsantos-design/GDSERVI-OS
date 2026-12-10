@@ -105,7 +105,7 @@ is_mobile = st.session_state["modo_celular"]
 PADDING_LATERAL = "0.6rem" if is_mobile else "1.2rem"
 FONT_TITULO = "24px" if is_mobile else "32px"
 FONT_KPI = "58px" if is_mobile else "84px"
-FONT_KPI_MEDIO = "44px" if is_mobile else "62px"
+FONT_KPI_MEDIO = "44px" if is_mobile else "60px"
 FONT_EIXO_PLOT = 15 if is_mobile else 18
 FONT_BARRA_PLOT = 15 if is_mobile else 18
 
@@ -283,14 +283,15 @@ st.markdown(f"""
     .kpi-card {{
         border: 2px solid {COR_CARD_BORDA};
         border-radius: 10px;
-        padding: 14px 16px;
+        padding: 14px 14px;
         text-align: center;
         background-color: {COR_CARD_FUNDO};
         box-shadow: 0 3px 8px rgba(0,0,0,0.09);
         margin-bottom: 10px;
+        height: 100%;
     }}
     .kpi-title {{
-        font-size: {"16px" if is_mobile else "20px"};
+        font-size: {"16px" if is_mobile else "19px"};
         font-weight: 900;
         color: {COR_TEXTO_SECUNDARIO};
         letter-spacing: 0.4px;
@@ -303,7 +304,7 @@ st.markdown(f"""
         margin-top: 4px;
     }}
     .kpi-sub {{
-        font-size: {"15px" if is_mobile else "18px"};
+        font-size: {"15px" if is_mobile else "17.5px"};
         color: {COR_TEXTO_SECUNDARIO};
         margin-top: 6px;
         font-weight: 700;
@@ -326,14 +327,14 @@ st.markdown(f"""
         border: 2px solid #F5B800;
         color: {"#FDE047" if st.session_state["tema_escuro"] else "#92400E"};
         border-radius: 8px;
-        padding: 6px 12px;
+        padding: 6px 10px;
         margin-top: 8px;
-        font-size: 16.5px;
+        font-size: 16px;
         font-weight: 800;
     }}
     .tmr-regiao-box {{
-        margin-top: 10px;
-        padding-top: 8px;
+        margin-top: 8px;
+        padding-top: 6px;
         border-top: 1.5px dashed {COR_CARD_BORDA};
         text-align: left;
     }}
@@ -341,8 +342,8 @@ st.markdown(f"""
         display: flex;
         justify-content: space-between;
         align-items: center;
-        font-size: 17px;
-        padding: 3px 6px;
+        font-size: 16px;
+        padding: 2.5px 4px;
         color: {COR_TEXTO_GERAL};
     }}
     .teste-badge-ok {{
@@ -350,9 +351,9 @@ st.markdown(f"""
         border: 2px solid #16A34A;
         color: {"#4ADE80" if st.session_state["tema_escuro"] else "#15803D"};
         border-radius: 8px;
-        padding: 6px 12px;
+        padding: 6px 10px;
         margin-top: 8px;
-        font-size: 16.5px;
+        font-size: 16px;
         font-weight: 800;
     }}
     .teste-badge-alerta {{
@@ -360,9 +361,9 @@ st.markdown(f"""
         border: 2px solid {COR_ATRASO_BORDA};
         color: {COR_ATRASO_TITULO};
         border-radius: 8px;
-        padding: 6px 12px;
+        padding: 6px 10px;
         margin-top: 8px;
-        font-size: 16.5px;
+        font-size: 16px;
         font-weight: 800;
     }}
     .comp-box {{
@@ -560,7 +561,7 @@ st.markdown(f"""
         text-align: center;
         font-size: 17px;
     }}
-    /* RADAR CRÍTICO */
+    /* RADAR CARDS (APONTAMENTOS, SUPORTE E 3W) */
     .radar-col-card {{
         background-color: {COR_CARD_FUNDO};
         border: 2px solid {COR_CARD_BORDA};
@@ -661,6 +662,24 @@ st.markdown(f"""
         background-color: #030A26;
         color: #F5B800;
     }}
+    .radar-pill-doa {{
+        font-weight: 900;
+        font-size: 14px;
+        padding: 3px 9px;
+        border-radius: 5px;
+        background-color: #991B1B;
+        color: #FFFFFF;
+        margin-right: 6px;
+    }}
+    .radar-pill-ndoa {{
+        font-weight: 900;
+        font-size: 14px;
+        padding: 3px 9px;
+        border-radius: 5px;
+        background-color: #B45309;
+        color: #FFFFFF;
+        margin-right: 6px;
+    }}
     .radar-empty {{
         text-align: center;
         padding: 20px 10px;
@@ -679,7 +698,7 @@ st.markdown(f"""
         font-size: 17px;
         font-weight: 900;
     }}
-    /* TABELA APONTAMENTOS TV */
+    /* TABELAS TV */
     .apont-table {{
         width: 100%;
         border-collapse: collapse;
@@ -710,6 +729,11 @@ st.markdown(f"""
     }}
     .apont-table tr:nth-child(odd) td {{
         background-color: #030A26;
+    }}
+    .sup-row-atraso td {{
+        background-color: #991B1B !important;
+        color: #FFFFFF !important;
+        font-weight: 800;
     }}
     .apont-prog-wrap {{
         width: 110px;
@@ -1101,7 +1125,7 @@ def carregar_apontamentos_com_cores():
 
         if tem_cor_a3 or qtd_x >= 10:
             gatilho = "A3"
-            status_acao = "Abrir A3"
+            status_acao = "A3 de resolução de problemas"
             prioridade = 1
         elif tem_cor_3w or qtd_x >= 5:
             gatilho = "3W"
@@ -2083,17 +2107,20 @@ elif pagina == "Laboratório":
         st.error(f"Erro ao carregar a aba OS: {e}")
 
 # ==========================================
-# PÁGINA 3: SUPORTE TÉCNICO (CLIQUE ESTÁVEL NA REGIÃO + VERMELHO EM PROCESSO DOA ATRASADO)
+# PÁGINA 3: SUPORTE TÉCNICO (6 CARDS + PLANILHA COMPLETA POR TECLADO)
 # ==========================================
 elif pagina == "Suporte Técnico":
     for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc", "sup_filtro_doa"]:
         if key not in st.session_state:
             st.session_state[key] = None
+    if "sup_pagina_idx" not in st.session_state:
+        st.session_state["sup_pagina_idx"] = 0
 
     def limpar_filtros_sup():
         for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc", "sup_filtro_doa"]:
             st.session_state[key] = None
-        for ck in ["sup_ch_regiao", "sup_ch_status", "sup_ch_acao", "sup_ch_retorno", "tabela_reclamacoes_interativa"]:
+        st.session_state["sup_pagina_idx"] = 0
+        for ck in ["sup_ch_regiao", "sup_ch_status", "sup_ch_acao", "sup_ch_retorno"]:
             st.session_state.pop(f"_last_val_{ck}", None)
 
     try:
@@ -2156,7 +2183,7 @@ elif pagina == "Suporte Técnico":
         with bar_s3:
             apenas_doa = st.toggle("🎯 Apenas DOA", value=False)
         with bar_s4:
-            apenas_fora_prazo_sup = st.toggle("🚨 DOA fora prazo", value=False)
+            apenas_fora_prazo_sup = st.toggle("🚨 Fora do prazo", value=False)
         with bar_s5:
             filtros_sup_ativos = [v for v in [
                 st.session_state["sup_filtro_status"], st.session_state["sup_filtro_acao"],
@@ -2216,10 +2243,14 @@ elif pagina == "Suporte Técnico":
                 d_lim = dt_limite_s.loc[idx]
                 if not concluido and pd.notna(d_lim) and hoje > d_lim:
                     return "atraso_nao_doa_aberto"
+                if concluido and pd.notna(d_lim) and pd.notna(dt_fim_s.loc[idx]) and dt_fim_s.loc[idx] > d_lim:
+                    return "atraso_concluido"
                 return "normal"
 
         df_rec["_prazo_status"] = [avaliar_prazo_rc(i) for i in df_rec.index]
-        df_rec["_fora_prazo"] = df_rec["_prazo_status"] == "atraso_doa_aberto"
+        # Qualquer RC em processo fora do prazo (DOA acima meta regional OU Não DOA acima data limite)
+        df_rec["_fora_prazo_aberto"] = df_rec["_prazo_status"].isin(["atraso_doa_aberto", "atraso_nao_doa_aberto"])
+        df_rec["_fora_prazo_qualquer"] = df_rec["_prazo_status"].isin(["atraso_doa_aberto", "atraso_nao_doa_aberto", "atraso_concluido"])
 
         if busca_sup.strip():
             termo_s = normalizar_texto_sem_acento(busca_sup)
@@ -2241,7 +2272,7 @@ elif pagina == "Suporte Técnico":
             df_rec = df_rec[df_rec[col_doa].apply(normalizar_texto_sem_acento) == "SIM"]
 
         if apenas_fora_prazo_sup:
-            df_rec = df_rec[df_rec["_fora_prazo"]]
+            df_rec = df_rec[df_rec["_fora_prazo_qualquer"]]
 
         def filtrar_sup_exceto(excluir_chave=None):
             df_t = df_rec.copy()
@@ -2270,59 +2301,94 @@ elif pagina == "Suporte Técnico":
             qtd_concluidos = 0
             qtd_execucao = total_rcs
 
+        qtd_exec_fora_prazo = int(df_sup_filtrado["_fora_prazo_aberto"].sum())
+        qtd_conc_fora_prazo = int((df_sup_filtrado["_prazo_status"] == "atraso_concluido").sum())
+
+        # TMR Geral DOA + TMR por Região e Meta no Card 4
+        regioes_card4_html = ""
         if col_doa:
             df_doa_only = df_sup_filtrado[df_sup_filtrado[col_doa].apply(normalizar_texto_sem_acento) == "SIM"].copy()
             qtd_doa = len(df_doa_only)
             tmr_doa_val = df_doa_only["Dias Resolução"].dropna().mean()
             tmr_doa_str = f"{tmr_doa_val:.1f}".replace(".", ",") + "d" if pd.notna(tmr_doa_val) else "-"
+
+            if col_regiao_r and len(df_doa_only) > 0:
+                df_doa_reg = df_doa_only[df_doa_only[col_regiao_r].notna() & df_doa_only["Dias Resolução"].notna()].copy()
+                df_doa_reg["_reg_limpa"] = df_doa_reg[col_regiao_r].astype(str).str.strip()
+                df_doa_reg = df_doa_reg[df_doa_reg["_reg_limpa"] != ""]
+                if len(df_doa_reg) > 0:
+                    medias_reg = df_doa_reg.groupby("_reg_limpa")["Dias Resolução"].mean().sort_values(ascending=False)
+                    itens_reg = []
+                    for reg_nome, media_r in medias_reg.items():
+                        meta_r = obter_meta_regiao_doa(reg_nome)
+                        media_fmt = f"{media_r:.1f}".replace(".", ",") + "d"
+                        if meta_r is not None:
+                            acima = media_r > meta_r
+                            cor_r = ("#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626") if acima else ("#4ADE80" if st.session_state["tema_escuro"] else "#15803D")
+                            meta_txt = f" <span style='opacity:0.85; font-size:14px;'>(meta {meta_r}d)</span>"
+                        else:
+                            cor_r = COR_KPI_VALOR
+                            meta_txt = ""
+                        itens_reg.append(
+                            f'<div class="tmr-regiao-item"><span>{html.escape(reg_nome)}{meta_txt}</span><b style="color:{cor_r};">{media_fmt}</b></div>'
+                        )
+                    regioes_card4_html = f'<div class="tmr-regiao-box">{"".join(itens_reg)}</div>'
         else:
             df_doa_only = pd.DataFrame()
             qtd_doa = 0
             tmr_doa_val = np.nan
             tmr_doa_str = "-"
 
-        qtd_atraso_doa_aberto = int((df_sup_filtrado["_prazo_status"] == "atraso_doa_aberto").sum())
-        qtd_atraso_concluido = int((df_sup_filtrado["_prazo_status"] == "atraso_concluido").sum())
-
         # ==========================================
-        # LINHA 1: 5 CARTÕES DE KPI LIMPOS E GRANDES
+        # LINHA 1: OS 5 CARDS SOLICITADOS (CARD 1 AO CARD 5)
         # ==========================================
         k1, k2, k3, k4, k5 = st.columns(5) if not is_mobile else (st.container(), st.container(), st.container(), st.container(), st.container())
+
+        # CARD 1: TOTAL DE RC E QUANTAS SÃO DOA
         with k1:
             st.markdown(f"""
                 <div class="kpi-card">
-                    <div class="kpi-title">TOTAL DE RCs</div>
+                    <div class="kpi-title">1. TOTAL DE RCs</div>
                     <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO};">{total_rcs}</div>
                     <div class="kpi-sub">Casos DOA: <b>{qtd_doa}</b></div>
                 </div>
             """, unsafe_allow_html=True)
+
+        # CARD 2: QUANTAS RC ESTÃO EM PROCESSO E QUANTAS FORA DO PRAZO
         with k2:
             cor_exec = "#F5B800" if st.session_state["tema_escuro"] else "#B45309"
             st.markdown(f"""
                 <div class="kpi-card">
-                    <div class="kpi-title">⏳ EM EXECUÇÃO</div>
+                    <div class="kpi-title">2. ⏳ EM PROCESSO</div>
                     <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_exec};">{qtd_execucao}</div>
-                    <div class="kpi-sub">🚨 DOA fora prazo: <b>{qtd_atraso_doa_aberto}</b></div>
+                    <div class="kpi-sub">🚨 Fora do prazo: <b>{qtd_exec_fora_prazo}</b></div>
                 </div>
             """, unsafe_allow_html=True)
+
+        # CARD 3: QUANTAS RC FINALIZADAS E QUANTAS FINALIZADAS FORA DO PRAZO
         with k3:
             cor_conc = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
             st.markdown(f"""
                 <div class="kpi-card">
-                    <div class="kpi-title">✅ FINALIZADOS</div>
+                    <div class="kpi-title">3. ✅ FINALIZADAS</div>
                     <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_conc};">{qtd_concluidos}</div>
-                    <div class="kpi-sub">⚠️ Acima meta (concl.): <b>{qtd_atraso_concluido}</b></div>
+                    <div class="kpi-sub">⚠️ Finalizadas fora prazo: <b>{qtd_conc_fora_prazo}</b></div>
                 </div>
             """, unsafe_allow_html=True)
+
+        # CARD 4: TMR GERAL E META + TMR POR REGIÃO E META POR REGIÃO
         with k4:
             cor_tmr_card = ("#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626") if (pd.notna(tmr_doa_val) and tmr_doa_val > 10) else COR_KPI_VALOR
             st.markdown(f"""
                 <div class="kpi-card">
-                    <div class="kpi-title">🎯 TMR DOA GERAL</div>
+                    <div class="kpi-title">4. 🎯 TMR DOA & REGIÕES</div>
                     <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_tmr_card};">{tmr_doa_str}</div>
-                    <div class="kpi-sub">Meta A3 dez/26: <b>10 dias</b></div>
+                    <div class="kpi-sub">Meta Geral dez/26: <b>10 dias</b></div>
+                    {regioes_card4_html}
                 </div>
             """, unsafe_allow_html=True)
+
+        # CARD 5: STATUS EMAILS DE PEÇAS (HOJE VS MÉDIA + RESPONDIDOS NO DIA ANTERIOR)
         with k5:
             try:
                 df_pecas = carregar_aba("PECAS")
@@ -2360,194 +2426,83 @@ elif pagina == "Suporte Técnico":
                             cor_val_p = "#15803D" if not st.session_state["tema_escuro"] else "#4ADE80"
                             badge_p = '<div class="teste-badge-ok">✅ Dentro da média</div>'
 
-                        extra_txt = []
+                        detalhes_p = []
                         if trat_p is not None:
-                            extra_txt.append(f"Ant: <b>{int(trat_p)}</b>")
+                            trat_fmt = f"{int(trat_p)}" if trat_p.is_integer() else f"{trat_p:.1f}".replace(".", ",")
+                            detalhes_p.append(f'<div class="tmr-regiao-item"><span>Respondidos dia ant.:</span><b>{trat_fmt}</b></div>')
                         if fora_p is not None:
-                            extra_txt.append(f"24h: <b>{int(fora_p)}</b>")
-                        linha_extra = f" • {' | '.join(extra_txt)}" if extra_txt else ""
+                            fora_fmt = f"{int(fora_p)}" if fora_p.is_integer() else f"{fora_p:.1f}".replace(".", ",")
+                            cor_fp = ("#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626") if fora_p > 0 else ("#4ADE80" if st.session_state["tema_escuro"] else "#15803D")
+                            detalhes_p.append(f'<div class="tmr-regiao-item"><span>Fora prazo (24h):</span><b style="color:{cor_fp};">{fora_fmt}</b></div>')
+
+                        extra_p_html = f'<div class="tmr-regiao-box">{"".join(detalhes_p)}</div>' if detalhes_p else ""
                         sub_dt_p = f" ({dt_p_txt})" if dt_p_txt else ""
 
                         st.markdown(f"""
                             <div class="kpi-card">
-                                <div class="kpi-title">📧 E-MAILS PEÇAS{sub_dt_p}</div>
+                                <div class="kpi-title">5. 📧 E-MAILS PEÇAS{sub_dt_p}</div>
                                 <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_val_p};">{resp_fmt}</div>
-                                <div class="kpi-sub">Média: <b>{media_p_fmt}</b>{linha_extra}</div>
+                                <div class="kpi-sub">A responder vs Média: <b>{media_p_fmt}</b></div>
                                 {badge_p}
+                                {extra_p_html}
                             </div>
                         """, unsafe_allow_html=True)
             except Exception as err_p:
                 st.warning(f"Aba 'PEÇAS': {err_p}")
 
         # ==========================================
-        # LINHA 2: GRÁFICO TMR DOA POR REGIÃO VS META + ATENÇÃO IMEDIATA
+        # LINHA 2: CARD 6 - RECLAMAÇÕES PARA ATENÇÃO IMEDIATA (DOA + NÃO DOA EM PROCESSO FORA DO PRAZO)
         # ==========================================
-        st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-        v_col1, v_col2 = st.columns([1.25, 1.0]) if not is_mobile else (st.container(), st.container())
+        st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+        st.markdown('<div class="section-title">6. 🚨 RECLAMAÇÕES PARA ATENÇÃO IMEDIATA (EM PROCESSO FORA DO PRAZO: DOA E NÃO DOA)</div>', unsafe_allow_html=True)
 
-        with v_col1:
-            st.markdown('<div class="section-title">🎯 TMR DOA POR REGIÃO vs. META REGIONAL (DIAS ÚTEIS)</div>', unsafe_allow_html=True)
-            if col_regiao_r:
-                df_g_reg = filtrar_sup_exceto("sup_filtro_regiao")
-                if col_doa:
-                    df_g_reg = df_g_reg[df_g_reg[col_doa].apply(normalizar_texto_sem_acento) == "SIM"]
-                df_g_reg = df_g_reg[df_g_reg[col_regiao_r].notna() & df_g_reg["Dias Resolução"].notna()].copy()
-                df_g_reg["_reg_limpa"] = df_g_reg[col_regiao_r].astype(str).str.strip()
-                df_g_reg = df_g_reg[df_g_reg["_reg_limpa"] != ""]
+        df_atencao_imediata = df_sup_filtrado[df_sup_filtrado["_fora_prazo_aberto"]].sort_values("Dias Resolução", ascending=False)
 
-                if len(df_g_reg) > 0:
-                    df_reg_stats = df_g_reg.groupby("_reg_limpa").agg(
-                        Media=("Dias Resolução", "mean"),
-                        Qtd=("Dias Resolução", "count")
-                    ).reset_index()
-                    df_reg_stats["Meta"] = df_reg_stats["_reg_limpa"].apply(lambda r: obter_meta_regiao_doa(r) or 10)
-                    df_reg_stats = df_reg_stats.sort_values("Media", ascending=True).reset_index(drop=True)
+        if len(df_atencao_imediata) == 0:
+            st.markdown(
+                '<div class="radar-col-card"><div class="radar-header-ok"><span>✅ NENHUMA RC EM PROCESSO FORA DO PRAZO</span><span>0</span></div>'
+                '<div class="radar-empty">Todas as reclamações DOA e Não DOA em processo estão dentro do prazo!</div></div>',
+                unsafe_allow_html=True
+            )
+        else:
+            itens_atencao_html = []
+            for _, r_al in df_atencao_imediata.iterrows():
+                rc_num = limpar_celula_texto(r_al[col_rc]) if col_rc else "-"
+                eh_doa_al = (normalizar_texto_sem_acento(r_al[col_doa]) == "SIM") if col_doa else False
+                pill_tipo = '<span class="radar-pill-doa">DOA</span>' if eh_doa_al else '<span class="radar-pill-ndoa">NÃO DOA</span>'
+                cli_nm = limpar_celula_texto(r_al[col_cliente_r]) if col_cliente_r else "-"
+                reg_nm = limpar_celula_texto(r_al[col_regiao_r]) if col_regiao_r else "-"
+                prod_nm = limpar_celula_texto(r_al[col_produto_r]) if col_produto_r else "-"
+                falha_nm = limpar_celula_texto(r_al[col_previa]) if col_previa else "-"
+                lim_nm = limpar_celula_texto(r_al[col_limite]) if col_limite else "-"
+                dias_v = limpar_celula_texto(r_al["Dias Resolução"])
 
-                    cores_reg_bar = []
-                    for _, rr in df_reg_stats.iterrows():
-                        if rr["_reg_limpa"] == st.session_state["sup_filtro_regiao"]:
-                            cores_reg_bar.append("#F5B800")
-                        elif rr["Media"] > rr["Meta"]:
-                            cores_reg_bar.append("#DC2626")
-                        else:
-                            cores_reg_bar.append("#16A34A")
-
-                    x_max_reg = max(df_reg_stats["Media"].max(), df_reg_stats["Meta"].max()) * 1.32
-
-                    fig_reg = go.Figure()
-                    fig_reg.add_trace(go.Bar(
-                        name="TMR Realizado",
-                        x=df_reg_stats["Media"],
-                        y=df_reg_stats["_reg_limpa"],
-                        orientation="h",
-                        marker_color=cores_reg_bar,
-                        text=[f"{m:.1f}d ({q} DOA)".replace(".", ",") for m, q in zip(df_reg_stats["Media"], df_reg_stats["Qtd"])],
-                        textposition="outside",
-                        cliponaxis=False,
-                        textfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold")
-                    ))
-                    fig_reg.add_trace(go.Scatter(
-                        name="Meta Regional",
-                        x=df_reg_stats["Meta"],
-                        y=df_reg_stats["_reg_limpa"],
-                        mode="markers+text",
-                        marker=dict(symbol="line-ns-open", size=26, line=dict(width=4, color="#F5B800")),
-                        text=[f"Meta {int(mt)}d" for mt in df_reg_stats["Meta"]],
-                        textposition="top center",
-                        textfont=dict(color=COR_HIST_META_TXT, size=14, weight="bold"),
-                        hoverinfo="skip"
-                    ))
-                    fig_reg.update_layout(
-                        height=280,
-                        margin=dict(l=10, r=45, t=35, b=15),
-                        xaxis=dict(visible=False, range=[0, x_max_reg]),
-                        yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")),
-                        plot_bgcolor=COR_PLOT_BG,
-                        paper_bgcolor=COR_PLOT_BG,
-                        legend=dict(
-                            orientation="h",
-                            yanchor="bottom", y=1.01,
-                            xanchor="center", x=0.5,
-                            font=dict(color=COR_TEXTO_GERAL, size=15, weight="bold")
-                        ),
-                        clickmode="event+select"
-                    )
-                    ev_reg = st.plotly_chart(fig_reg, use_container_width=True, on_select="rerun", key="sup_ch_regiao")
-                    processar_clique_grafico(ev_reg, "sup_ch_regiao", "sup_filtro_regiao", lambda p: p["y"], curve_filtro=0)
-                else:
-                    st.info("Sem dados de DOA por região para o filtro atual.")
-            else:
-                st.info("Coluna de região não encontrada.")
-
-        with v_col2:
-            st.markdown('<div class="section-title">🚨 ATENÇÃO IMEDIATA (EM PROCESSO • DOA • FORA PRAZO)</div>', unsafe_allow_html=True)
-            df_alertas_rc = df_sup_filtrado[df_sup_filtrado["_prazo_status"] == "atraso_doa_aberto"].sort_values("Dias Resolução", ascending=False)
-            if len(df_alertas_rc) == 0:
-                st.markdown(
-                    '<div class="radar-col-card"><div class="radar-header-ok"><span>✅ DOA EM PROCESSO NO PRAZO</span><span>0</span></div>'
-                    '<div class="radar-empty">Nenhuma RC DOA em processo fora do prazo!</div></div>',
-                    unsafe_allow_html=True
-                )
-            else:
-                itens_alerta_rc = []
-                for _, r_al in df_alertas_rc.head(4).iterrows():
-                    rc_num = limpar_celula_texto(r_al[col_rc]) if col_rc else "-"
-                    cli_nm = limpar_celula_texto(r_al[col_cliente_r]) if col_cliente_r else "-"
-                    reg_nm = limpar_celula_texto(r_al[col_regiao_r]) if col_regiao_r else ""
-                    dias_v = limpar_celula_texto(r_al["Dias Resolução"])
-                    st_v = limpar_celula_texto(r_al[col_status_r]) if col_status_r else ""
-                    itens_alerta_rc.append(
-                        f'<div class="radar-item radar-item-a3">'
-                        f'<div><span class="radar-num">RC {html.escape(rc_num)}</span> • {html.escape(cli_nm[:28])} <span style="opacity:0.8;">({html.escape(reg_nm)} • {html.escape(st_v)})</span></div>'
-                        f'<span class="radar-pill-qtd">{dias_v}d</span>'
-                        f'</div>'
-                    )
-                extra_mais = f'<div style="text-align:center; font-size:15px; font-weight:800; opacity:0.85;">+ {len(df_alertas_rc) - 4} outras RCs DOA em processo fora do prazo na tabela abaixo</div>' if len(df_alertas_rc) > 4 else ""
-                st.markdown(
-                    f'<div class="radar-col-card">'
-                    f'<div class="radar-header-a3"><span>🚨 DOA EM PROCESSO FORA PRAZO</span><span>{len(df_alertas_rc)}</span></div>'
-                    f'{"".join(itens_alerta_rc)}{extra_mais}'
-                    f'</div>',
-                    unsafe_allow_html=True
+                detalhe_prazo = (
+                    f"Meta DOA {reg_nm}: {obter_meta_regiao_doa(reg_nm)}d"
+                    if eh_doa_al else f"Limite: {lim_nm}"
                 )
 
-        # ==========================================
-        # LINHA 3: GRÁFICOS DE STATUS, AÇÃO E RETORNO
-        # ==========================================
-        g1, g2, g3 = st.columns(3) if not is_mobile else (st.container(), st.container(), st.container())
-        with g1:
-            st.markdown('<div class="section-title">STATUS DAS RECLAMAÇÕES</div>', unsafe_allow_html=True)
-            if col_status_r and col_status_r in df_rec.columns:
-                df_g = filtrar_sup_exceto("sup_filtro_status")
-                serie_limpa = df_g[col_status_r].dropna().astype(str).str.strip()
-                serie_limpa = serie_limpa[serie_limpa != ""]
-                cont = serie_limpa.value_counts().reset_index()
-                cont.columns = ["Categoria", "Quantidade"]
-                cont = cont.sort_values("Quantidade", ascending=True)
-                cores = [COR_BARRA_SELECIONADA if val == st.session_state["sup_filtro_status"] else COR_BARRA_PADRAO for val in cont["Categoria"]]
-                fig = px.bar(cont, x="Quantidade", y="Categoria", orientation="h", text="Quantidade")
-                fig.update_traces(marker_color=cores, textposition="outside", outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold"))
-                fig.update_layout(height=265, margin=dict(l=0, r=40, t=5, b=5), xaxis_visible=False, yaxis_title=None, yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")), plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select")
-                ev = st.plotly_chart(fig, use_container_width=True, on_select="rerun", key="sup_ch_status")
-                processar_clique_grafico(ev, "sup_ch_status", "sup_filtro_status", lambda p: p["y"])
+                itens_atencao_html.append(
+                    f'<div class="radar-item radar-item-a3">'
+                    f'<div>{pill_tipo}<span class="radar-num">RC {html.escape(rc_num)}</span> • <b>{html.escape(cli_nm)}</b> ({html.escape(reg_nm)})'
+                    f'<br><span style="font-size:16px; opacity:0.9;">📦 {html.escape(prod_nm[:55])} &nbsp;|&nbsp; ⚠️ {html.escape(falha_nm[:85])}</span></div>'
+                    f'<div style="text-align:right; white-space:nowrap;"><span class="radar-pill-qtd">{dias_v}d</span><br><span style="font-size:14px; font-weight:700;">{html.escape(detalhe_prazo)}</span></div>'
+                    f'</div>'
+                )
 
-        with g2:
-            st.markdown('<div class="section-title">AÇÃO TOMADA</div>', unsafe_allow_html=True)
-            if col_acao and col_acao in df_rec.columns:
-                df_g = filtrar_sup_exceto("sup_filtro_acao")
-                serie_limpa = df_g[col_acao].dropna().astype(str).str.strip()
-                serie_limpa = serie_limpa[serie_limpa != ""]
-                cont = serie_limpa.value_counts().reset_index()
-                cont.columns = ["Categoria", "Quantidade"]
-                cont = cont.sort_values("Quantidade", ascending=True)
-                cores = [COR_BARRA_SELECIONADA if val == st.session_state["sup_filtro_acao"] else COR_CUSTO_BARRA for val in cont["Categoria"]]
-                fig = px.bar(cont, x="Quantidade", y="Categoria", orientation="h", text="Quantidade")
-                fig.update_traces(marker_color=cores, textposition="outside", outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold"))
-                fig.update_layout(height=265, margin=dict(l=0, r=40, t=5, b=5), xaxis_visible=False, yaxis_title=None, yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")), plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select")
-                ev = st.plotly_chart(fig, use_container_width=True, on_select="rerun", key="sup_ch_acao")
-                processar_clique_grafico(ev, "sup_ch_acao", "sup_filtro_acao", lambda p: p["y"])
-
-        with g3:
-            st.markdown('<div class="section-title">RETORNO DO PRODUTO</div>', unsafe_allow_html=True)
-            if col_retorno and col_retorno in df_rec.columns:
-                df_g = filtrar_sup_exceto("sup_filtro_retorno")
-                serie_limpa = df_g[col_retorno].dropna().astype(str).str.strip()
-                serie_limpa = serie_limpa[serie_limpa != ""]
-                cont = serie_limpa.value_counts().reset_index()
-                cont.columns = ["Categoria", "Quantidade"]
-                cont = cont.sort_values("Quantidade", ascending=True)
-                cores = [COR_BARRA_SELECIONADA if val == st.session_state["sup_filtro_retorno"] else "#0284C7" for val in cont["Categoria"]]
-                fig = px.bar(cont, x="Quantidade", y="Categoria", orientation="h", text="Quantidade")
-                fig.update_traces(marker_color=cores, textposition="outside", outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold"))
-                fig.update_layout(height=265, margin=dict(l=0, r=40, t=5, b=5), xaxis_visible=False, yaxis_title=None, yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")), plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select")
-                ev = st.plotly_chart(fig, use_container_width=True, on_select="rerun", key="sup_ch_retorno")
-                processar_clique_grafico(ev, "sup_ch_retorno", "sup_filtro_retorno", lambda p: p["y"])
+            st.markdown(
+                f'<div class="radar-col-card">'
+                f'<div class="radar-header-a3"><span>🚨 ATENÇÃO IMEDIATA — RECLAMAÇÕES EM PROCESSO FORA DO PRAZO</span><span>{len(df_atencao_imediata)}</span></div>'
+                f'{"".join(itens_atencao_html)}'
+                f'</div>',
+                unsafe_allow_html=True
+            )
 
         # ==========================================
-        # LINHA 4: TABELA INTERATIVA (VERMELHO = EM PROCESSO + DOA + FORA DO PRAZO)
+        # LINHA 3: PLANILHA COMPLETA COM NAVEGAÇÃO POR TECLADO (SEM NECESSIDADE DE MOUSE)
         # ==========================================
-        st.markdown(f"<hr style='margin: 8px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-        st.markdown('<div class="section-title">DETALHAMENTO DAS RECLAMAÇÕES (VERMELHO = EM PROCESSO + DOA + FORA DO PRAZO)</div>', unsafe_allow_html=True)
+        st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+        st.markdown('<div class="section-title">PLANILHA COMPLETA DE RECLAMAÇÕES (NAVEGAÇÃO POR TECLADO: TAB + ENTER / SETAS)</div>', unsafe_allow_html=True)
 
         hc1, hc2, hc3, hc4, hc5 = st.columns(5) if not is_mobile else (st.container(), st.container(), st.container(), st.container(), st.container())
 
@@ -2559,6 +2514,7 @@ elif pagina == "Suporte Técnico":
                 novo_st = None if sel_st == "STATUS: Todos" else sel_st
                 if novo_st != st.session_state["sup_filtro_status"]:
                     st.session_state["sup_filtro_status"] = novo_st
+                    st.session_state["sup_pagina_idx"] = 0
                     st.rerun()
 
         with hc2:
@@ -2569,6 +2525,7 @@ elif pagina == "Suporte Técnico":
                 novo_reg = None if sel_reg == "REGIÃO: Todas" else sel_reg
                 if novo_reg != st.session_state["sup_filtro_regiao"]:
                     st.session_state["sup_filtro_regiao"] = novo_reg
+                    st.session_state["sup_pagina_idx"] = 0
                     st.rerun()
 
         with hc3:
@@ -2579,6 +2536,7 @@ elif pagina == "Suporte Técnico":
                 novo_doa = None if sel_doa == "DOA?: Todos" else sel_doa
                 if novo_doa != st.session_state["sup_filtro_doa"]:
                     st.session_state["sup_filtro_doa"] = novo_doa
+                    st.session_state["sup_pagina_idx"] = 0
                     st.rerun()
 
         with hc4:
@@ -2589,6 +2547,7 @@ elif pagina == "Suporte Técnico":
                 novo_ac = None if sel_ac == "AÇÃO: Todas" else sel_ac
                 if novo_ac != st.session_state["sup_filtro_acao"]:
                     st.session_state["sup_filtro_acao"] = novo_ac
+                    st.session_state["sup_pagina_idx"] = 0
                     st.rerun()
 
         with hc5:
@@ -2599,88 +2558,112 @@ elif pagina == "Suporte Técnico":
                 novo_ret = None if sel_ret == "RETORNO: Todos" else sel_ret
                 if novo_ret != st.session_state["sup_filtro_retorno"]:
                     st.session_state["sup_filtro_retorno"] = novo_ret
+                    st.session_state["sup_pagina_idx"] = 0
                     st.rerun()
 
-        df_tab_sup = df_sup_filtrado.copy()
-        df_tab_sup["Status Prazo"] = df_tab_sup["_prazo_status"].map({
-            "atraso_doa_aberto": "🚨 DOA fora prazo",
-            "atraso_nao_doa_aberto": "⚠️ Fora prazo (Não DOA)",
-            "atraso_concluido": "⚠️ Acima meta (concl.)",
-            "ok": "✅ No prazo",
-            "normal": "✅ No prazo",
-        }).fillna("✅ No prazo")
+        sup_por_pag = 8
+        total_sup_linhas = len(df_sup_filtrado)
+        total_pags_sup = max(1, (total_sup_linhas + sup_por_pag - 1) // sup_por_pag)
+        if st.session_state["sup_pagina_idx"] >= total_pags_sup:
+            st.session_state["sup_pagina_idx"] = 0
 
-        ordem_sup = [
-            col_rc,
-            col_emissao_r,
-            col_doa,
-            col_status_r,
-            "Dias Resolução",
-            "Status Prazo",
-            col_limite,
-            col_finalizacao,
-            col_acao,
-            col_retorno,
-            col_cliente_r,
-            col_regiao_r,
-            col_produto_r,
-            col_previa,
-            col_nf,
-        ]
-        cols_sup_principais = [c for c in ordem_sup if c and c in df_tab_sup.columns]
-        if is_mobile:
-            cols_sup_exibir = cols_sup_principais[:9]
-        else:
-            cols_sup_restantes = [
-                c for c in df_tab_sup.columns
-                if not str(c).startswith("_") and c not in cols_sup_principais and c != col_total_dias
-            ]
-            cols_sup_exibir = cols_sup_principais + cols_sup_restantes
+        sp_c1, sp_c2, sp_c3 = st.columns([1.0, 1.4, 1.0])
+        with sp_c1:
+            if st.button("⬆ RCs ANTERIORES (SUBIR)", key="btn_sup_prev", disabled=(st.session_state["sup_pagina_idx"] == 0), use_container_width=True):
+                st.session_state["sup_pagina_idx"] = max(0, st.session_state["sup_pagina_idx"] - 1)
+                st.rerun()
+        with sp_c2:
+            ini_s = st.session_state["sup_pagina_idx"] * sup_por_pag
+            fim_s = min(ini_s + sup_por_pag, total_sup_linhas)
+            st.markdown(
+                f'<div class="page-indicator-box">📄 Exibindo RCs {ini_s + 1 if total_sup_linhas > 0 else 0} a {fim_s} de {total_sup_linhas} &nbsp;(Página {st.session_state["sup_pagina_idx"] + 1}/{total_pags_sup})</div>',
+                unsafe_allow_html=True
+            )
+        with sp_c3:
+            if st.button("⬇ PRÓXIMAS RCs (DESCER)", key="btn_sup_next", disabled=(st.session_state["sup_pagina_idx"] >= total_pags_sup - 1), use_container_width=True):
+                st.session_state["sup_pagina_idx"] = min(total_pags_sup - 1, st.session_state["sup_pagina_idx"] + 1)
+                st.rerun()
 
-        cols_unicas_sup = []
-        vistos_sup = set()
-        for c in cols_sup_exibir:
-            if c not in vistos_sup:
-                cols_unicas_sup.append(c)
-                vistos_sup.add(c)
+        df_sup_pag = df_sup_filtrado.iloc[ini_s:fim_s]
 
-        df_sup_exibir = df_tab_sup[cols_unicas_sup].copy().reset_index(drop=True)
-        df_sup_exibir = df_sup_exibir.map(limpar_celula_texto)
-        prazos_sup_idx = df_tab_sup["_prazo_status"].reset_index(drop=True)
+        linhas_sup_html = []
+        for _, row_s in df_sup_pag.iterrows():
+            rc_t = html.escape(limpar_celula_texto(row_s[col_rc])) if col_rc else "-"
+            em_t = html.escape(limpar_celula_texto(row_s[col_emissao_r])) if col_emissao_r else "-"
+            doa_t = html.escape(limpar_celula_texto(row_s[col_doa])) if col_doa else "-"
+            st_t = html.escape(limpar_celula_texto(row_s[col_status_r])) if col_status_r else "-"
+            dias_t = limpar_celula_texto(row_s["Dias Resolução"])
+            dias_fmt = f"{dias_t}d" if dias_t else "-"
+            lim_t = html.escape(limpar_celula_texto(row_s[col_limite])) if col_limite else "-"
+            fim_t = html.escape(limpar_celula_texto(row_s[col_finalizacao])) if col_finalizacao else "-"
+            acao_t = html.escape(limpar_celula_texto(row_s[col_acao])) if col_acao else "-"
+            ret_t = html.escape(limpar_celula_texto(row_s[col_retorno])) if col_retorno else "-"
+            cli_t = html.escape(limpar_celula_texto(row_s[col_cliente_r])) if col_cliente_r else "-"
+            reg_t = html.escape(limpar_celula_texto(row_s[col_regiao_r])) if col_regiao_r else "-"
+            prod_t = html.escape(limpar_celula_texto(row_s[col_produto_r])) if col_produto_r else "-"
+            falha_t = html.escape(limpar_celula_texto(row_s[col_previa])) if col_previa else "-"
+            nf_t = html.escape(limpar_celula_texto(row_s[col_nf])) if col_nf else "-"
 
-        def estilizar_linhas_sup(row):
-            p_st = prazos_sup_idx.loc[row.name]
+            p_st = row_s["_prazo_status"]
             if p_st == "atraso_doa_aberto":
-                return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold; font-size: 17px;"] * len(row)
-            bg_linha = "#030A26" if row.name % 2 == 0 else "#0A153A"
-            return [f"background-color: {bg_linha}; color: #FFFFFF; font-size: 17px;"] * len(row)
+                badge_p_sup = '<span class="w3-badge-atr">🚨 DOA fora prazo</span>'
+                classe_tr_sup = ' class="sup-row-atraso"'
+            elif p_st == "atraso_nao_doa_aberto":
+                badge_p_sup = '<span class="w3-badge-atr">🚨 Fora prazo</span>'
+                classe_tr_sup = ' class="sup-row-atraso"'
+            elif p_st == "atraso_concluido":
+                badge_p_sup = '<span class="w3-badge-and">⚠️ Concl. fora prazo</span>'
+                classe_tr_sup = ""
+            else:
+                badge_p_sup = '<span class="w3-badge-conc">✅ No prazo</span>'
+                classe_tr_sup = ""
 
-        styler_sup = (
-            df_sup_exibir.style
-            .apply(estilizar_linhas_sup, axis=1)
-            .set_table_styles([
-                {"selector": "th", "props": [("background-color", "#030A26"), ("color", "#F5B800"), ("font-weight", "bold"), ("font-size", "17px")]}
-            ])
-        )
+            doa_pill = f'<span class="w3-area-pill">{doa_t}</span>' if doa_t.upper() == "SIM" else doa_t
 
-        ev_tab_sup = st.dataframe(
-            styler_sup,
-            height=420,
-            use_container_width=True,
-            hide_index=True,
-            on_select="rerun",
-            selection_mode="single-row",
-            key="tabela_reclamacoes_interativa"
+            linhas_sup_html.append(
+                f'<tr{classe_tr_sup}>'
+                f'<td style="text-align:center; color:#F5B800; font-weight:900; white-space:nowrap;">{rc_t}</td>'
+                f'<td style="text-align:center; white-space:nowrap;">{em_t}</td>'
+                f'<td style="text-align:center;">{doa_pill}</td>'
+                f'<td style="text-align:center; white-space:nowrap;">{st_t}</td>'
+                f'<td style="text-align:center; font-weight:900; font-size:20px;">{dias_fmt}</td>'
+                f'<td style="text-align:center;">{badge_p_sup}</td>'
+                f'<td style="text-align:center; white-space:nowrap;">{lim_t}</td>'
+                f'<td style="text-align:center; white-space:nowrap;">{fim_t}</td>'
+                f'<td style="min-width:170px;">{acao_t}</td>'
+                f'<td style="text-align:center;">{ret_t}</td>'
+                f'<td style="min-width:190px; font-weight:700;">{cli_t}</td>'
+                f'<td style="text-align:center; white-space:nowrap;">{reg_t}</td>'
+                f'<td style="min-width:190px;">{prod_t}</td>'
+                f'<td style="min-width:240px;">{falha_t}</td>'
+                f'<td style="text-align:center; white-space:nowrap;">{nf_t}</td>'
+                f'</tr>'
+            )
+
+        tabela_sup_html = (
+            f'<div class="matriz-wrapper" tabindex="0">'
+            f'<table class="matriz-table">'
+            f'<thead><tr>'
+            f'<th style="text-align:center;">RC</th>'
+            f'<th style="text-align:center;">DIRECIONADO EM</th>'
+            f'<th style="text-align:center;">DOA?</th>'
+            f'<th style="text-align:center;">STATUS</th>'
+            f'<th style="text-align:center;">DIAS ÚTEIS</th>'
+            f'<th style="text-align:center;">PRAZO</th>'
+            f'<th style="text-align:center;">DATA LIMITE</th>'
+            f'<th style="text-align:center;">FINALIZAÇÃO</th>'
+            f'<th>AÇÃO</th>'
+            f'<th style="text-align:center;">RETORNO</th>'
+            f'<th>CLIENTE</th>'
+            f'<th style="text-align:center;">REGIÃO</th>'
+            f'<th>PRODUTO</th>'
+            f'<th>PRÉVIA DA FALHA</th>'
+            f'<th style="text-align:center;">NF</th>'
+            f'</tr></thead>'
+            f'<tbody>{"".join(linhas_sup_html)}</tbody>'
+            f'</table></div>'
         )
-        if ev_tab_sup and col_rc:
-            rows_sel_s = ev_tab_sup.selection.rows
-            sig_tab_s = str(rows_sel_s[0]) if rows_sel_s else None
-            if sig_tab_s != st.session_state.get("_last_val_tabela_reclamacoes_interativa"):
-                st.session_state["_last_val_tabela_reclamacoes_interativa"] = sig_tab_s
-                if sig_tab_s is not None:
-                    rc_clicada = str(df_sup_exibir.loc[rows_sel_s[0], col_rc]).strip()
-                    st.session_state["sup_filtro_rc"] = None if st.session_state["sup_filtro_rc"] == rc_clicada else rc_clicada
-                    st.rerun()
+        st.markdown(tabela_sup_html, unsafe_allow_html=True)
 
     except Exception as e:
         st.error(f"Erro ao carregar a aba RECLAMAÇÕES: {e}")
@@ -2891,7 +2874,7 @@ elif pagina == "Custos":
         st.error(f"Erro ao carregar a aba 2 - CUSTOS: {e}")
 
 # ==========================================
-# PÁGINA 5: APONTAMENTOS (4 CARDS NO RADAR INCLUINDO EM ACOMPANHAMENTO)
+# PÁGINA 5: APONTAMENTOS (CARD "A3 DE RESOLUÇÃO DE PROBLEMAS")
 # ==========================================
 elif pagina == "Apontamentos":
     if "apont_pagina_idx" not in st.session_state:
@@ -2908,7 +2891,7 @@ elif pagina == "Apontamentos":
             total_itens_ap = len(df_ap)
             qtd_3w_aberto_ap = int((df_ap["StatusAcao"] == "3W ABERTO").sum())
             qtd_abrir_3w_ap = int((df_ap["StatusAcao"] == "Abrir 3W").sum())
-            qtd_abrir_a3_ap = int((df_ap["StatusAcao"] == "Abrir A3").sum())
+            qtd_abrir_a3_ap = int((df_ap["StatusAcao"] == "A3 de resolução de problemas").sum())
 
             ak1, ak2, ak3, ak4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
             with ak1:
@@ -2923,7 +2906,7 @@ elif pagina == "Apontamentos":
                 cor_a3 = "#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626"
                 st.markdown(f"""
                     <div class="kpi-card">
-                        <div class="kpi-title">🔴 ABRIR A3 (CRÍTICO)</div>
+                        <div class="kpi-title">🔴 A3 DE RESOLUÇÃO DE PROBLEMAS</div>
                         <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_a3};">{qtd_abrir_a3_ap}</div>
                         <div class="kpi-sub">Gatilho: <b>≥ 10 ocorrências</b></div>
                     </div>
@@ -2948,11 +2931,11 @@ elif pagina == "Apontamentos":
                 """, unsafe_allow_html=True)
 
             # ==========================================
-            # PAINEL DE RADAR (4 CARDS: ABRIR A3, ABRIR 3W, 3W ABERTO E EM ACOMPANHAMENTO)
+            # PAINEL DE RADAR (4 CARDS)
             # ==========================================
             st.markdown('<div class="section-title">RADAR DE SITUAÇÕES E AÇÕES</div>', unsafe_allow_html=True)
 
-            df_a3_lista = df_ap[df_ap["StatusAcao"] == "Abrir A3"].sort_values(["Qtd", "Item"], ascending=[False, True])
+            df_a3_lista = df_ap[df_ap["StatusAcao"] == "A3 de resolução de problemas"].sort_values(["Qtd", "Item"], ascending=[False, True])
             df_abrir_3w_lista = df_ap[df_ap["StatusAcao"] == "Abrir 3W"].sort_values(["Qtd", "Item"], ascending=[False, True])
             df_3w_aberto_lista = df_ap[df_ap["StatusAcao"] == "3W ABERTO"].sort_values(["Qtd", "Item"], ascending=[False, True])
             df_acomp_lista = df_ap[df_ap["StatusAcao"] == "em acompanhamento"].sort_values(["Qtd", "Item"], ascending=[False, True])
@@ -2970,12 +2953,11 @@ elif pagina == "Apontamentos":
                     )
                 return "".join(blocos)
 
-            # Grade 2x2 no desktop para manter fontes grandes e leitura limpa na TV
             r_top1, r_top2 = st.columns(2) if not is_mobile else (st.container(), st.container())
             with r_top1:
                 st.markdown(
                     f'<div class="radar-col-card">'
-                    f'<div class="radar-header-a3"><span>🔴 ABRIR A3</span><span>{len(df_a3_lista)}</span></div>'
+                    f'<div class="radar-header-a3"><span>🔴 A3 DE RESOLUÇÃO DE PROBLEMAS</span><span>{len(df_a3_lista)}</span></div>'
                     f'{montar_lista_radar(df_a3_lista, "radar-item-a3", "✅ Nenhum desvio em nível A3")}'
                     f'</div>',
                     unsafe_allow_html=True
@@ -3010,7 +2992,7 @@ elif pagina == "Apontamentos":
             st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
             st.markdown('<div class="section-title">MATRIZ DE APONTAMENTOS DIÁRIOS (NAVEGAÇÃO POR TECLADO: TAB + ENTER / SETAS)</div>', unsafe_allow_html=True)
 
-            ap_b1, ap_b2, ap_b3, ap_b4 = st.columns([1.3, 1.0, 0.9, 1.0])
+            ap_b1, ap_b2, ap_b3, ap_b4 = st.columns([1.3, 1.15, 0.9, 0.95])
             with ap_b1:
                 busca_ap = st.text_input(
                     "Buscar desvio",
@@ -3022,8 +3004,8 @@ elif pagina == "Apontamentos":
                     "Filtro gatilho",
                     options=[
                         "Todos os apontamentos",
-                        "Pendentes de Ação (Abrir 3W / Abrir A3)",
-                        "Abrir A3",
+                        "Pendentes de Ação (Abrir 3W / A3)",
+                        "A3 de resolução de problemas",
                         "Abrir 3W",
                         "3W ABERTO",
                         "em acompanhamento",
@@ -3053,8 +3035,8 @@ elif pagina == "Apontamentos":
                     df_ap_filt["Descrição"].apply(lambda t: termo_norm in normalizar_texto_sem_acento(t))
                 ]
 
-            if filtro_gatilho == "Pendentes de Ação (Abrir 3W / Abrir A3)":
-                df_ap_filt = df_ap_filt[df_ap_filt["StatusAcao"].isin(["Abrir 3W", "Abrir A3"])]
+            if filtro_gatilho == "Pendentes de Ação (Abrir 3W / A3)":
+                df_ap_filt = df_ap_filt[df_ap_filt["StatusAcao"].isin(["Abrir 3W", "A3 de resolução de problemas"])]
             elif filtro_gatilho != "Todos os apontamentos":
                 df_ap_filt = df_ap_filt[df_ap_filt["StatusAcao"] == filtro_gatilho]
 
@@ -3112,8 +3094,8 @@ elif pagina == "Apontamentos":
                 st_acao = row_ap["StatusAcao"]
                 qtd_val = row_ap["Qtd"]
 
-                if st_acao == "Abrir A3":
-                    badge_g = '<span class="apont-badge-a3">🔴 Abrir A3</span>'
+                if st_acao == "A3 de resolução de problemas":
+                    badge_g = '<span class="apont-badge-a3">🔴 A3 de resolução de problemas</span>'
                     cor_prog = "#DC2626"
                 elif st_acao == "3W ABERTO":
                     badge_g = '<span class="apont-badge-3w-aberto">🟢 3W ABERTO</span>'
@@ -3147,7 +3129,7 @@ elif pagina == "Apontamentos":
                 linha_tr = (
                     f'<tr>'
                     f'<td style="text-align:center; color:#F5B800; font-weight:900; min-width:56px;">{row_ap["Item"]}</td>'
-                    f'<td style="min-width:360px; font-weight:700;">{html.escape(row_ap["Descrição"])}</td>'
+                    f'<td style="min-width:340px; font-weight:700;">{html.escape(row_ap["Descrição"])}</td>'
                     f'<td style="text-align:center; font-weight:900; font-size:21px;">{qtd_val}</td>'
                     f'<td style="text-align:center;">{barra_html}</td>'
                     f'<td style="text-align:center; white-space:nowrap;">{badge_g}</td>'
@@ -3161,10 +3143,10 @@ elif pagina == "Apontamentos":
                 f'<table class="apont-table">'
                 f'<thead><tr>'
                 f'<th style="min-width:56px;">Item</th>'
-                f'<th style="text-align:left; min-width:360px;">Descrição do Desvio</th>'
+                f'<th style="text-align:left; min-width:340px;">Descrição do Desvio</th>'
                 f'<th style="min-width:75px;">Total</th>'
                 f'<th style="min-width:125px;">Meta (10)</th>'
-                f'<th style="min-width:190px;">Status / Ação</th>'
+                f'<th style="min-width:240px;">Status / Ação</th>'
                 f'{"".join(ths_dias)}'
                 f'</tr></thead>'
                 f'<tbody>{"".join(linhas_ap_html)}</tbody>'
@@ -3176,7 +3158,7 @@ elif pagina == "Apontamentos":
         st.error(f"Erro ao carregar a aba APONTAMENTOS: {e}")
 
 # ==========================================
-# PÁGINA 6: 3W
+# PÁGINA 6: 3W (COM CARDS DE RADAR POR STATUS IGUAL APONTAMENTOS)
 # ==========================================
 elif pagina == "3W":
     for key in ["w3_filtro_area", "w3_filtro_resp"]:
@@ -3300,12 +3282,12 @@ elif pagina == "3W":
                 </div>
             """, unsafe_allow_html=True)
         with wk2:
-            cor_w3_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
+            cor_w3_atr = "#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626"
             st.markdown(f"""
                 <div class="kpi-card">
-                    <div class="kpi-title">✅ CONCLUÍDOS</div>
-                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_w3_ok};">{qtd_conc_w3}</div>
-                    <div class="kpi-sub">Ações finalizadas</div>
+                    <div class="kpi-title">🚨 EM ATRASO</div>
+                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_w3_atr};">{qtd_atr_w3}</div>
+                    <div class="kpi-sub">Prazo fim vencido</div>
                 </div>
             """, unsafe_allow_html=True)
         with wk3:
@@ -3318,15 +3300,69 @@ elif pagina == "3W":
                 </div>
             """, unsafe_allow_html=True)
         with wk4:
-            cor_w3_atr = "#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626"
+            cor_w3_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
             st.markdown(f"""
                 <div class="kpi-card">
-                    <div class="kpi-title">🚨 EM ATRASO</div>
-                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_w3_atr};">{qtd_atr_w3}</div>
-                    <div class="kpi-sub">Prazo fim vencido</div>
+                    <div class="kpi-title">✅ CONCLUÍDOS</div>
+                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_w3_ok};">{qtd_conc_w3}</div>
+                    <div class="kpi-sub">Ações finalizadas</div>
                 </div>
             """, unsafe_allow_html=True)
 
+        # ==========================================
+        # RADAR DE PLANOS 3W POR STATUS (IGUAL PÁGINA APONTAMENTOS)
+        # ==========================================
+        st.markdown('<div class="section-title">RADAR DOS PLANOS 3W POR STATUS</div>', unsafe_allow_html=True)
+
+        df_w3_atr_lista = df_w3_filt[df_w3_filt["_estado_w3"] == "Em Atraso"]
+        df_w3_and_lista = df_w3_filt[df_w3_filt["_estado_w3"] == "Em Andamento"]
+        df_w3_conc_lista = df_w3_filt[df_w3_filt["_estado_w3"] == "Concluído"]
+
+        def montar_lista_radar_w3(df_sub, classe_item, msg_vazio):
+            if len(df_sub) == 0:
+                return f'<div class="radar-empty">{msg_vazio}</div>'
+            blocos = []
+            for idx_w, r_w in df_sub.iterrows():
+                prob_w = limpar_celula_texto(r_w[col_prob]) if col_prob else "-"
+                area_w = limpar_celula_texto(r_w[col_area]) if col_area else "-"
+                resp_w = limpar_celula_texto(r_w[col_resp]) if col_resp else "-"
+                fim_w = limpar_celula_texto(r_w[col_fim]) if col_fim else "-"
+                blocos.append(
+                    f'<div class="radar-item {classe_item}">'
+                    f'<div><span class="radar-num">#{idx_w + 1}</span> {html.escape(prob_w)}'
+                    f'<br><span style="font-size:15.5px; opacity:0.85;">🏢 {html.escape(area_w)} &nbsp;•&nbsp; 👤 {html.escape(resp_w)}</span></div>'
+                    f'<span class="radar-pill-qtd">Fim: {html.escape(fim_w)}</span>'
+                    f'</div>'
+                )
+            return "".join(blocos)
+
+        wc_r1, wc_r2, wc_r3 = st.columns(3) if not is_mobile else (st.container(), st.container(), st.container())
+        with wc_r1:
+            st.markdown(
+                f'<div class="radar-col-card">'
+                f'<div class="radar-header-a3"><span>🚨 EM ATRASO</span><span>{len(df_w3_atr_lista)}</span></div>'
+                f'{montar_lista_radar_w3(df_w3_atr_lista, "radar-item-a3", "✅ Nenhum plano 3W em atraso")}'
+                f'</div>',
+                unsafe_allow_html=True
+            )
+        with wc_r2:
+            st.markdown(
+                f'<div class="radar-col-card">'
+                f'<div class="radar-header-3w"><span>⏳ EM ANDAMENTO</span><span>{len(df_w3_and_lista)}</span></div>'
+                f'{montar_lista_radar_w3(df_w3_and_lista, "radar-item-3w", "Nenhum plano em andamento")}'
+                f'</div>',
+                unsafe_allow_html=True
+            )
+        with wc_r3:
+            st.markdown(
+                f'<div class="radar-col-card">'
+                f'<div class="radar-header-ok"><span>✅ CONCLUÍDOS</span><span>{len(df_w3_conc_lista)}</span></div>'
+                f'{montar_lista_radar_w3(df_w3_conc_lista, "radar-item-ok", "Nenhum plano concluído neste filtro")}'
+                f'</div>',
+                unsafe_allow_html=True
+            )
+
+        st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
         wg1, wg2 = st.columns(2) if not is_mobile else (st.container(), st.container())
 
         with wg1:
@@ -3356,7 +3392,7 @@ elif pagina == "3W":
                     outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold")
                 )
                 fig_area.update_layout(
-                    height=285, margin=dict(l=0, r=35, t=5, b=5),
+                    height=265, margin=dict(l=0, r=35, t=5, b=5),
                     xaxis_visible=False, yaxis_title=None,
                     yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
@@ -3391,7 +3427,7 @@ elif pagina == "3W":
                     outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold")
                 )
                 fig_resp.update_layout(
-                    height=285, margin=dict(l=0, r=35, t=5, b=5),
+                    height=265, margin=dict(l=0, r=35, t=5, b=5),
                     xaxis_visible=False, yaxis_title=None,
                     yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
