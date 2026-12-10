@@ -830,6 +830,22 @@ GIDS_ABAS = {
     "PECAS": "",
 }
 
+def processar_clique_grafico(evento, chart_key, filtro_key, extrair_valor_fn):
+    """Evita loop infinito de rerun ao clicar em barras/setores dos gráficos Plotly."""
+    if not evento:
+        return
+    pontos = evento.selection.points
+    sig_atual = str(pontos[0]) if pontos else None
+    last_key = f"_last_sel_{chart_key}"
+    sig_anterior = st.session_state.get(last_key)
+
+    if sig_atual != sig_anterior:
+        st.session_state[last_key] = sig_atual
+        if sig_atual is not None:
+            clicado = extrair_valor_fn(pontos[0])
+            st.session_state[filtro_key] = None if st.session_state[filtro_key] == clicado else clicado
+            st.rerun()
+
 def montar_url_sheets(sheet_id, nome_aba="", gid="", range_celulas=""):
     """Monta a URL de exportação do Google Sheets sem strings literais que gerem auto-links."""
     if gid:
@@ -1583,6 +1599,9 @@ elif pagina == "Laboratório":
     def limpar_filtros():
         for key in ["filtro_sit", "filtro_custo", "filtro_mod", "filtro_cli", "filtro_os"]:
             st.session_state[key] = None
+            st.session_state.pop(f"_last_sel_{key}", None)
+        for ck in ["chart_sit", "chart_custo", "chart_mod", "chart_cli"]:
+            st.session_state.pop(f"_last_sel_{ck}", None)
 
     try:
         df_base = carregar_aba("OS")
@@ -1844,10 +1863,7 @@ elif pagina == "Laboratório":
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
                 evento_sit = st.plotly_chart(fig_sit, use_container_width=True, on_select="rerun", key="chart_sit")
-                if evento_sit and evento_sit.selection.points:
-                    clicado = evento_sit.selection.points[0]["y"]
-                    st.session_state["filtro_sit"] = None if st.session_state["filtro_sit"] == clicado else clicado
-                    st.rerun()
+                processar_clique_grafico(evento_sit, "chart_sit", "filtro_sit", lambda p: p["y"])
 
         def render_tabela(altura=355):
             st.markdown('<div class="section-title">DETALHAMENTO DAS OS</div>', unsafe_allow_html=True)
@@ -1907,11 +1923,15 @@ elif pagina == "Laboratório":
                 height=altura, use_container_width=True, hide_index=True,
                 on_select="rerun", selection_mode="single-row", key="tabela_os"
             )
-            if evento_tabela and evento_tabela.selection.rows and col_num:
-                linha_idx = evento_tabela.selection.rows[0]
-                os_clicada = str(df_exibir.loc[linha_idx, col_num])
-                st.session_state["filtro_os"] = None if st.session_state["filtro_os"] == os_clicada else os_clicada
-                st.rerun()
+            if evento_tabela and col_num:
+                rows_sel = evento_tabela.selection.rows
+                sig_tab = str(rows_sel[0]) if rows_sel else None
+                if sig_tab != st.session_state.get("_last_sel_tabela_os"):
+                    st.session_state["_last_sel_tabela_os"] = sig_tab
+                    if sig_tab is not None:
+                        os_clicada = str(df_exibir.loc[rows_sel[0], col_num])
+                        st.session_state["filtro_os"] = None if st.session_state["filtro_os"] == os_clicada else os_clicada
+                        st.rerun()
 
         def render_grafico_custo(altura=350):
             st.markdown('<div class="section-title">OS - TIPO DE CUSTO</div>', unsafe_allow_html=True)
@@ -1943,10 +1963,7 @@ elif pagina == "Laboratório":
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
                 ev_custo = st.plotly_chart(fig_custo, use_container_width=True, on_select="rerun", key="chart_custo")
-                if ev_custo and ev_custo.selection.points:
-                    clicado = ev_custo.selection.points[0]["y"]
-                    st.session_state["filtro_custo"] = None if st.session_state["filtro_custo"] == clicado else clicado
-                    st.rerun()
+                processar_clique_grafico(ev_custo, "chart_custo", "filtro_custo", lambda p: p["y"])
 
         def render_grafico_modelo(altura=350):
             st.markdown('<div class="section-title">OS - POR MODELO DE PRODUTO</div>', unsafe_allow_html=True)
@@ -1982,10 +1999,7 @@ elif pagina == "Laboratório":
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
                 ev_mod = st.plotly_chart(fig_mod, use_container_width=True, on_select="rerun", key="chart_mod")
-                if ev_mod and ev_mod.selection.points:
-                    clicado = ev_mod.selection.points[0]["customdata"][0]
-                    st.session_state["filtro_mod"] = None if st.session_state["filtro_mod"] == clicado else clicado
-                    st.rerun()
+                processar_clique_grafico(ev_mod, "chart_mod", "filtro_mod", lambda p: p["customdata"][0])
 
         def render_grafico_cliente(altura=350):
             st.markdown('<div class="section-title">OS - POR CLIENTE</div>', unsafe_allow_html=True)
@@ -2019,10 +2033,7 @@ elif pagina == "Laboratório":
                     legend=legenda_cfg, clickmode="event+select"
                 )
                 ev_cli = st.plotly_chart(fig_cli, use_container_width=True, on_select="rerun", key="chart_cli")
-                if ev_cli and ev_cli.selection.points:
-                    clicado = ev_cli.selection.points[0]["label"]
-                    st.session_state["filtro_cli"] = None if st.session_state["filtro_cli"] == clicado else clicado
-                    st.rerun()
+                processar_clique_grafico(ev_cli, "chart_cli", "filtro_cli", lambda p: p["label"])
 
         if is_mobile:
             render_kpi()
@@ -2054,7 +2065,7 @@ elif pagina == "Laboratório":
         st.error(f"Erro ao carregar a aba OS: {e}")
 
 # ==========================================
-# PÁGINA 3: SUPORTE TÉCNICO (INTERATIVO + FILTROS NO CABEÇALHO)
+# PÁGINA 3: SUPORTE TÉCNICO (SEM LOOP DE RERUN + VERMELHO APENAS EM PROCESSO ATRASADO)
 # ==========================================
 elif pagina == "Suporte Técnico":
     for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc", "sup_filtro_doa"]:
@@ -2064,6 +2075,8 @@ elif pagina == "Suporte Técnico":
     def limpar_filtros_sup():
         for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc", "sup_filtro_doa"]:
             st.session_state[key] = None
+        for ck in ["sup_ch_regiao", "sup_ch_status", "sup_ch_acao", "sup_ch_retorno", "tabela_reclamacoes_interativa"]:
+            st.session_state.pop(f"_last_sel_{ck}", None)
 
     try:
         df_rec = carregar_aba("RECLAMACOES")
@@ -2188,7 +2201,7 @@ elif pagina == "Suporte Técnico":
                 return "normal"
 
         df_rec["_prazo_status"] = [avaliar_prazo_rc(i) for i in df_rec.index]
-        df_rec["_fora_prazo"] = df_rec["_prazo_status"].isin(["atraso_aberto", "atraso_concluido"])
+        df_rec["_fora_prazo"] = df_rec["_prazo_status"] == "atraso_aberto"
 
         if busca_sup.strip():
             termo_s = normalizar_texto_sem_acento(busca_sup)
@@ -2421,10 +2434,7 @@ elif pagina == "Suporte Técnico":
                         clickmode="event+select"
                     )
                     ev_reg = st.plotly_chart(fig_reg, use_container_width=True, on_select="rerun", key="sup_ch_regiao")
-                    if ev_reg and ev_reg.selection.points:
-                        clicado = ev_reg.selection.points[0]["y"]
-                        st.session_state["sup_filtro_regiao"] = None if st.session_state["sup_filtro_regiao"] == clicado else clicado
-                        st.rerun()
+                    processar_clique_grafico(ev_reg, "sup_ch_regiao", "sup_filtro_regiao", lambda p: p["y"])
                 else:
                     st.info("Sem dados de DOA por região para o filtro atual.")
             else:
@@ -2480,10 +2490,7 @@ elif pagina == "Suporte Técnico":
                 fig.update_traces(marker_color=cores, textposition="outside", outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold"))
                 fig.update_layout(height=265, margin=dict(l=0, r=40, t=5, b=5), xaxis_visible=False, yaxis_title=None, yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")), plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select")
                 ev = st.plotly_chart(fig, use_container_width=True, on_select="rerun", key="sup_ch_status")
-                if ev and ev.selection.points:
-                    clicado = ev.selection.points[0]["y"]
-                    st.session_state["sup_filtro_status"] = None if st.session_state["sup_filtro_status"] == clicado else clicado
-                    st.rerun()
+                processar_clique_grafico(ev, "sup_ch_status", "sup_filtro_status", lambda p: p["y"])
 
         with g2:
             st.markdown('<div class="section-title">AÇÃO TOMADA</div>', unsafe_allow_html=True)
@@ -2499,10 +2506,7 @@ elif pagina == "Suporte Técnico":
                 fig.update_traces(marker_color=cores, textposition="outside", outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold"))
                 fig.update_layout(height=265, margin=dict(l=0, r=40, t=5, b=5), xaxis_visible=False, yaxis_title=None, yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")), plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select")
                 ev = st.plotly_chart(fig, use_container_width=True, on_select="rerun", key="sup_ch_acao")
-                if ev and ev.selection.points:
-                    clicado = ev.selection.points[0]["y"]
-                    st.session_state["sup_filtro_acao"] = None if st.session_state["sup_filtro_acao"] == clicado else clicado
-                    st.rerun()
+                processar_clique_grafico(ev, "sup_ch_acao", "sup_filtro_acao", lambda p: p["y"])
 
         with g3:
             st.markdown('<div class="section-title">RETORNO DO PRODUTO</div>', unsafe_allow_html=True)
@@ -2518,16 +2522,13 @@ elif pagina == "Suporte Técnico":
                 fig.update_traces(marker_color=cores, textposition="outside", outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold"))
                 fig.update_layout(height=265, margin=dict(l=0, r=40, t=5, b=5), xaxis_visible=False, yaxis_title=None, yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")), plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select")
                 ev = st.plotly_chart(fig, use_container_width=True, on_select="rerun", key="sup_ch_retorno")
-                if ev and ev.selection.points:
-                    clicado = ev.selection.points[0]["y"]
-                    st.session_state["sup_filtro_retorno"] = None if st.session_state["sup_filtro_retorno"] == clicado else clicado
-                    st.rerun()
+                processar_clique_grafico(ev, "sup_ch_retorno", "sup_filtro_retorno", lambda p: p["y"])
 
         # ==========================================
-        # LINHA 4: TABELA INTERATIVA COM FILTROS NO CABEÇALHO
+        # LINHA 4: TABELA INTERATIVA (VERMELHO APENAS PARA EM PROCESSO FORA DO PRAZO)
         # ==========================================
         st.markdown(f"<hr style='margin: 8px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-        st.markdown('<div class="section-title">DETALHAMENTO DAS RECLAMAÇÕES (FILTRE NO CABEÇALHO OU SELECIONE UMA LINHA)</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-title">DETALHAMENTO DAS RECLAMAÇÕES (VERMELHO = EM PROCESSO FORA DO PRAZO)</div>', unsafe_allow_html=True)
 
         hc1, hc2, hc3, hc4, hc5 = st.columns(5) if not is_mobile else (st.container(), st.container(), st.container(), st.container(), st.container())
 
@@ -2584,7 +2585,7 @@ elif pagina == "Suporte Técnico":
         df_tab_sup = df_sup_filtrado.copy()
         df_tab_sup["Status Prazo"] = df_tab_sup["_prazo_status"].map({
             "atraso_aberto": "🚨 Fora prazo",
-            "atraso_concluido": "⚠️ Acima meta",
+            "atraso_concluido": "⚠️ Acima meta (concl.)",
             "ok": "✅ No prazo",
             "normal": "✅ No prazo",
         }).fillna("✅ No prazo")
@@ -2616,7 +2617,6 @@ elif pagina == "Suporte Técnico":
             ]
             cols_sup_exibir = cols_sup_principais + cols_sup_restantes
 
-        # Remove eventuais nomes de colunas duplicados antes de estilizar
         cols_unicas_sup = []
         vistos_sup = set()
         for c in cols_sup_exibir:
@@ -2630,7 +2630,8 @@ elif pagina == "Suporte Técnico":
 
         def estilizar_linhas_sup(row):
             p_st = prazos_sup_idx.loc[row.name]
-            if p_st in ["atraso_aberto", "atraso_concluido"]:
+            # Destaca em vermelho APENAS o que estiver em processo (aberto) e fora do prazo
+            if p_st == "atraso_aberto":
                 return [f"background-color: {COR_TABELA_ATRASO_BG}; color: {COR_TABELA_ATRASO_TXT}; font-weight: bold; font-size: 17px;"] * len(row)
             bg_linha = "#030A26" if row.name % 2 == 0 else "#0A153A"
             return [f"background-color: {bg_linha}; color: #FFFFFF; font-size: 17px;"] * len(row)
@@ -2652,11 +2653,15 @@ elif pagina == "Suporte Técnico":
             selection_mode="single-row",
             key="tabela_reclamacoes_interativa"
         )
-        if ev_tab_sup and ev_tab_sup.selection.rows and col_rc:
-            idx_r = ev_tab_sup.selection.rows[0]
-            rc_clicada = str(df_sup_exibir.loc[idx_r, col_rc]).strip()
-            st.session_state["sup_filtro_rc"] = None if st.session_state["sup_filtro_rc"] == rc_clicada else rc_clicada
-            st.rerun()
+        if ev_tab_sup and col_rc:
+            rows_sel_s = ev_tab_sup.selection.rows
+            sig_tab_s = str(rows_sel_s[0]) if rows_sel_s else None
+            if sig_tab_s != st.session_state.get("_last_sel_tabela_reclamacoes_interativa"):
+                st.session_state["_last_sel_tabela_reclamacoes_interativa"] = sig_tab_s
+                if sig_tab_s is not None:
+                    rc_clicada = str(df_sup_exibir.loc[rows_sel_s[0], col_rc]).strip()
+                    st.session_state["sup_filtro_rc"] = None if st.session_state["sup_filtro_rc"] == rc_clicada else rc_clicada
+                    st.rerun()
 
     except Exception as e:
         st.error(f"Erro ao carregar a aba RECLAMAÇÕES: {e}")
@@ -3153,6 +3158,8 @@ elif pagina == "3W":
         st.session_state["w3_filtro_area"] = None
         st.session_state["w3_filtro_resp"] = None
         st.session_state["w3_pagina_idx"] = 0
+        for ck in ["chart_w3_area", "chart_w3_resp"]:
+            st.session_state.pop(f"_last_sel_{ck}", None)
 
     try:
         df_w3 = carregar_aba("W3")
@@ -3324,10 +3331,7 @@ elif pagina == "3W":
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
                 ev_area = st.plotly_chart(fig_area, use_container_width=True, on_select="rerun", key="chart_w3_area")
-                if ev_area and ev_area.selection.points:
-                    clicado = ev_area.selection.points[0]["y"]
-                    st.session_state["w3_filtro_area"] = None if st.session_state["w3_filtro_area"] == clicado else clicado
-                    st.rerun()
+                processar_clique_grafico(ev_area, "chart_w3_area", "w3_filtro_area", lambda p: p["y"])
 
         with wg2:
             st.markdown('<div class="section-title">3W - POR RESPONSÁVEL</div>', unsafe_allow_html=True)
@@ -3362,10 +3366,7 @@ elif pagina == "3W":
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
                 ev_resp = st.plotly_chart(fig_resp, use_container_width=True, on_select="rerun", key="chart_w3_resp")
-                if ev_resp and ev_resp.selection.points:
-                    clicado = ev_resp.selection.points[0]["y"]
-                    st.session_state["w3_filtro_resp"] = None if st.session_state["w3_filtro_resp"] == clicado else clicado
-                    st.rerun()
+                processar_clique_grafico(ev_resp, "chart_w3_resp", "w3_filtro_resp", lambda p: p["y"])
 
         st.markdown(f"<hr style='margin: 8px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
         st.markdown('<div class="section-title">DETALHAMENTO DOS PLANOS 3W</div>', unsafe_allow_html=True)
