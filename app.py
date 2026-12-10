@@ -12,6 +12,7 @@ import urllib.request
 import urllib.parse
 import ssl
 import io
+from difflib import SequenceMatcher
 from datetime import datetime
 from streamlit_autorefresh import st_autorefresh
 
@@ -482,6 +483,17 @@ st.markdown(f"""
     .apont-table tr:nth-child(odd) td {{
         background-color: #030A26;
     }}
+    .apont-badge-3w-aberto {{
+        display: inline-block;
+        background-color: #14532D;
+        color: #4ADE80;
+        border: 1px solid #22C55E;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        white-space: nowrap;
+    }}
     .apont-badge-3w {{
         display: inline-block;
         background-color: #D97706;
@@ -491,6 +503,7 @@ st.markdown(f"""
         padding: 2px 8px;
         border-radius: 4px;
         font-size: 11px;
+        white-space: nowrap;
     }}
     .apont-badge-a3 {{
         display: inline-block;
@@ -501,6 +514,7 @@ st.markdown(f"""
         padding: 2px 8px;
         border-radius: 4px;
         font-size: 11px;
+        white-space: nowrap;
     }}
     .apont-badge-ok {{
         display: inline-block;
@@ -511,6 +525,7 @@ st.markdown(f"""
         padding: 2px 8px;
         border-radius: 4px;
         font-size: 11px;
+        white-space: nowrap;
     }}
     .w3-badge-conc {{
         display: inline-block;
@@ -608,6 +623,28 @@ def normalizar_texto_sem_acento(texto):
         return ""
     nfkd = unicodedata.normalize("NFKD", str(texto).strip().upper())
     return "".join([c for c in nfkd if not unicodedata.combining(c)])
+
+def normalizar_chave_comparacao(texto):
+    """Normaliza texto para comparação entre Apontamentos e 3W (sem acentos, pontuação ou espaços extras)."""
+    base = normalizar_texto_sem_acento(texto)
+    base = re.sub(r"[^A-Z0-9\s]", " ", base)
+    return re.sub(r"\s+", " ", base).strip()
+
+def existe_na_base_3w(descricao_apont, lista_problemas_3w_norm):
+    """Verifica se a descrição do apontamento corresponde a algum problema cadastrado na aba 3W."""
+    desc_norm = normalizar_chave_comparacao(descricao_apont)
+    if not desc_norm:
+        return False
+    for prob_norm in lista_problemas_3w_norm:
+        if not prob_norm:
+            continue
+        if desc_norm == prob_norm:
+            return True
+        if len(desc_norm) >= 12 and (desc_norm in prob_norm or prob_norm in desc_norm):
+            return True
+        if SequenceMatcher(None, desc_norm, prob_norm).ratio() >= 0.85:
+            return True
+    return False
 
 def limpar_celula_texto(valor):
     """Remove o '.0' de números inteiros lidos como float e trata valores nulos."""
@@ -746,9 +783,23 @@ def _indice_para_col_excel(idx_zero):
 
 @st.cache_data(ttl=180)
 def carregar_apontamentos_com_cores():
-    """Lê a aba APONTAMENTOS via CSV (garantindo 100% dos X e colunas 1..30) e aplica as cores reais do XLSX."""
+    """Lê a aba APONTAMENTOS via CSV, cruza com os problemas da aba 3W e aplica as cores reais do XLSX."""
     df_ap_raw = carregar_aba("APONTAMENTOS")
     mapa_cores = _ler_mapa_cores_xlsx(NOMES_ABAS["APONTAMENTOS"])
+
+    # Carrega a lista de problemas cadastrados na aba 3W para cruzamento
+    lista_problemas_3w_norm = []
+    try:
+        df_3w_ref = carregar_aba("W3")
+        col_prob_3w = encontrar_coluna(df_3w_ref, ["PROBLEMA", "Problema"])
+        if col_prob_3w:
+            lista_problemas_3w_norm = [
+                normalizar_chave_comparacao(p)
+                for p in df_3w_ref[col_prob_3w].dropna().tolist()
+                if str(p).strip() != ""
+            ]
+    except Exception:
+        lista_problemas_3w_norm = []
 
     colunas = list(df_ap_raw.columns)
     col_item = colunas[0]
@@ -793,18 +844,25 @@ def carregar_apontamentos_com_cores():
 
             marcacoes.append((eh_x, tipo_cor))
 
+        tem_na_aba_3w = existe_na_base_3w(desc_txt, lista_problemas_3w_norm)
+
         if tem_cor_a3 or qtd_x >= 10:
             gatilho = "A3"
+            status_acao = "Abrir A3"
         elif tem_cor_3w or qtd_x >= 5:
             gatilho = "3W"
+            status_acao = "3W ABERTO" if tem_na_aba_3w else "Abrir 3W"
         else:
             gatilho = "Monitoramento"
+            status_acao = "em acompanhamento"
 
         registros.append({
             "Item": int(item_txt),
             "Descrição": desc_txt,
             "Qtd": qtd_x,
             "Gatilho": gatilho,
+            "StatusAcao": status_acao,
+            "Tem3W": tem_na_aba_3w,
             "Marcacoes": marcacoes,
         })
 
@@ -2374,7 +2432,7 @@ elif pagina == "Custos":
         st.error(f"Erro ao carregar a aba 2 - CUSTOS: {e}")
 
 # ==========================================
-# PÁGINA 5: APONTAMENTOS (GATILHOS 3W E A3)
+# PÁGINA 5: APONTAMENTOS (GATILHOS 3W E A3 + CRUZAMENTO ABA 3W)
 # ==========================================
 elif pagina == "Apontamentos":
     try:
@@ -2385,7 +2443,7 @@ elif pagina == "Apontamentos":
         else:
             df_ap = pd.DataFrame(registros_apont)
 
-            ap_b1, ap_b2, ap_b3 = st.columns([1.6, 1.0, 0.9])
+            ap_b1, ap_b2, ap_b3 = st.columns([1.6, 1.1, 0.9])
             with ap_b1:
                 busca_ap = st.text_input(
                     "Buscar desvio",
@@ -2395,7 +2453,14 @@ elif pagina == "Apontamentos":
             with ap_b2:
                 filtro_gatilho = st.selectbox(
                     "Filtro gatilho",
-                    options=["Todos os apontamentos", "Gatilhos 3W + A3", "Apenas A3 (Vermelho)", "Apenas 3W (Laranja)"],
+                    options=[
+                        "Todos os apontamentos",
+                        "Pendentes de Ação (Abrir 3W / Abrir A3)",
+                        "Abrir A3",
+                        "Abrir 3W",
+                        "3W ABERTO",
+                        "em acompanhamento",
+                    ],
                     index=0,
                     label_visibility="collapsed"
                 )
@@ -2414,12 +2479,10 @@ elif pagina == "Apontamentos":
                     df_ap_filt["Descrição"].apply(lambda t: termo_norm in normalizar_texto_sem_acento(t))
                 ]
 
-            if filtro_gatilho == "Gatilhos 3W + A3":
-                df_ap_filt = df_ap_filt[df_ap_filt["Gatilho"].isin(["3W", "A3"])]
-            elif filtro_gatilho == "Apenas A3 (Vermelho)":
-                df_ap_filt = df_ap_filt[df_ap_filt["Gatilho"] == "A3"]
-            elif filtro_gatilho == "Apenas 3W (Laranja)":
-                df_ap_filt = df_ap_filt[df_ap_filt["Gatilho"] == "3W"]
+            if filtro_gatilho == "Pendentes de Ação (Abrir 3W / Abrir A3)":
+                df_ap_filt = df_ap_filt[df_ap_filt["StatusAcao"].isin(["Abrir 3W", "Abrir A3"])]
+            elif filtro_gatilho != "Todos os apontamentos":
+                df_ap_filt = df_ap_filt[df_ap_filt["StatusAcao"] == filtro_gatilho]
 
             if ordenar_ap == "Ordenar: Maior Ocorrência":
                 df_ap_filt = df_ap_filt.sort_values(["Qtd", "Item"], ascending=[False, True])
@@ -2427,9 +2490,9 @@ elif pagina == "Apontamentos":
                 df_ap_filt = df_ap_filt.sort_values("Item", ascending=True)
 
             total_itens_ap = len(df_ap_filt)
-            total_ocorrencias_ap = int(df_ap_filt["Qtd"].sum())
-            qtd_3w_ap = int((df_ap_filt["Gatilho"] == "3W").sum())
-            qtd_a3_ap = int((df_ap_filt["Gatilho"] == "A3").sum())
+            qtd_3w_aberto_ap = int((df_ap_filt["StatusAcao"] == "3W ABERTO").sum())
+            qtd_abrir_3w_ap = int((df_ap_filt["StatusAcao"] == "Abrir 3W").sum())
+            qtd_abrir_a3_ap = int((df_ap_filt["StatusAcao"] == "Abrir A3").sum())
 
             ak1, ak2, ak3, ak4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
             with ak1:
@@ -2437,32 +2500,33 @@ elif pagina == "Apontamentos":
                     <div class="kpi-card">
                         <div class="kpi-title">📋 DESVIOS APONTADOS</div>
                         <div class="kpi-value" style="font-size: 40px;">{total_itens_ap}</div>
-                        <div class="kpi-sub">Total de itens registrados</div>
+                        <div class="kpi-sub">Ocorrências (X): <b>{int(df_ap_filt['Qtd'].sum())}</b></div>
                     </div>
                 """, unsafe_allow_html=True)
             with ak2:
+                cor_3w_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
                 st.markdown(f"""
                     <div class="kpi-card">
-                        <div class="kpi-title">📌 OCORRÊNCIAS (X)</div>
-                        <div class="kpi-value" style="font-size: 40px;">{total_ocorrencias_ap}</div>
-                        <div class="kpi-sub">Marcações acumuladas</div>
+                        <div class="kpi-title">🟢 3W ABERTO</div>
+                        <div class="kpi-value" style="font-size: 40px; color: {cor_3w_ok};">{qtd_3w_aberto_ap}</div>
+                        <div class="kpi-sub">Já cadastrados na aba 3W</div>
                     </div>
                 """, unsafe_allow_html=True)
             with ak3:
                 cor_3w = "#F59E0B" if st.session_state["tema_escuro"] else "#D97706"
                 st.markdown(f"""
                     <div class="kpi-card">
-                        <div class="kpi-title">🟠 GATILHO 3W</div>
-                        <div class="kpi-value" style="font-size: 40px; color: {cor_3w};">{qtd_3w_ap}</div>
-                        <div class="kpi-sub">Meta gatilho: <b>5 ocorrências</b></div>
+                        <div class="kpi-title">🟠 ABRIR 3W</div>
+                        <div class="kpi-value" style="font-size: 40px; color: {cor_3w};">{qtd_abrir_3w_ap}</div>
+                        <div class="kpi-sub">Atingiu 3W sem registro</div>
                     </div>
                 """, unsafe_allow_html=True)
             with ak4:
                 cor_a3 = "#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626"
                 st.markdown(f"""
                     <div class="kpi-card">
-                        <div class="kpi-title">🔴 GATILHO A3</div>
-                        <div class="kpi-value" style="font-size: 40px; color: {cor_a3};">{qtd_a3_ap}</div>
+                        <div class="kpi-title">🔴 ABRIR A3</div>
+                        <div class="kpi-value" style="font-size: 40px; color: {cor_a3};">{qtd_abrir_a3_ap}</div>
                         <div class="kpi-sub">Meta gatilho: <b>10 ocorrências</b></div>
                     </div>
                 """, unsafe_allow_html=True)
@@ -2500,7 +2564,7 @@ elif pagina == "Apontamentos":
                 st.plotly_chart(fig_ap, use_container_width=True, key="chart_apontamentos")
 
             st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-            st.markdown('<div class="section-title">MATRIZ DE APONTAMENTOS DIÁRIOS (LEGENDAS: 🟠 3W | 🔴 A3)</div>', unsafe_allow_html=True)
+            st.markdown('<div class="section-title">MATRIZ DE APONTAMENTOS DIÁRIOS (CRUZAMENTO AUTOMÁTICO COM ABA 3W)</div>', unsafe_allow_html=True)
 
             ths_dias = []
             for d_lbl in nomes_dias:
@@ -2513,13 +2577,15 @@ elif pagina == "Apontamentos":
 
             linhas_ap_html = []
             for _, row_ap in df_ap_filt.iterrows():
-                g_tipo = row_ap["Gatilho"]
-                if g_tipo == "A3":
-                    badge_g = '<span class="apont-badge-a3">🔴 A3</span>'
-                elif g_tipo == "3W":
-                    badge_g = '<span class="apont-badge-3w">🟠 3W</span>'
+                st_acao = row_ap["StatusAcao"]
+                if st_acao == "Abrir A3":
+                    badge_g = '<span class="apont-badge-a3">🔴 Abrir A3</span>'
+                elif st_acao == "3W ABERTO":
+                    badge_g = '<span class="apont-badge-3w-aberto">🟢 3W ABERTO</span>'
+                elif st_acao == "Abrir 3W":
+                    badge_g = '<span class="apont-badge-3w">🟠 Abrir 3W</span>'
                 else:
-                    badge_g = '<span class="apont-badge-ok">Normal</span>'
+                    badge_g = '<span class="apont-badge-ok">em acompanhamento</span>'
 
                 tds_dias = []
                 for eh_x, tipo_cor in row_ap["Marcacoes"]:
@@ -2549,7 +2615,7 @@ elif pagina == "Apontamentos":
                 f'<th style="width:45px;">Item</th>'
                 f'<th style="text-align:left;">Descrição</th>'
                 f'<th style="width:55px;">Total</th>'
-                f'<th style="width:90px;">Gatilho</th>'
+                f'<th style="width:135px;">Status / Ação</th>'
                 f'{"".join(ths_dias)}'
                 f'</tr></thead>'
                 f'<tbody>{"".join(linhas_ap_html)}</tbody>'
@@ -2608,7 +2674,6 @@ elif pagina == "3W":
 
         df_w3["_estado_w3"] = [classificar_status_w3(i) for i in df_w3.index]
 
-        # Barra superior de filtros
         w3_b1, w3_b2, w3_b3, w3_b4 = st.columns([1.8, 0.9, 0.85, 0.65])
         with w3_b1:
             busca_w3 = st.text_input(
@@ -2708,7 +2773,6 @@ elif pagina == "3W":
                 </div>
             """, unsafe_allow_html=True)
 
-        # Gráficos por Área e por Responsável
         wg1, wg2 = st.columns(2) if not is_mobile else (st.container(), st.container())
 
         with wg1:
@@ -2790,7 +2854,6 @@ elif pagina == "3W":
         st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
         st.markdown('<div class="section-title">DETALHAMENTO DOS PLANOS 3W</div>', unsafe_allow_html=True)
 
-        # Tabela HTML estilizada sem indentação
         linhas_w3_html = []
         for idx_item, (_, row_w) in enumerate(df_w3_filt.iterrows(), start=1):
             prob_txt = html.escape(limpar_celula_texto(row_w[col_prob])) if col_prob else ""
