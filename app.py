@@ -159,6 +159,7 @@ st.markdown(f"""
     [data-baseweb="button-group"] button p {{
         font-size: 18px !important;
         font-weight: 800 !important;
+        color: inherit !important;
     }}
     [data-baseweb="button-group"] button[aria-checked="true"] {{
         background-color: #030A26 !important;
@@ -169,14 +170,76 @@ st.markdown(f"""
     [data-baseweb="button-group"] button[aria-checked="true"] p {{
         color: #F5B800 !important;
     }}
+    /* Contraste garantido nos botões (Subir/Descer paginação de tabelas, Limpar, etc.) */
     .stButton button {{
+        background-color: #030A26 !important;
+        color: #F5B800 !important;
+        border: 2px solid #F5B800 !important;
         font-size: 17px !important;
-        font-weight: 800 !important;
+        font-weight: 900 !important;
         min-height: 48px !important;
         padding: 6px 14px !important;
     }}
+    .stButton button p, .stButton button span, .stButton button div {{
+        color: #F5B800 !important;
+        font-weight: 900 !important;
+    }}
+    .stButton button:hover:not(:disabled) {{
+        background-color: #0A194E !important;
+        color: #FFFFFF !important;
+        border-color: #F5B800 !important;
+    }}
+    .stButton button:hover:not(:disabled) p {{
+        color: #FFFFFF !important;
+    }}
+    .stButton button:disabled {{
+        background-color: #1E293B !important;
+        color: #94A3B8 !important;
+        border-color: #475569 !important;
+        opacity: 0.65 !important;
+    }}
+    .stButton button:disabled p {{
+        color: #94A3B8 !important;
+    }}
     input, select, [data-baseweb="select"] div, [data-baseweb="input"] input {{
         font-size: 17px !important;
+    }}
+    /* Contraste garantido nos menus selectbox (incluindo barra de tabelas e tempo TV) */
+    [data-baseweb="select"] > div {{
+        background-color: #030A26 !important;
+        color: #FFFFFF !important;
+        border: 1.5px solid #475569 !important;
+    }}
+    [data-baseweb="select"] span, [data-baseweb="select"] div {{
+        color: #FFFFFF !important;
+        font-weight: 700 !important;
+    }}
+    [data-baseweb="select"] svg {{
+        fill: #F5B800 !important;
+    }}
+    ul[role="listbox"] {{
+        background-color: #030A26 !important;
+        border: 1.5px solid #F5B800 !important;
+    }}
+    ul[role="listbox"] li {{
+        color: #FFFFFF !important;
+        font-size: 17px !important;
+        font-weight: 700 !important;
+    }}
+    ul[role="listbox"] li:hover, ul[role="listbox"] li[aria-selected="true"] {{
+        background-color: #0A194E !important;
+        color: #F5B800 !important;
+    }}
+    [data-baseweb="input"] > div {{
+        background-color: #030A26 !important;
+        border: 1.5px solid #475569 !important;
+    }}
+    [data-baseweb="input"] input {{
+        color: #FFFFFF !important;
+        font-weight: 700 !important;
+    }}
+    [data-baseweb="input"] input::placeholder {{
+        color: #CBD5E1 !important;
     }}
     [data-testid="stDataFrame"] {{
         border: 2px solid #030A26;
@@ -2285,7 +2348,7 @@ elif pagina == "Suporte Técnico":
                 st.warning(f"Aba 'PEÇAS': {err_p}")
 
         # ==========================================
-        # LINHA 2: GRÁFICO TMR DOA POR REGIÃO VS META + RADAR DE RCs EM ATRASO
+        # LINHA 2: GRÁFICO TMR DOA POR REGIÃO VS META + ATENÇÃO IMEDIATA (SOMENTE EM PROCESSO)
         # ==========================================
         st.markdown(f"<hr style='margin: 6px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
         v_col1, v_col2 = st.columns([1.25, 1.0]) if not is_mobile else (st.container(), st.container())
@@ -2367,12 +2430,13 @@ elif pagina == "Suporte Técnico":
                 st.info("Sem casos DOA registrados para o filtro atual.")
 
         with v_col2:
-            st.markdown('<div class="section-title">🚨 RCs FORA DO PRAZO / ACIMA DA META</div>', unsafe_allow_html=True)
-            df_alertas_rc = df_sup_filtrado[df_sup_filtrado["_fora_prazo"]].sort_values("Dias Resolução", ascending=False)
+            st.markdown('<div class="section-title">🚨 ATENÇÃO IMEDIATA (EM PROCESSO FORA DO PRAZO)</div>', unsafe_allow_html=True)
+            # Filtra APENAS status em processo (exclui finalizados/concluídos)
+            df_alertas_rc = df_sup_filtrado[df_sup_filtrado["_prazo_status"] == "atraso_aberto"].sort_values("Dias Resolução", ascending=False)
             if len(df_alertas_rc) == 0:
                 st.markdown(
                     '<div class="radar-col-card"><div class="radar-header-ok"><span>✅ PRAZOS EM DIA</span><span>0</span></div>'
-                    '<div class="radar-empty">Nenhuma RC fora do prazo neste filtro!</div></div>',
+                    '<div class="radar-empty">Nenhuma RC em processo fora do prazo!</div></div>',
                     unsafe_allow_html=True
                 )
             else:
@@ -2389,10 +2453,10 @@ elif pagina == "Suporte Técnico":
                         f'<span class="radar-pill-qtd">{dias_v}d</span>'
                         f'</div>'
                     )
-                extra_mais = f'<div style="text-align:center; font-size:15px; font-weight:800; opacity:0.85;">+ {len(df_alertas_rc) - 4} outras RCs fora do prazo na tabela abaixo</div>' if len(df_alertas_rc) > 4 else ""
+                extra_mais = f'<div style="text-align:center; font-size:15px; font-weight:800; opacity:0.85;">+ {len(df_alertas_rc) - 4} outras RCs em processo fora do prazo na tabela abaixo</div>' if len(df_alertas_rc) > 4 else ""
                 st.markdown(
                     f'<div class="radar-col-card">'
-                    f'<div class="radar-header-a3"><span>🚨 ATENÇÃO IMEDIATA</span><span>{len(df_alertas_rc)}</span></div>'
+                    f'<div class="radar-header-a3"><span>🚨 EM PROCESSO FORA PRAZO</span><span>{len(df_alertas_rc)}</span></div>'
                     f'{"".join(itens_alerta_rc)}{extra_mais}'
                     f'</div>',
                     unsafe_allow_html=True
