@@ -1,5 +1,4 @@
 import streamlit as st
-import streamlit.components.v1 as components
 import pandas as pd
 import numpy as np
 import plotly.express as px
@@ -144,6 +143,12 @@ st.markdown(f"""
         font-weight: 800;
         font-size: 17px;
     }}
+    /* Destaque nítido de foco para navegação por teclado (Tab + Setas/Enter) */
+    button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {{
+        outline: 4px solid #F5B800 !important;
+        outline-offset: 2px !important;
+        box-shadow: 0 0 0 6px rgba(245, 184, 0, 0.35) !important;
+    }}
     [data-baseweb="button-group"] button {{
         background-color: {COR_CONTROLE_BG};
         color: {COR_TEXTO_GERAL};
@@ -168,7 +173,7 @@ st.markdown(f"""
     .stButton button {{
         font-size: 17px !important;
         font-weight: 800 !important;
-        min-height: 46px !important;
+        min-height: 48px !important;
         padding: 6px 14px !important;
     }}
     input, select, [data-baseweb="select"] div, [data-baseweb="input"] input {{
@@ -588,6 +593,16 @@ st.markdown(f"""
         color: {COR_TEXTO_SECUNDARIO};
         opacity: 0.85;
     }}
+    .page-indicator-box {{
+        background-color: #030A26;
+        color: #F5B800;
+        border: 2px solid #F5B800;
+        border-radius: 8px;
+        padding: 10px 12px;
+        text-align: center;
+        font-size: 17px;
+        font-weight: 900;
+    }}
     /* TABELA APONTAMENTOS TV */
     .apont-table {{
         width: 100%;
@@ -605,9 +620,6 @@ st.markdown(f"""
         border-bottom: 2.5px solid #F5B800;
         border-right: 1px solid #1E293B;
         white-space: nowrap;
-        position: sticky;
-        top: 0;
-        z-index: 3;
         font-size: {"15px" if is_mobile else "18px"};
     }}
     .apont-table td {{
@@ -622,12 +634,6 @@ st.markdown(f"""
     }}
     .apont-table tr:nth-child(odd) td {{
         background-color: #030A26;
-    }}
-    .apont-sticky-col {{
-        position: sticky;
-        left: 0;
-        z-index: 2;
-        background-color: inherit !important;
     }}
     .apont-prog-wrap {{
         width: 110px;
@@ -1088,7 +1094,7 @@ def renderizar_matriz_html(df_matriz):
         linhas_html.append(f"<tr>{''.join(tds)}</tr>")
 
     tabela_html = (
-        f'<div class="matriz-wrapper">'
+        f'<div class="matriz-wrapper" tabindex="0">'
         f'<table class="matriz-table">'
         f'<thead><tr>{ths}</tr></thead>'
         f'<tbody>{"".join(linhas_html)}</tbody>'
@@ -1242,83 +1248,6 @@ def contar_dias_uteis_entre(dt_inicio, dt_fim):
         return 0
     return int(np.busday_count(d_ini, d_fim))
 
-def injetar_controle_teclado_tv():
-    """Habilita atalhos de teclado na TV (setas Esq/Dir trocam página, teclas 1-6 vão direto, setas Cima/Baixo rolam tabelas)."""
-    components.html("""
-        <script>
-        (function() {
-            const doc = window.parent.document;
-            if (doc._gdKeyboardAttached) return;
-            doc._gdKeyboardAttached = true;
-
-            function getNavButtons() {
-                const group = doc.querySelector('[data-baseweb="button-group"]');
-                if (!group) return [];
-                return Array.from(group.querySelectorAll('button'));
-            }
-
-            function getScrollableTarget() {
-                const wrappers = Array.from(doc.querySelectorAll('.matriz-wrapper'));
-                for (const w of wrappers) {
-                    if (w.scrollHeight > w.clientHeight + 10) return w;
-                }
-                const dfs = Array.from(doc.querySelectorAll('[data-testid="stDataFrame"] [class*="glideDataEditor"], [data-testid="stDataFrame"] div'));
-                for (const d of dfs) {
-                    if (d.scrollHeight > d.clientHeight + 20 && d.clientHeight > 120) return d;
-                }
-                return null;
-            }
-
-            doc.addEventListener('keydown', function(e) {
-                const active = doc.activeElement;
-                const tag = active ? active.tagName.toUpperCase() : '';
-                if (tag === 'INPUT' || tag === 'TEXTAREA' || (active && active.isContentEditable)) {
-                    if (e.key === 'Escape') active.blur();
-                    return;
-                }
-
-                const btns = getNavButtons();
-                if (!btns.length) return;
-
-                // Teclas numéricas 1..6 vão direto para a página correspondente
-                if (e.key >= '1' && e.key <= '6') {
-                    const idx = parseInt(e.key, 10) - 1;
-                    if (btns[idx]) {
-                        e.preventDefault();
-                        btns[idx].click();
-                    }
-                    return;
-                }
-
-                // Setas Esquerda / Direita navegam entre páginas
-                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                    const atualIdx = btns.findIndex(b => b.getAttribute('aria-checked') === 'true');
-                    if (atualIdx !== -1) {
-                        e.preventDefault();
-                        const delta = e.key === 'ArrowRight' ? 1 : -1;
-                        const prox = (atualIdx + delta + btns.length) % btns.length;
-                        btns[prox].click();
-                    }
-                    return;
-                }
-
-                // Setas Cima / Baixo ou PageUp / PageDown rolam a planilha visível ou a tela
-                if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'PageDown' || e.key === 'PageUp') {
-                    const passo = (e.key === 'PageDown' || e.key === 'PageUp') ? 320 : 120;
-                    const dir = (e.key === 'ArrowDown' || e.key === 'PageDown') ? 1 : -1;
-                    const alvo = getScrollableTarget();
-                    if (alvo) {
-                        e.preventDefault();
-                        alvo.scrollBy({ top: dir * passo, behavior: 'smooth' });
-                    } else {
-                        window.parent.scrollBy({ top: dir * passo, behavior: 'smooth' });
-                    }
-                }
-            }, true);
-        })();
-        </script>
-    """, height=0, width=0)
-
 # ==========================================
 # CONTROLE DO MODO TV, TEMA, CELULAR E NAVEGAÇÃO
 # ==========================================
@@ -1329,27 +1258,26 @@ if "pagina_atual" not in st.session_state or st.session_state["pagina_atual"] no
 if "ultimo_tick" not in st.session_state:
     st.session_state["ultimo_tick"] = 0
 
-injetar_controle_teclado_tv()
 agora_str = datetime.now().strftime("%d/%m %H:%M")
 
 st.markdown(f"""
     <div class="top-navbar">
         <div class="brand-title">GD - SERVIÇOS</div>
-        <div class="kbd-hint">⌨️ Teclado TV: <b>← →</b> Páginas &nbsp;|&nbsp; <b>1–6</b> Atalho direto &nbsp;|&nbsp; <b>↑ ↓</b> Rolar tabela</div>
+        <div class="kbd-hint">⌨️ Teclado TV: <b>Tab</b> Focar &nbsp;|&nbsp; <b>Setas / Enter</b> Navegar &nbsp;|&nbsp; <b>Borda Dourada</b> = Item ativo</div>
         <div class="clock-info">🕒 {agora_str}</div>
     </div>
 """, unsafe_allow_html=True)
 
-nav_prev, nav_c1, nav_next, nav_c2, nav_c3, nav_c4, nav_c5 = st.columns([0.38, 2.35, 0.38, 0.5, 0.52, 0.45, 0.48])
+nav_prev, nav_c1, nav_next, nav_c2, nav_c3, nav_c4, nav_c5 = st.columns([0.42, 2.31, 0.42, 0.5, 0.52, 0.45, 0.48])
 
 with nav_prev:
-    if st.button("◀", help="Página anterior (Seta Esquerda)", use_container_width=True):
+    if st.button("◀", help="Página anterior (Foque com Tab e aperte Enter)", use_container_width=True):
         idx_a = opcoes_menu.index(st.session_state["pagina_atual"])
         st.session_state["pagina_atual"] = opcoes_menu[(idx_a - 1) % len(opcoes_menu)]
         st.rerun()
 
 with nav_next:
-    if st.button("▶", help="Próxima página (Seta Direita)", use_container_width=True):
+    if st.button("▶", help="Próxima página (Foque com Tab e aperte Enter)", use_container_width=True):
         idx_a = opcoes_menu.index(st.session_state["pagina_atual"])
         st.session_state["pagina_atual"] = opcoes_menu[(idx_a + 1) % len(opcoes_menu)]
         st.rerun()
@@ -1741,7 +1669,7 @@ elif pagina == "Laboratório":
             if filtros_ativos:
                 st.markdown(f"<span style='color:{COR_TEXTO_GERAL}; font-weight:900; font-size:17px;'>🔍 Filtros: {' | '.join([str(f) for f in filtros_ativos])}</span>", unsafe_allow_html=True)
             elif not pilulas_html:
-                st.markdown(f"<span style='color:{COR_TEXTO_SECUNDARIO}; font-size:16px; font-weight:700;'>📅 Prazo calculado em dias úteis (segunda a sexta) • Use ↑ ↓ para rolar a tabela.</span>", unsafe_allow_html=True)
+                st.markdown(f"<span style='color:{COR_TEXTO_SECUNDARIO}; font-size:16px; font-weight:700;'>📅 Prazo calculado em dias úteis (segunda a sexta).</span>", unsafe_allow_html=True)
 
             if pilulas_html:
                 st.markdown(f'<div class="banner-acao-topo">{"".join(pilulas_html)}</div>', unsafe_allow_html=True)
@@ -2689,9 +2617,12 @@ elif pagina == "Custos":
         st.error(f"Erro ao carregar a aba 2 - CUSTOS: {e}")
 
 # ==========================================
-# PÁGINA 5: APONTAMENTOS (RADAR CRÍTICO + MATRIZ COMPLETA)
+# PÁGINA 5: APONTAMENTOS (RADAR CRÍTICO + MATRIZ PAGINADA POR TECLADO)
 # ==========================================
 elif pagina == "Apontamentos":
+    if "apont_pagina_idx" not in st.session_state:
+        st.session_state["apont_pagina_idx"] = 0
+
     try:
         registros_apont, nomes_dias = carregar_apontamentos_com_cores()
 
@@ -2794,16 +2725,16 @@ elif pagina == "Apontamentos":
                 st.markdown(html_3w_ok_col, unsafe_allow_html=True)
 
             # ==========================================
-            # FILTROS E TABELA COMPLETA DE APONTAMENTOS
+            # CONTROLES DE NAVEGAÇÃO POR TECLADO NA TABELA
             # ==========================================
             st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-            st.markdown('<div class="section-title">MATRIZ COMPLETA DE APONTAMENTOS DIÁRIOS</div>', unsafe_allow_html=True)
+            st.markdown('<div class="section-title">MATRIZ DE APONTAMENTOS DIÁRIOS (NAVEGAÇÃO POR TECLADO: TAB + ENTER / SETAS)</div>', unsafe_allow_html=True)
 
-            ap_b1, ap_b2, ap_b3 = st.columns([1.6, 1.15, 0.95])
+            ap_b1, ap_b2, ap_b3, ap_b4 = st.columns([1.3, 1.0, 0.9, 1.0])
             with ap_b1:
                 busca_ap = st.text_input(
                     "Buscar desvio",
-                    placeholder="🔎 Filtrar por descrição do apontamento...",
+                    placeholder="🔎 Filtrar descrição...",
                     label_visibility="collapsed"
                 )
             with ap_b2:
@@ -2823,7 +2754,14 @@ elif pagina == "Apontamentos":
             with ap_b3:
                 ordenar_ap = st.selectbox(
                     "Ordenar",
-                    options=["Ordenar: Mais Críticos Primeiro", "Ordenar: Item (1..N)"],
+                    options=["Mais Críticos Primeiro", "Item (1..N)"],
+                    index=0,
+                    label_visibility="collapsed"
+                )
+            with ap_b4:
+                bloco_dias_sel = st.selectbox(
+                    "Dias exibidos",
+                    options=["Dias 1 a 15", "Dias 16 a 30", "Todos (1 a 30)"],
                     index=0,
                     label_visibility="collapsed"
                 )
@@ -2840,22 +2778,59 @@ elif pagina == "Apontamentos":
             elif filtro_gatilho != "Todos os apontamentos":
                 df_ap_filt = df_ap_filt[df_ap_filt["StatusAcao"] == filtro_gatilho]
 
-            if ordenar_ap == "Ordenar: Mais Críticos Primeiro":
-                df_ap_filt = df_ap_filt.sort_values(["Prioridade", "Qtd", "Item"], ascending=[True, False, True])
+            if ordenar_ap == "Mais Críticos Primeiro":
+                df_ap_filt = df_ap_filt.sort_values(["Prioridade", "Qtd", "Item"], ascending=[True, False, True]).reset_index(drop=True)
             else:
-                df_ap_filt = df_ap_filt.sort_values("Item", ascending=True)
+                df_ap_filt = df_ap_filt.sort_values("Item", ascending=True).reset_index(drop=True)
+
+            # Paginação nativa por teclado (8 linhas por página para caber na TV sem barra de rolagem!)
+            linhas_por_pag = 8
+            total_linhas_ap = len(df_ap_filt)
+            total_pags_ap = max(1, (total_linhas_ap + linhas_por_pag - 1) // linhas_por_pag)
+
+            if st.session_state["apont_pagina_idx"] >= total_pags_ap:
+                st.session_state["apont_pagina_idx"] = 0
+
+            pag_c1, pag_c2, pag_c3 = st.columns([1.0, 1.4, 1.0])
+            with pag_c1:
+                if st.button("⬆ LINHAS ANTERIORES (SUBIR)", key="btn_ap_prev", disabled=(st.session_state["apont_pagina_idx"] == 0), use_container_width=True):
+                    st.session_state["apont_pagina_idx"] = max(0, st.session_state["apont_pagina_idx"] - 1)
+                    st.rerun()
+            with pag_c2:
+                ini_r = st.session_state["apont_pagina_idx"] * linhas_por_pag
+                fim_r = min(ini_r + linhas_por_pag, total_linhas_ap)
+                st.markdown(
+                    f'<div class="page-indicator-box">📄 Exibindo linhas {ini_r + 1 if total_linhas_ap > 0 else 0} a {fim_r} de {total_linhas_ap} &nbsp;(Página {st.session_state["apont_pagina_idx"] + 1}/{total_pags_ap})</div>',
+                    unsafe_allow_html=True
+                )
+            with pag_c3:
+                if st.button("⬇ PRÓXIMAS LINHAS (DESCER)", key="btn_ap_next", disabled=(st.session_state["apont_pagina_idx"] >= total_pags_ap - 1), use_container_width=True):
+                    st.session_state["apont_pagina_idx"] = min(total_pags_ap - 1, st.session_state["apont_pagina_idx"] + 1)
+                    st.rerun()
+
+            df_ap_pagina = df_ap_filt.iloc[ini_r:fim_r]
+
+            # Filtra quais dias mostrar conforme o seletor (1-15, 16-30 ou todos)
+            indices_dias_visiveis = []
+            for i_d, d_lbl in enumerate(nomes_dias):
+                d_num = int(d_lbl) if d_lbl.isdigit() else 0
+                if bloco_dias_sel == "Dias 1 a 15" and not (1 <= d_num <= 15):
+                    continue
+                if bloco_dias_sel == "Dias 16 a 30" and not (16 <= d_num <= 30):
+                    continue
+                indices_dias_visiveis.append((i_d, d_lbl))
 
             ths_dias = []
-            for d_lbl in nomes_dias:
+            for _, d_lbl in indices_dias_visiveis:
                 if d_lbl == "5":
-                    ths_dias.append('<th style="background-color:#D97706; color:#FFFFFF; min-width:36px;">5</th>')
+                    ths_dias.append('<th style="background-color:#D97706; color:#FFFFFF; min-width:38px;">5</th>')
                 elif d_lbl == "10":
-                    ths_dias.append('<th style="background-color:#DC2626; color:#FFFFFF; min-width:36px;">10</th>')
+                    ths_dias.append('<th style="background-color:#DC2626; color:#FFFFFF; min-width:38px;">10</th>')
                 else:
-                    ths_dias.append(f'<th style="min-width:32px;">{html.escape(d_lbl)}</th>')
+                    ths_dias.append(f'<th style="min-width:34px;">{html.escape(d_lbl)}</th>')
 
             linhas_ap_html = []
-            for _, row_ap in df_ap_filt.iterrows():
+            for _, row_ap in df_ap_pagina.iterrows():
                 st_acao = row_ap["StatusAcao"]
                 qtd_val = row_ap["Qtd"]
 
@@ -2880,7 +2855,9 @@ elif pagina == "Apontamentos":
                 )
 
                 tds_dias = []
-                for eh_x, tipo_cor in row_ap["Marcacoes"]:
+                marc_lista = row_ap["Marcacoes"]
+                for i_d, _ in indices_dias_visiveis:
+                    eh_x, tipo_cor = marc_lista[i_d] if i_d < len(marc_lista) else (False, "")
                     txt_x = "X" if eh_x else ""
                     if tipo_cor == "A3":
                         tds_dias.append(f'<td style="background-color:#DC2626; color:#FFFFFF; font-weight:900; text-align:center;">{txt_x}</td>')
@@ -2891,9 +2868,9 @@ elif pagina == "Apontamentos":
 
                 linha_tr = (
                     f'<tr>'
-                    f'<td class="apont-sticky-col" style="text-align:center; color:#F5B800; font-weight:900; min-width:58px;">{row_ap["Item"]}</td>'
-                    f'<td style="min-width:380px; font-weight:700;">{html.escape(row_ap["Descrição"])}</td>'
-                    f'<td style="text-align:center; font-weight:900; font-size:20px;">{qtd_val}</td>'
+                    f'<td style="text-align:center; color:#F5B800; font-weight:900; min-width:56px;">{row_ap["Item"]}</td>'
+                    f'<td style="min-width:360px; font-weight:700;">{html.escape(row_ap["Descrição"])}</td>'
+                    f'<td style="text-align:center; font-weight:900; font-size:21px;">{qtd_val}</td>'
                     f'<td style="text-align:center;">{barra_html}</td>'
                     f'<td style="text-align:center; white-space:nowrap;">{badge_g}</td>'
                     f'{"".join(tds_dias)}'
@@ -2902,11 +2879,11 @@ elif pagina == "Apontamentos":
                 linhas_ap_html.append(linha_tr)
 
             tabela_ap_html = (
-                f'<div class="matriz-wrapper" style="max-height: 520px; overflow-y: auto;">'
+                f'<div class="matriz-wrapper" tabindex="0">'
                 f'<table class="apont-table">'
                 f'<thead><tr>'
-                f'<th class="apont-sticky-col" style="min-width:58px;">Item</th>'
-                f'<th style="text-align:left; min-width:380px;">Descrição do Desvio</th>'
+                f'<th style="min-width:56px;">Item</th>'
+                f'<th style="text-align:left; min-width:360px;">Descrição do Desvio</th>'
                 f'<th style="min-width:75px;">Total</th>'
                 f'<th style="min-width:125px;">Meta (10)</th>'
                 f'<th style="min-width:190px;">Status / Ação</th>'
@@ -2921,16 +2898,19 @@ elif pagina == "Apontamentos":
         st.error(f"Erro ao carregar a aba APONTAMENTOS: {e}")
 
 # ==========================================
-# PÁGINA 6: 3W (PLANO DE AÇÃO 3W)
+# PÁGINA 6: 3W (PLANO DE AÇÃO 3W COM PAGINAÇÃO POR TECLADO)
 # ==========================================
 elif pagina == "3W":
     for key in ["w3_filtro_area", "w3_filtro_resp"]:
         if key not in st.session_state:
             st.session_state[key] = None
+    if "w3_pagina_idx" not in st.session_state:
+        st.session_state["w3_pagina_idx"] = 0
 
     def limpar_filtros_w3():
         st.session_state["w3_filtro_area"] = None
         st.session_state["w3_filtro_resp"] = None
+        st.session_state["w3_pagina_idx"] = 0
 
     try:
         df_w3 = carregar_aba("W3")
@@ -3022,7 +3002,7 @@ elif pagina == "3W":
                 df_t = df_t[df_t[col_resp].astype(str).str.strip() == st.session_state["w3_filtro_resp"]]
             return df_t
 
-        df_w3_filt = filtrar_w3_exceto(excluir_chave=None)
+        df_w3_filt = filtrar_w3_exceto(excluir_chave=None).reset_index(drop=True)
 
         total_w3 = len(df_w3_filt)
         qtd_conc_w3 = int((df_w3_filt["_estado_w3"] == "Concluído").sum())
@@ -3148,8 +3128,32 @@ elif pagina == "3W":
         st.markdown(f"<hr style='margin: 8px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
         st.markdown('<div class="section-title">DETALHAMENTO DOS PLANOS 3W</div>', unsafe_allow_html=True)
 
+        w3_por_pag = 6
+        total_pags_w3 = max(1, (total_w3 + w3_por_pag - 1) // w3_por_pag)
+        if st.session_state["w3_pagina_idx"] >= total_pags_w3:
+            st.session_state["w3_pagina_idx"] = 0
+
+        wp_c1, wp_c2, wp_c3 = st.columns([1.0, 1.4, 1.0])
+        with wp_c1:
+            if st.button("⬆ PLANOS ANTERIORES (SUBIR)", key="btn_w3_prev", disabled=(st.session_state["w3_pagina_idx"] == 0), use_container_width=True):
+                st.session_state["w3_pagina_idx"] = max(0, st.session_state["w3_pagina_idx"] - 1)
+                st.rerun()
+        with wp_c2:
+            ini_w3 = st.session_state["w3_pagina_idx"] * w3_por_pag
+            fim_w3 = min(ini_w3 + w3_por_pag, total_w3)
+            st.markdown(
+                f'<div class="page-indicator-box">📄 Exibindo planos {ini_w3 + 1 if total_w3 > 0 else 0} a {fim_w3} de {total_w3} &nbsp;(Página {st.session_state["w3_pagina_idx"] + 1}/{total_pags_w3})</div>',
+                unsafe_allow_html=True
+            )
+        with wp_c3:
+            if st.button("⬇ PRÓXIMOS PLANOS (DESCER)", key="btn_w3_next", disabled=(st.session_state["w3_pagina_idx"] >= total_pags_w3 - 1), use_container_width=True):
+                st.session_state["w3_pagina_idx"] = min(total_pags_w3 - 1, st.session_state["w3_pagina_idx"] + 1)
+                st.rerun()
+
+        df_w3_pagina = df_w3_filt.iloc[ini_w3:fim_w3]
+
         linhas_w3_html = []
-        for idx_item, (_, row_w) in enumerate(df_w3_filt.iterrows(), start=1):
+        for idx_item, (_, row_w) in enumerate(df_w3_pagina.iterrows(), start=ini_w3 + 1):
             prob_txt = html.escape(limpar_celula_texto(row_w[col_prob])) if col_prob else ""
             area_txt = html.escape(limpar_celula_texto(row_w[col_area])) if col_area else ""
             acao_html = formatar_texto_com_links_html(row_w[col_acao]) if col_acao else ""
@@ -3185,7 +3189,7 @@ elif pagina == "3W":
             )
 
         tabela_w3_html = (
-            f'<div class="matriz-wrapper" style="max-height: 520px; overflow-y: auto;">'
+            f'<div class="matriz-wrapper" tabindex="0">'
             f'<table class="matriz-table w3-table">'
             f'<thead><tr>'
             f'<th style="width:52px; text-align:center;">#</th>'
