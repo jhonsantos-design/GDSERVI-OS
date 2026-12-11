@@ -572,7 +572,7 @@ st.markdown(f"""
         height: 100%;
     }}
     .radar-scroll-list {{
-        max-height: 290px;
+        max-height: 310px;
         overflow-y: auto;
         padding-right: 4px;
     }}
@@ -684,6 +684,15 @@ st.markdown(f"""
         background-color: #B45309;
         color: #FFFFFF;
         margin-right: 6px;
+    }}
+    .radar-pill-st {{
+        font-weight: 800;
+        font-size: 13px;
+        padding: 2px 8px;
+        border-radius: 5px;
+        background-color: #1E293B;
+        color: #F5B800;
+        margin-left: 5px;
     }}
     .radar-empty {{
         text-align: center;
@@ -2107,7 +2116,7 @@ elif pagina == "Laboratório":
         st.error(f"Erro ao carregar a aba OS: {e}")
 
 # ==========================================
-# PÁGINA 3: SUPORTE TÉCNICO (RADAR POR STATUS, PRAZO E REGIÃO + PLANILHA FILTRÁVEL NO CABEÇALHO)
+# PÁGINA 3: SUPORTE TÉCNICO (FOCO DOA EM PROCESSO + CONCLUÍDAS FORA PRAZO + REGIÕES)
 # ==========================================
 elif pagina == "Suporte Técnico":
     for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc", "sup_filtro_doa"]:
@@ -2244,6 +2253,7 @@ elif pagina == "Suporte Técnico":
                 return "normal"
 
         df_rec["_prazo_status"] = [avaliar_prazo_rc(i) for i in df_rec.index]
+        df_rec["_eh_doa"] = df_rec[col_doa].apply(lambda v: normalizar_texto_sem_acento(v) == "SIM") if col_doa else False
         df_rec["_fora_prazo_aberto"] = df_rec["_prazo_status"].isin(["atraso_doa_aberto", "atraso_nao_doa_aberto"])
         df_rec["_fora_prazo_qualquer"] = df_rec["_prazo_status"].isin(["atraso_doa_aberto", "atraso_nao_doa_aberto", "atraso_concluido"])
         df_rec["_concluido"] = df_rec[col_status_r].apply(
@@ -2267,7 +2277,7 @@ elif pagina == "Suporte Técnico":
             df_rec = df_rec[df_rec["_mes_abertura"] == mes_selecionado]
 
         if apenas_doa and col_doa:
-            df_rec = df_rec[df_rec[col_doa].apply(normalizar_texto_sem_acento) == "SIM"]
+            df_rec = df_rec[df_rec["_eh_doa"]]
 
         if apenas_fora_prazo_sup:
             df_rec = df_rec[df_rec["_fora_prazo_qualquer"]]
@@ -2298,38 +2308,32 @@ elif pagina == "Suporte Técnico":
 
         # TMR Geral DOA + TMR por Região e Meta no Card 4 (exclui NÃO DOA)
         regioes_card4_html = ""
-        if col_doa:
-            df_doa_only = df_sup_filtrado[df_sup_filtrado[col_doa].apply(normalizar_texto_sem_acento) == "SIM"].copy()
-            qtd_doa = len(df_doa_only)
-            tmr_doa_val = df_doa_only["Dias Resolução"].dropna().mean()
-            tmr_doa_str = f"{tmr_doa_val:.1f}".replace(".", ",") + "d" if pd.notna(tmr_doa_val) else "-"
+        df_doa_only = df_sup_filtrado[df_sup_filtrado["_eh_doa"]].copy()
+        qtd_doa = len(df_doa_only)
+        tmr_doa_val = df_doa_only["Dias Resolução"].dropna().mean() if qtd_doa > 0 else np.nan
+        tmr_doa_str = f"{tmr_doa_val:.1f}".replace(".", ",") + "d" if pd.notna(tmr_doa_val) else "-"
 
-            if col_regiao_r and len(df_doa_only) > 0:
-                df_doa_reg = df_doa_only[df_doa_only[col_regiao_r].notna() & df_doa_only["Dias Resolução"].notna()].copy()
-                df_doa_reg["_reg_limpa"] = df_doa_reg[col_regiao_r].astype(str).str.strip()
-                df_doa_reg = df_doa_reg[df_doa_reg["_reg_limpa"] != ""]
-                if len(df_doa_reg) > 0:
-                    medias_reg = df_doa_reg.groupby("_reg_limpa")["Dias Resolução"].mean().sort_values(ascending=False)
-                    itens_reg = []
-                    for reg_nome, media_r in medias_reg.items():
-                        meta_r = obter_meta_regiao_doa(reg_nome)
-                        media_fmt = f"{media_r:.1f}".replace(".", ",") + "d"
-                        if meta_r is not None:
-                            acima = media_r > meta_r
-                            cor_r = ("#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626") if acima else ("#4ADE80" if st.session_state["tema_escuro"] else "#15803D")
-                            meta_txt = f" <span style='opacity:0.85; font-size:14px;'>(meta {meta_r}d)</span>"
-                        else:
-                            cor_r = COR_KPI_VALOR
-                            meta_txt = ""
-                        itens_reg.append(
-                            f'<div class="tmr-regiao-item"><span>{html.escape(reg_nome)}{meta_txt}</span><b style="color:{cor_r};">{media_fmt}</b></div>'
-                        )
-                    regioes_card4_html = f'<div class="tmr-regiao-box">{"".join(itens_reg)}</div>'
-        else:
-            df_doa_only = pd.DataFrame()
-            qtd_doa = 0
-            tmr_doa_val = np.nan
-            tmr_doa_str = "-"
+        if col_regiao_r and len(df_doa_only) > 0:
+            df_doa_reg = df_doa_only[df_doa_only[col_regiao_r].notna() & df_doa_only["Dias Resolução"].notna()].copy()
+            df_doa_reg["_reg_limpa"] = df_doa_reg[col_regiao_r].astype(str).str.strip()
+            df_doa_reg = df_doa_reg[df_doa_reg["_reg_limpa"] != ""]
+            if len(df_doa_reg) > 0:
+                medias_reg = df_doa_reg.groupby("_reg_limpa")["Dias Resolução"].mean().sort_values(ascending=False)
+                itens_reg = []
+                for reg_nome, media_r in medias_reg.items():
+                    meta_r = obter_meta_regiao_doa(reg_nome)
+                    media_fmt = f"{media_r:.1f}".replace(".", ",") + "d"
+                    if meta_r is not None:
+                        acima = media_r > meta_r
+                        cor_r = ("#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626") if acima else ("#4ADE80" if st.session_state["tema_escuro"] else "#15803D")
+                        meta_txt = f" <span style='opacity:0.85; font-size:14px;'>(meta {meta_r}d)</span>"
+                    else:
+                        cor_r = COR_KPI_VALOR
+                        meta_txt = ""
+                    itens_reg.append(
+                        f'<div class="tmr-regiao-item"><span>{html.escape(reg_nome)}{meta_txt}</span><b style="color:{cor_r};">{media_fmt}</b></div>'
+                    )
+                regioes_card4_html = f'<div class="tmr-regiao-box">{"".join(itens_reg)}</div>'
 
         # ==========================================
         # LINHA 1: OS 5 CARDS DE KPI (CARD 1 AO CARD 5)
@@ -2437,90 +2441,117 @@ elif pagina == "Suporte Técnico":
             except Exception as err_p:
                 st.warning(f"Aba 'PEÇAS': {err_p}")
 
-        # Função auxiliar para montar lista de RCs nos cards de radar
-        def montar_lista_rcs_card(df_sub, classe_item, msg_vazio, mostrar_regiao=True, mostrar_status=False):
+        # Função auxiliar para montar lista detalhada de RCs nos cards
+        def montar_lista_rcs_detalhada(df_sub, classe_item, msg_vazio, modo="geral"):
             if len(df_sub) == 0:
                 return f'<div class="radar-empty">{msg_vazio}</div>'
             blocos = []
             for _, r_al in df_sub.iterrows():
                 rc_num = limpar_celula_texto(r_al[col_rc]) if col_rc else "-"
-                eh_doa_al = (normalizar_texto_sem_acento(r_al[col_doa]) == "SIM") if col_doa else False
+                eh_doa_al = bool(r_al["_eh_doa"])
                 pill_tipo = '<span class="radar-pill-doa">DOA</span>' if eh_doa_al else '<span class="radar-pill-ndoa">NÃO DOA</span>'
                 cli_nm = limpar_celula_texto(r_al[col_cliente_r]) if col_cliente_r else "-"
                 reg_nm = limpar_celula_texto(r_al[col_regiao_r]) if col_regiao_r else "-"
                 st_nm = limpar_celula_texto(r_al[col_status_r]) if col_status_r else "-"
+                acao_nm = limpar_celula_texto(r_al[col_acao]) if col_acao else "-"
                 prod_nm = limpar_celula_texto(r_al[col_produto_r]) if col_produto_r else "-"
                 falha_nm = limpar_celula_texto(r_al[col_previa]) if col_previa else "-"
-                dias_v = limpar_celula_texto(r_al["Dias Resolução"])
+                em_nm = limpar_celula_texto(r_al[col_emissao_r]) if col_emissao_r else "-"
+                fim_nm = limpar_celula_texto(r_al[col_finalizacao]) if col_finalizacao else "-"
+                lim_nm = limpar_celula_texto(r_al[col_limite]) if col_limite else "-"
+                dias_num = r_al["Dias Resolução"]
+                dias_v = limpar_celula_texto(dias_num)
+                meta_reg = obter_meta_regiao_doa(reg_nm)
 
-                tags_meta = []
-                if mostrar_regiao and reg_nm:
-                    tags_meta.append(html.escape(reg_nm))
-                if mostrar_status and st_nm:
-                    tags_meta.append(html.escape(st_nm))
-                meta_str = f" ({' • '.join(tags_meta)})" if tags_meta else ""
+                # Subtítulo de prazo específico por modo
+                if modo == "doa_atraso" and pd.notna(dias_num) and meta_reg is not None:
+                    excesso = int(dias_num - meta_reg)
+                    sub_prazo = f"Meta {reg_nm}: {meta_reg}d • +{excesso}d acima"
+                elif modo == "doa_prazo" and pd.notna(dias_num) and meta_reg is not None:
+                    restante = int(meta_reg - dias_num)
+                    sub_prazo = f"Meta {reg_nm}: {meta_reg}d • Faltam {restante}d" if restante > 0 else f"Meta {reg_nm}: {meta_reg}d • Vence hoje"
+                elif modo == "conc_atraso":
+                    if eh_doa_al and pd.notna(dias_num) and meta_reg is not None:
+                        sub_prazo = f"Fim: {fim_nm} • Meta DOA {reg_nm}: {meta_reg}d (+{int(dias_num - meta_reg)}d)"
+                    else:
+                        sub_prazo = f"Fim: {fim_nm} • Limite: {lim_nm}"
+                else:
+                    sub_prazo = f"Meta DOA: {meta_reg}d" if (eh_doa_al and meta_reg is not None) else (f"Limite: {lim_nm}" if lim_nm else "")
+
+                linha_datas_conc = f" • 📅 Dir.: {html.escape(em_nm)} → Fim: {html.escape(fim_nm)}" if (modo == "conc_atraso" and em_nm) else ""
+                linha_acao = f" • 🛠️ {html.escape(acao_nm)}" if acao_nm else ""
 
                 blocos.append(
                     f'<div class="radar-item {classe_item}">'
-                    f'<div>{pill_tipo}<span class="radar-num">RC {html.escape(rc_num)}</span> • <b>{html.escape(cli_nm)}</b>{meta_str}'
-                    f'<br><span style="font-size:15px; opacity:0.88;">📦 {html.escape(prod_nm[:45])} &nbsp;|&nbsp; ⚠️ {html.escape(falha_nm[:65])}</span></div>'
-                    f'<span class="radar-pill-qtd">{dias_v}d</span>'
+                    f'<div>{pill_tipo}<span class="radar-num">RC {html.escape(rc_num)}</span> • <b>{html.escape(cli_nm)}</b> ({html.escape(reg_nm)})'
+                    f'<span class="radar-pill-st">{html.escape(st_nm)}</span>{linha_datas_conc}'
+                    f'<br><span style="font-size:15.5px; opacity:0.9;">📦 {html.escape(prod_nm[:46])} &nbsp;|&nbsp; ⚠️ {html.escape(falha_nm[:65])}{linha_acao}</span></div>'
+                    f'<div style="text-align:right; white-space:nowrap;"><span class="radar-pill-qtd">{dias_v}d</span>'
+                    f'<br><span style="font-size:13.5px; font-weight:800; opacity:0.9;">{html.escape(sub_prazo)}</span></div>'
                     f'</div>'
                 )
             return f'<div class="radar-scroll-list">{"".join(blocos)}</div>'
 
         # ==========================================
-        # LINHA 2: RADAR DE RCs POR STATUS E POR PRAZO (SIMILAR À PÁGINA APONTAMENTOS)
+        # LINHA 2: RADAR DOA EM PROCESSO (FORA DO PRAZO VS DENTRO DO PRAZO)
         # ==========================================
         st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-        st.markdown('<div class="section-title">RADAR DE RCs — POR STATUS E POR PRAZO</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-title">🎯 RADAR DOA — RECLAMAÇÕES DOA EM PROCESSO E SEUS PRAZOS</div>', unsafe_allow_html=True)
 
-        df_rc_em_proc = df_sup_filtrado[~df_sup_filtrado["_concluido"]].sort_values("Dias Resolução", ascending=False)
-        df_rc_concl = df_sup_filtrado[df_sup_filtrado["_concluido"]].sort_values("Dias Resolução", ascending=False)
-        df_rc_fora_prazo = df_sup_filtrado[df_sup_filtrado["_fora_prazo_aberto"]].sort_values("Dias Resolução", ascending=False)
-        df_rc_no_prazo = df_sup_filtrado[~df_sup_filtrado["_fora_prazo_aberto"]].sort_values("Dias Resolução", ascending=False)
+        df_doa_em_proc = df_sup_filtrado[(df_sup_filtrado["_eh_doa"]) & (~df_sup_filtrado["_concluido"])].copy()
+        df_doa_proc_atraso = df_doa_em_proc[df_doa_em_proc["_prazo_status"] == "atraso_doa_aberto"].sort_values("Dias Resolução", ascending=False)
+        df_doa_proc_no_prazo = df_doa_em_proc[df_doa_em_proc["_prazo_status"] != "atraso_doa_aberto"].sort_values("Dias Resolução", ascending=False)
 
-        sr_t1, sr_t2 = st.columns(2) if not is_mobile else (st.container(), st.container())
-        with sr_t1:
+        d_c1, d_c2 = st.columns(2) if not is_mobile else (st.container(), st.container())
+        with d_c1:
             st.markdown(
                 f'<div class="radar-col-card">'
-                f'<div class="radar-header-3w"><span>⏳ STATUS: EM PROCESSO</span><span>{len(df_rc_em_proc)}</span></div>'
-                f'{montar_lista_rcs_card(df_rc_em_proc, "radar-item-3w", "Nenhuma RC em processo")}'
+                f'<div class="radar-header-a3"><span>🚨 DOA EM PROCESSO — FORA DO PRAZO</span><span>{len(df_doa_proc_atraso)}</span></div>'
+                f'{montar_lista_rcs_detalhada(df_doa_proc_atraso, "radar-item-a3", "✅ Nenhuma RC DOA em processo fora do prazo!", modo="doa_atraso")}'
                 f'</div>',
                 unsafe_allow_html=True
             )
-        with sr_t2:
+        with d_c2:
             st.markdown(
                 f'<div class="radar-col-card">'
-                f'<div class="radar-header-ok"><span>✅ STATUS: CONCLUÍDO</span><span>{len(df_rc_concl)}</span></div>'
-                f'{montar_lista_rcs_card(df_rc_concl, "radar-item-ok", "Nenhuma RC concluída neste filtro")}'
-                f'</div>',
-                unsafe_allow_html=True
-            )
-
-        sr_b1, sr_b2 = st.columns(2) if not is_mobile else (st.container(), st.container())
-        with sr_b1:
-            st.markdown(
-                f'<div class="radar-col-card">'
-                f'<div class="radar-header-a3"><span>🚨 PRAZO: FORA DO PRAZO (EM PROCESSO DOA & NÃO DOA)</span><span>{len(df_rc_fora_prazo)}</span></div>'
-                f'{montar_lista_rcs_card(df_rc_fora_prazo, "radar-item-a3", "✅ Nenhuma RC em processo fora do prazo!")}'
-                f'</div>',
-                unsafe_allow_html=True
-            )
-        with sr_b2:
-            st.markdown(
-                f'<div class="radar-col-card">'
-                f'<div class="radar-header-acomp"><span>🛡️ PRAZO: DENTRO DO PRAZO / CONCLUÍDAS</span><span>{len(df_rc_no_prazo)}</span></div>'
-                f'{montar_lista_rcs_card(df_rc_no_prazo, "radar-item-acomp", "Nenhuma RC neste grupo")}'
+                f'<div class="radar-header-3w"><span>⏳ DOA EM PROCESSO — DENTRO DO PRAZO</span><span>{len(df_doa_proc_no_prazo)}</span></div>'
+                f'{montar_lista_rcs_detalhada(df_doa_proc_no_prazo, "radar-item-3w", "Nenhuma RC DOA em processo no prazo neste filtro", modo="doa_prazo")}'
                 f'</div>',
                 unsafe_allow_html=True
             )
 
         # ==========================================
-        # LINHA 3: RADAR DE RCs POR REGIÃO
+        # LINHA 3: CONCLUÍDAS FORA DO PRAZO (DETALHES) + RADAR POR STATUS / REGIÃO
         # ==========================================
         st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-        st.markdown('<div class="section-title">RADAR DE RCs — POR REGIÃO (COM TMR DOA vs. META REGIONAL)</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-title">⚠️ CONCLUÍDAS FORA DO PRAZO & VISÃO GERAL POR STATUS</div>', unsafe_allow_html=True)
+
+        df_conc_fora_lista = df_sup_filtrado[df_sup_filtrado["_prazo_status"] == "atraso_concluido"].sort_values("Dias Resolução", ascending=False)
+        df_nao_doa_atraso = df_sup_filtrado[df_sup_filtrado["_prazo_status"] == "atraso_nao_doa_aberto"].sort_values("Dias Resolução", ascending=False)
+
+        c_f1, c_f2 = st.columns([1.35, 1.0]) if not is_mobile else (st.container(), st.container())
+        with c_f1:
+            st.markdown(
+                f'<div class="radar-col-card">'
+                f'<div class="radar-header-3w"><span>⚠️ CONCLUÍDAS FORA DO PRAZO (DOA & NÃO DOA)</span><span>{len(df_conc_fora_lista)}</span></div>'
+                f'{montar_lista_rcs_detalhada(df_conc_fora_lista, "radar-item-3w", "✅ Nenhuma RC concluída fora do prazo neste filtro", modo="conc_atraso")}'
+                f'</div>',
+                unsafe_allow_html=True
+            )
+        with c_f2:
+            st.markdown(
+                f'<div class="radar-col-card">'
+                f'<div class="radar-header-acomp"><span>📌 NÃO DOA EM PROCESSO FORA DO PRAZO</span><span>{len(df_nao_doa_atraso)}</span></div>'
+                f'{montar_lista_rcs_detalhada(df_nao_doa_atraso, "radar-item-acomp", "✅ Nenhuma RC Não DOA em processo fora do prazo", modo="geral")}'
+                f'</div>',
+                unsafe_allow_html=True
+            )
+
+        # ==========================================
+        # LINHA 4: RADAR DE RCs POR REGIÃO
+        # ==========================================
+        st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+        st.markdown('<div class="section-title">🌎 RADAR DE RCs — POR REGIÃO (TMR DOA vs. META REGIONAL)</div>', unsafe_allow_html=True)
 
         if col_regiao_r and col_regiao_r in df_sup_filtrado.columns:
             df_reg_valid = df_sup_filtrado.copy()
@@ -2533,13 +2564,9 @@ elif pagina == "Suporte Técnico":
                     col_destino = cols_reg_cards[idx_rg % len(cols_reg_cards)]
                     df_sub_reg = df_reg_valid[df_reg_valid["_reg_exib"] == reg_titulo].sort_values("Dias Resolução", ascending=False)
 
-                    # Calcula TMR DOA apenas para casos DOA dessa região
                     meta_reg_num = obter_meta_regiao_doa(reg_titulo)
-                    if col_doa:
-                        df_doa_rg = df_sub_reg[df_sub_reg[col_doa].apply(normalizar_texto_sem_acento) == "SIM"]
-                        tmr_rg = df_doa_rg["Dias Resolução"].dropna().mean()
-                    else:
-                        tmr_rg = np.nan
+                    df_doa_rg = df_sub_reg[df_sub_reg["_eh_doa"]]
+                    tmr_rg = df_doa_rg["Dias Resolução"].dropna().mean() if len(df_doa_rg) > 0 else np.nan
 
                     if pd.notna(tmr_rg) and meta_reg_num is not None:
                         tmr_rg_fmt = f"{tmr_rg:.1f}".replace(".", ",") + "d"
@@ -2560,13 +2587,13 @@ elif pagina == "Suporte Técnico":
                         st.markdown(
                             f'<div class="radar-col-card">'
                             f'<div class="{classe_hdr_rg}"><span>🌎 {html.escape(reg_titulo)}{info_meta_hdr}</span><span>{len(df_sub_reg)}</span></div>'
-                            f'{montar_lista_rcs_card(df_sub_reg, classe_it_rg, "Nenhuma RC nesta região", mostrar_regiao=False, mostrar_status=True)}'
+                            f'{montar_lista_rcs_detalhada(df_sub_reg, classe_it_rg, "Nenhuma RC nesta região", modo="geral")}'
                             f'</div>',
                             unsafe_allow_html=True
                         )
 
         # ==========================================
-        # LINHA 4: PLANILHA INTERATIVA COM FILTRAGEM PELO CABEÇALHO
+        # LINHA 5: PLANILHA COMPLETA INTERATIVA COM FILTRAGEM PELO CABEÇALHO
         # ==========================================
         st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
         st.markdown('<div class="section-title">PLANILHA COMPLETA DE RECLAMAÇÕES (CLIQUE NO CABEÇALHO DAS COLUNAS PARA FILTRAR / ORDENAR)</div>', unsafe_allow_html=True)
