@@ -4,7 +4,7 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 import html
-from html.parser import HTMLParser
+import base64
 import re
 import zipfile
 import xml.etree.ElementTree as ET
@@ -153,12 +153,12 @@ st.markdown(f"""
         background-color: {COR_CONTROLE_BG};
         color: {COR_TEXTO_GERAL};
         border-color: {COR_CONTROLE_BORDA};
-        font-size: 17px !important;
-        padding: 9px 14px !important;
-        min-height: 48px !important;
+        font-size: 16px !important;
+        padding: 8px 11px !important;
+        min-height: 46px !important;
     }}
     [data-baseweb="button-group"] button p {{
-        font-size: 17px !important;
+        font-size: 16px !important;
         font-weight: 800 !important;
         color: inherit !important;
     }}
@@ -562,7 +562,7 @@ st.markdown(f"""
         text-align: center;
         font-size: 17px;
     }}
-    /* RADAR CARDS (APONTAMENTOS, SUPORTE, 3W E NOTAS) */
+    /* RADAR CARDS (APONTAMENTOS, SUPORTE, 3W, NOTAS, SIPOC) */
     .radar-col-card {{
         background-color: {COR_CARD_FUNDO};
         border: 2px solid {COR_CARD_BORDA};
@@ -726,6 +726,28 @@ st.markdown(f"""
         color: #F5B800;
         margin-left: 5px;
     }}
+    .w3-badge-interno {{
+        display: inline-block;
+        background-color: #1E3A8A;
+        color: #93C5FD;
+        border: 1.5px solid #3B82F6;
+        font-weight: 900;
+        padding: 3px 10px;
+        border-radius: 6px;
+        font-size: 14px;
+        white-space: nowrap;
+    }}
+    .w3-badge-externo {{
+        display: inline-block;
+        background-color: #581C87;
+        color: #F3E8FF;
+        border: 1.5px solid #C084FC;
+        font-weight: 900;
+        padding: 3px 10px;
+        border-radius: 6px;
+        font-size: 14px;
+        white-space: nowrap;
+    }}
     .radar-empty {{
         text-align: center;
         padding: 18px 10px;
@@ -885,32 +907,52 @@ st.markdown(f"""
     </style>
 """, unsafe_allow_html=True)
 
-# Planilhas e Documentos conectados
-SHEET_ID = "1cVPTnNjHplHsHaXUTfLDWQuN6jVsEww8Jr7GMD9piA4"
-SHEET_ID_A3 = "1Tqxt0js4MXRJpcArj1yDTIgtefmmb_oQE2XJbdfsQh0"
-DOC_ID_NOTAS = "1a7-ojHXOZWN9e7rnxbpGb-BuG-Px0RzmBH4N_Z6db7g"
+# ==========================================
+# PLANILHAS CONECTADAS (BASE GD, BASE GD REV2 E A3)
+# ==========================================
+SHEET_ID = "1cVPTnNjHplHsHaXUTfLDWQuN6jVsEww8Jr7GMD9piA4"       # Base GD
+SHEET_ID_REV2 = ""                                               # <-- COLOQUE AQUI O ID DA PLANILHA "Base GD rev2" (SE FOR A MESMA, PODE DEIXAR VAZIO)
+SHEET_ID_A3 = "1Tqxt0js4MXRJpcArj1yDTIgtefmmb_oQE2XJbdfsQh0"    # A3 Indicadores
 
 NOMES_ABAS = {
     "OS": "3 - OS",
+    "OS2": "OS2",
     "RECLAMACOES": "1 - RECLAMAÇÕES",
     "CUSTOS": "2 - CUSTOS",
     "APONTAMENTOS": "APONTAMENTOS",
     "W3": "3W",
+    "W3_EXTERNO": "3W EXTERNO",
     "MATRIZ": "MATRIZ DE RESPONSABILIDADE",
     "PEDIDOS_TESTE": "PEDIDOS PARA TESTE",
     "PECAS": "PEÇAS",
+    "ASSUNTOS_GERAIS": "ASSUNTOS GERAIS",
+    "CADEIA_AJUDA": "CADEIA DE AJUDA",
+    "SIPOC": "SIPOC",
+    "AUTORIZADAS": "AUTORIZADAS",
 }
 
 GIDS_ABAS = {
     "OS": "",
+    "OS2": "",
     "RECLAMACOES": "",  # <-- COLOQUE AQUI O GID DA ABA 1 - RECLAMAÇÕES (EX: "123456789")
     "CUSTOS": "",
     "APONTAMENTOS": "",
     "W3": "",
+    "W3_EXTERNO": "",
     "MATRIZ": "",
     "PEDIDOS_TESTE": "",
     "PECAS": "",
+    "ASSUNTOS_GERAIS": "",
+    "CADEIA_AJUDA": "",
+    "SIPOC": "",
+    "AUTORIZADAS": "",
 }
+
+def _obter_sheet_id_para_chave(chave_aba):
+    chaves_rev2 = {"ASSUNTOS_GERAIS", "W3_EXTERNO", "CADEIA_AJUDA", "SIPOC", "AUTORIZADAS"}
+    if chave_aba in chaves_rev2 and SHEET_ID_REV2.strip():
+        return SHEET_ID_REV2.strip()
+    return SHEET_ID
 
 def processar_clique_grafico(evento, chart_key, filtro_key, extrair_valor_fn, curve_filtro=None):
     """Controla cliques nos gráficos sem entrar em loop de rerun quando o gráfico é redesenhado."""
@@ -942,236 +984,6 @@ def montar_url_sheets(sheet_id, nome_aba="", gid="", range_celulas=""):
             params["range"] = range_celulas
         query = urllib.parse.urlencode(params)
     return urllib.parse.urlunparse(("https", "docs.google.com", path, "", query, ""))
-
-class _ParserGoogleDocsHTML(HTMLParser):
-    """Extrai blocos de parágrafo/lista/título do Google Docs exportado em HTML preservando negrito e destaque amarelo."""
-    def __init__(self):
-        super().__init__()
-        self.classes_amarelas = set()
-        self.classes_negrito = set()
-        self.in_style = False
-        self.style_buf = []
-        self.in_block = False
-        self.block_tag = ""
-        self.curr_segments = []
-        self.span_stack = []
-        self.blocks = []
-
-    def handle_starttag(self, tag, attrs):
-        ad = dict(attrs)
-        if tag == "style":
-            self.in_style = True
-            self.style_buf = []
-        elif tag in ("p", "h1", "h2", "h3", "h4", "h5", "li"):
-            self.in_block = True
-            self.block_tag = tag
-            self.curr_segments = []
-        elif tag == "span" and self.in_block:
-            cls_list = ad.get("class", "").split()
-            style_inline = ad.get("style", "").lower()
-            is_hl = any(c in self.classes_amarelas for c in cls_list) or ("#ffff" in style_inline or "yellow" in style_inline or "rgb(255, 255" in style_inline)
-            is_b = any(c in self.classes_negrito for c in cls_list) or ("font-weight:700" in style_inline or "font-weight: 700" in style_inline or "bold" in style_inline)
-            self.span_stack.append((is_hl, is_b))
-        elif tag in ("b", "strong") and self.in_block:
-            self.span_stack.append((False, True))
-        elif tag == "br" and self.in_block:
-            self.curr_segments.append((" ", False, False))
-
-    def handle_endtag(self, tag):
-        if tag == "style" and self.in_style:
-            self.in_style = False
-            css_txt = "".join(self.style_buf)
-            for cls_nm, body in re.findall(r"\.([a-zA-Z0-9_\-]+)\s*\{([^}]*)\}", css_txt):
-                b_low = body.lower()
-                if any(k in b_low for k in ["#ffff00", "#fff2cc", "#ffe599", "#fce8b2", "rgb(255, 255, 0)", "yellow"]):
-                    self.classes_amarelas.add(cls_nm)
-                if "font-weight:700" in b_low or "font-weight: 700" in b_low or "font-weight:bold" in b_low:
-                    self.classes_negrito.add(cls_nm)
-        elif tag in ("span", "b", "strong") and self.in_block and self.span_stack:
-            self.span_stack.pop()
-        elif tag in ("p", "h1", "h2", "h3", "h4", "h5", "li") and self.in_block:
-            self.in_block = False
-            texto_pleno = "".join(s[0] for s in self.curr_segments).strip()
-            if texto_pleno:
-                self.blocks.append({
-                    "tag": self.block_tag,
-                    "texto": texto_pleno,
-                    "segmentos": list(self.curr_segments),
-                })
-
-    def handle_data(self, data):
-        if self.in_style:
-            self.style_buf.append(data)
-        elif self.in_block:
-            is_hl = any(s[0] for s in self.span_stack)
-            is_b = any(s[1] for s in self.span_stack)
-            self.curr_segments.append((data, is_hl, is_b))
-
-def _formatar_segmentos_nota_html(segmentos):
-    partes = []
-    for txt, is_hl, is_b in segmentos:
-        # Remove símbolos de checkbox vazios no início
-        txt_limpo = re.sub(r"^[☐☑✓✔]\s*", "", txt)
-        if not txt_limpo:
-            continue
-        esc = html.escape(txt_limpo)
-        if is_hl:
-            partes.append(f'<span class="nota-highlight">{esc}</span>')
-        elif is_b:
-            partes.append(f"<b>{esc}</b>")
-        else:
-            partes.append(esc)
-    res = "".join(partes).strip()
-    res = re.sub(
-        r"(Atualiza[çc][ãa]o\s+\d{1,2}/\d{1,2}[^<]*)",
-        r'<span class="nota-highlight">\1</span>',
-        res,
-        flags=re.IGNORECASE
-    )
-    return res
-
-def _extrair_data_guia_ou_reuniao(texto_linha):
-    """Detecta se a linha inicia uma nova Guia/Data (ex: '11/12/2026' ou '11 de dez. de 2026 08:30...')."""
-    txt = texto_linha.strip()
-    # 1. Título curto da guia no formato DD/MM/AAAA
-    m_curta = re.match(r"^(\d{1,2}/\d{1,2}/\d{2,4})$", txt)
-    if m_curta:
-        dt_obj = converter_data_pt(m_curta.group(1))
-        if pd.notna(dt_obj):
-            return dt_obj.strftime("%d/%m/%Y"), dt_obj, ""
-
-    # 2. Cabeçalho interno da reunião: "11 de dez. de 2026 08:30 GD de Serviços"
-    m_ext = re.match(
-        r"^(\d{1,2})\s+de\s+([a-zç]{3,10})\.?\s+de\s+(\d{4})(.*)$",
-        txt,
-        flags=re.IGNORECASE
-    )
-    if m_ext:
-        dia_s, mes_s, ano_s, resto = m_ext.groups()
-        meses_map = {
-            "jan": "01", "fev": "02", "mar": "03", "abr": "04",
-            "mai": "05", "jun": "06", "jul": "07", "ago": "08",
-            "set": "09", "out": "10", "nov": "11", "dez": "12"
-        }
-        mes_num = meses_map.get(normalizar_texto_sem_acento(mes_s)[:3].lower())
-        if mes_num:
-            data_fmt = f"{int(dia_s):02d}/{mes_num}/{ano_s}"
-            dt_obj = pd.to_datetime(data_fmt, format="%d/%m/%Y", errors="coerce")
-            return data_fmt, dt_obj, txt
-
-    return None, pd.NaT, ""
-
-@st.cache_data(ttl=120)
-def carregar_notas_acompanhamento():
-    """Lê as guias laterais do Google Docs (11/12/2026, 10/12/2026...) e separa cada data individualmente."""
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
-
-    path = f"/document/d/{DOC_ID_NOTAS}/export"
-    url_doc = urllib.parse.urlunparse(("https", "docs.google.com", path, "", "format=html", ""))
-    req = urllib.request.Request(url_doc, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
-        html_doc = response.read().decode("utf-8", errors="replace")
-
-    if "<title>Google Docs" in html_doc and "accounts.google.com" in html_doc[:1500]:
-        raise ValueError("O Google Docs pediu login. Configure o compartilhamento como 'Qualquer pessoa com o link'.")
-
-    parser = _ParserGoogleDocsHTML()
-    parser.feed(html_doc)
-
-    reunioes = []
-    reuniao_atual = None
-    secao_atual = "Assuntos gerais do depto"
-
-    for blk in parser.blocks:
-        txt_bruto = blk["texto"].strip()
-        txt_sem_box = re.sub(r"^[☐☑✓✔•\-\*]+\s*", "", txt_bruto).strip()
-        if not txt_sem_box:
-            continue
-
-        data_detectada, dt_obj, sub_detectado = _extrair_data_guia_ou_reuniao(txt_sem_box)
-        if data_detectada:
-            # Se a guia já foi aberta pelo título curto "11/12/2026" e a linha seguinte é "11 de dez. de 2026...", apenas atualiza o subtítulo
-            if reuniao_atual and reuniao_atual["data"] == data_detectada and not reuniao_atual["ordem_secoes"] and not reuniao_atual["participantes"]:
-                if sub_detectado:
-                    reuniao_atual["subtitulo"] = sub_detectado
-                continue
-
-            if reuniao_atual:
-                reunioes.append(reuniao_atual)
-
-            reuniao_atual = {
-                "data": data_detectada,
-                "dt_obj": dt_obj,
-                "subtitulo": sub_detectado,
-                "participantes": "",
-                "secoes": {},
-                "ordem_secoes": [],
-            }
-            secao_atual = "Assuntos gerais do depto"
-            continue
-
-        if reuniao_atual is None:
-            reuniao_atual = {
-                "data": "Notas Gerais",
-                "dt_obj": pd.NaT,
-                "subtitulo": "",
-                "participantes": "",
-                "secoes": {},
-                "ordem_secoes": [],
-            }
-
-        if txt_sem_box.lower().startswith("participantes:"):
-            reuniao_atual["participantes"] = txt_sem_box
-            continue
-
-        eh_cabecalho_secao = (
-            blk["tag"] != "li"
-            and not txt_bruto.startswith(("☐", "☑", "•", "-"))
-            and len(txt_sem_box) <= 65
-            and (
-                txt_sem_box.endswith(":")
-                or normalizar_texto_sem_acento(txt_sem_box) in [
-                    "ASSUNTOS GERAIS DO DEPTO",
-                    "SUPORTE TECNICO",
-                    "LABORATORIO/ALMOX",
-                    "ADMINISTRATIVO/RECEBIMENTO",
-                    "ADMINISTRATIVO/PECAS",
-                    "AUTORIZADAS/ REDE/ RECLAMACOES",
-                ]
-            )
-        )
-        if eh_cabecalho_secao:
-            secao_atual = txt_sem_box.rstrip(":").strip()
-            if secao_atual not in reuniao_atual["secoes"]:
-                reuniao_atual["secoes"][secao_atual] = []
-                reuniao_atual["ordem_secoes"].append(secao_atual)
-            continue
-
-        if secao_atual not in reuniao_atual["secoes"]:
-            reuniao_atual["secoes"][secao_atual] = []
-            reuniao_atual["ordem_secoes"].append(secao_atual)
-
-        item_html = _formatar_segmentos_nota_html(blk["segmentos"])
-        if not item_html:
-            continue
-        tem_atualizacao = ("nota-highlight" in item_html)
-        reuniao_atual["secoes"][secao_atual].append({
-            "texto": txt_sem_box,
-            "html": item_html,
-            "destaque": tem_atualizacao,
-        })
-
-    if reuniao_atual:
-        reunioes.append(reuniao_atual)
-
-    # Ordena sempre da guia mais recente para a mais antiga
-    reunioes.sort(
-        key=lambda r: r["dt_obj"] if pd.notna(r["dt_obj"]) else pd.Timestamp.min,
-        reverse=True
-    )
-    return reunioes
 
 def normalizar_texto_sem_acento(texto):
     if pd.isna(texto):
@@ -1223,14 +1035,15 @@ def formatar_texto_com_links_html(texto):
     )
 
 @st.cache_data(ttl=180)
-def carregar_aba(chave_aba):
+def carregar_aba(chave_aba, sheet_id_override=None, header_row=0):
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
 
+    alvo_id = sheet_id_override if sheet_id_override else _obter_sheet_id_para_chave(chave_aba)
     gid = GIDS_ABAS.get(chave_aba, "").strip()
     nome_real = NOMES_ABAS.get(chave_aba, chave_aba).strip()
-    url = montar_url_sheets(SHEET_ID, nome_aba=nome_real, gid=gid)
+    url = montar_url_sheets(alvo_id, nome_aba=nome_real, gid=gid)
 
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
@@ -1242,10 +1055,79 @@ def carregar_aba(chave_aba):
     if not conteudo.strip():
         raise ValueError(f"A aba '{nome_real}' retornou vazia.")
 
-    df = pd.read_csv(io.StringIO(conteudo))
-    df.columns = df.columns.str.strip()
-    df = df.loc[:, ~df.columns.duplicated()].copy()
+    df = pd.read_csv(io.StringIO(conteudo), header=header_row)
+    if header_row is not None:
+        df.columns = df.columns.astype(str).str.strip()
+        df = df.loc[:, ~df.columns.duplicated()].copy()
     return df
+
+@st.cache_data(ttl=180)
+def extrair_imagens_aba_xlsx(sheet_id_alvo, nome_aba_alvo):
+    """Extrai imagens embutidas (drawings) de uma aba específica do Google Sheets exportado em XLSX."""
+    imagens_bytes = []
+    try:
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+
+        path = f"/spreadsheets/d/{sheet_id_alvo}/export"
+        url_xlsx = urllib.parse.urlunparse(("https", "docs.google.com", path, "", "format=xlsx", ""))
+        req = urllib.request.Request(url_xlsx, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, context=ctx, timeout=20) as response:
+            xlsx_bytes = response.read()
+
+        with zipfile.ZipFile(io.BytesIO(xlsx_bytes), "r") as zf:
+            ns = {
+                "m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+                "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+                "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+                "xdr": "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing",
+            }
+            wb_xml = ET.fromstring(zf.read("xl/workbook.xml"))
+            wb_rels = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+            rid_to_sheet = {rel.attrib["Id"]: rel.attrib["Target"] for rel in wb_rels}
+
+            target_sheet = None
+            alvo_norm = normalizar_texto_sem_acento(nome_aba_alvo)
+            for sh in wb_xml.findall(".//m:sheets/m:sheet", ns):
+                if normalizar_texto_sem_acento(sh.attrib.get("name", "")) == alvo_norm:
+                    rid = sh.attrib.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id")
+                    target_sheet = rid_to_target.get(rid)
+                    break
+
+            if target_sheet:
+                if not target_sheet.startswith("xl/"):
+                    target_sheet = f"xl/{target_sheet.lstrip('/')}"
+                sh_xml = ET.fromstring(zf.read(target_sheet))
+                sh_rels_path = target_sheet.replace("xl/worksheets/", "xl/worksheets/_rels/") + ".rels"
+
+                if sh_rels_path in zf.namelist():
+                    sh_rels_xml = ET.fromstring(zf.read(sh_rels_path))
+                    rid_to_draw = {rel.attrib["Id"]: rel.attrib["Target"] for rel in sh_rels_xml}
+
+                    for dr in sh_xml.findall(".//m:drawing", ns):
+                        dr_rid = dr.attrib.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id")
+                        dr_target = rid_to_draw.get(dr_rid)
+                        if dr_target:
+                            dr_path = "xl/" + dr_target.replace("../", "").lstrip("/")
+                            dr_rels_path = dr_path.replace("xl/drawings/", "xl/drawings/_rels/") + ".rels"
+                            if dr_rels_path in zf.namelist():
+                                dr_rels_xml = ET.fromstring(zf.read(dr_rels_path))
+                                for rel in dr_rels_xml:
+                                    img_target = rel.attrib.get("Target", "")
+                                    if "media/" in img_target:
+                                        img_path = "xl/" + img_target.replace("../", "").lstrip("/")
+                                        if img_path in zf.namelist():
+                                            imagens_bytes.append(zf.read(img_path))
+
+            # Fallback: se a aba alvo não tiver drawing vinculado, mas houver apenas 1 mídia no arquivo
+            if not imagens_bytes:
+                midias = [n for n in zf.namelist() if n.startswith("xl/media/")]
+                if len(midias) == 1:
+                    imagens_bytes.append(zf.read(midias[0]))
+    except Exception:
+        pass
+    return imagens_bytes
 
 def _classificar_rgb_para_gatilho(r, g, b):
     if r > 220 and g > 220 and b > 220:
@@ -1338,17 +1220,18 @@ def carregar_apontamentos_com_cores():
     mapa_cores = _ler_mapa_cores_xlsx(NOMES_ABAS["APONTAMENTOS"])
 
     lista_problemas_3w_norm = []
-    try:
-        df_3w_ref = carregar_aba("W3")
-        col_prob_3w = encontrar_coluna(df_3w_ref, ["PROBLEMA", "Problema"])
-        if col_prob_3w:
-            lista_problemas_3w_norm = [
-                normalizar_chave_comparacao(p)
-                for p in df_3w_ref[col_prob_3w].dropna().tolist()
-                if str(p).strip() != ""
-            ]
-    except Exception:
-        lista_problemas_3w_norm = []
+    for ch_3w in ["W3", "W3_EXTERNO"]:
+        try:
+            df_3w_ref = carregar_aba(ch_3w)
+            col_prob_3w = encontrar_coluna(df_3w_ref, ["PROBLEMA", "Problema"])
+            if col_prob_3w:
+                lista_problemas_3w_norm.extend([
+                    normalizar_chave_comparacao(p)
+                    for p in df_3w_ref[col_prob_3w].dropna().tolist()
+                    if str(p).strip() != ""
+                ])
+        except Exception:
+            pass
 
     colunas = list(df_ap_raw.columns)
     col_item = colunas[0]
@@ -1627,10 +1510,52 @@ def contar_dias_uteis_entre(dt_inicio, dt_fim):
         return 0
     return int(np.busday_count(d_ini, d_fim))
 
+# Coordenadas centrais dos estados brasileiros para plotagem nacional das Autorizadas
+COORDS_UF_BR = {
+    "AC": (-9.0238, -70.8120, "Norte"),
+    "AL": (-9.5713, -36.7820, "Nordeste"),
+    "AM": (-3.4168, -65.8561, "Norte"),
+    "AP": (1.4102, -51.7700, "Norte"),
+    "BA": (-12.5797, -41.7007, "Nordeste"),
+    "CE": (-5.4984, -39.3206, "Nordeste"),
+    "DF": (-15.7998, -47.8645, "Centro-Oeste"),
+    "ES": (-19.1834, -40.3089, "Sudeste"),
+    "GO": (-15.8270, -49.8362, "Centro-Oeste"),
+    "MA": (-4.9609, -45.2744, "Nordeste"),
+    "MG": (-18.5122, -44.5550, "Sudeste"),
+    "MS": (-20.7722, -54.7852, "Centro-Oeste"),
+    "MT": (-12.6819, -56.9211, "Centro-Oeste"),
+    "PA": (-3.4168, -52.2166, "Norte"),
+    "PB": (-7.2400, -36.7820, "Nordeste"),
+    "PE": (-8.8137, -36.9541, "Nordeste"),
+    "PI": (-7.7183, -42.7289, "Nordeste"),
+    "PR": (-24.8932, -51.5548, "Sul"),
+    "RJ": (-22.9068, -43.1729, "Sudeste"),
+    "RN": (-5.4026, -36.9541, "Nordeste"),
+    "RO": (-10.8300, -63.3400, "Norte"),
+    "RR": (2.7376, -62.0751, "Norte"),
+    "RS": (-30.0346, -51.2177, "Sul"),
+    "SC": (-27.2423, -50.2189, "Sul"),
+    "SE": (-10.5741, -37.3857, "Nordeste"),
+    "SP": (-22.1965, -48.7972, "Sudeste"),
+    "TO": (-10.1753, -48.2982, "Norte"),
+}
+
 # ==========================================
 # CONTROLE DO MODO TV, TEMA, CELULAR E NAVEGAÇÃO
 # ==========================================
-opcoes_menu = ["Compromisso", "Laboratório", "Suporte Técnico", "Custos", "Apontamentos", "3W", "Notas"]
+opcoes_menu = [
+    "Compromisso",
+    "Laboratório",
+    "Suporte Técnico",
+    "Custos",
+    "Apontamentos",
+    "3W",
+    "Notas",
+    "Cadeia de ajuda",
+    "Padrão de Trabalho",
+    "Autorizadas",
+]
 
 if "pagina_atual" not in st.session_state or st.session_state["pagina_atual"] not in opcoes_menu:
     st.session_state["pagina_atual"] = "Compromisso"
@@ -1647,7 +1572,7 @@ st.markdown(f"""
     </div>
 """, unsafe_allow_html=True)
 
-nav_c1, nav_c2, nav_c3, nav_c4, nav_c5 = st.columns([2.7, 0.48, 0.5, 0.44, 0.48])
+nav_c1, nav_c2, nav_c3, nav_c4, nav_c5 = st.columns([3.2, 0.45, 0.48, 0.42, 0.45])
 
 with nav_c2:
     tema_sel = st.toggle("🌙 Escuro", value=st.session_state["tema_escuro"])
@@ -1903,7 +1828,7 @@ if pagina == "Compromisso":
         st.error(f"Erro ao carregar a aba MATRIZ DE RESPONSABILIDADE: {e}")
 
 # ==========================================
-# PÁGINA 2: LABORATÓRIO
+# PÁGINA 2: LABORATÓRIO (+ CARD ABA OS2)
 # ==========================================
 elif pagina == "Laboratório":
     for key in ["filtro_sit", "filtro_custo", "filtro_mod", "filtro_cli", "filtro_os"]:
@@ -2089,6 +2014,74 @@ elif pagina == "Laboratório":
             except Exception as err_t:
                 st.warning(f"Aba 'PEDIDOS PARA TESTE': {err_t}")
 
+        def render_card_os2():
+            """Card lendo os dados da aba 'OS2' da planilha Base GD."""
+            try:
+                df_os2 = carregar_aba("OS2", sheet_id_override=SHEET_ID)
+                df_os2_limpo = df_os2.dropna(how="all").copy()
+                if len(df_os2_limpo) == 0:
+                    return
+
+                col_sit_os2 = encontrar_coluna(df_os2_limpo, ["SITUAÇÃO", "SITUACAO", "STATUS", "DESCRIÇÃO", "TIPO", "INDICADOR"])
+                col_qtd_os2 = encontrar_coluna(df_os2_limpo, ["QUANTIDADE", "QTD", "TOTAL", "VALOR", "OS"])
+
+                # Caso 1: Tabela resumo com coluna de descrição/situação e coluna numérica de quantidade
+                if col_sit_os2 and col_qtd_os2 and col_sit_os2 != col_qtd_os2 and len(df_os2_limpo) <= 15:
+                    df_os2_limpo["_num"] = df_os2_limpo[col_qtd_os2].apply(converter_numero_pt)
+                    df_val = df_os2_limpo[df_os2_limpo["_num"].notna()].copy()
+                    if len(df_val) > 0:
+                        total_os2 = int(df_val["_num"].sum())
+                        itens_os2 = []
+                        for _, r2 in df_val.iterrows():
+                            lbl2 = limpar_celula_texto(r2[col_sit_os2])
+                            v2 = r2["_num"]
+                            v2_fmt = f"{int(v2)}" if float(v2).is_integer() else f"{v2:.1f}".replace(".", ",")
+                            if lbl2:
+                                itens_os2.append(f'<div class="tmr-regiao-item"><span>{html.escape(lbl2)}</span><b>{v2_fmt}</b></div>')
+                        lista_os2_html = f'<div class="tmr-regiao-box">{"".join(itens_os2)}</div>' if itens_os2 else ""
+                        st.markdown(f"""
+                            <div class="kpi-card">
+                                <div class="kpi-title">📋 OS2 (BASE GD)</div>
+                                <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO};">{total_os2}</div>
+                                {lista_os2_html}
+                            </div>
+                        """, unsafe_allow_html=True)
+                        return
+
+                # Caso 2: Lista de registros de OS (conta total de linhas e quebra por situação se existir)
+                total_reg_os2 = len(df_os2_limpo)
+                detalhes_os2_html = ""
+                if col_sit_os2:
+                    s_sit2 = df_os2_limpo[col_sit_os2].dropna().astype(str).str.strip()
+                    s_sit2 = s_sit2[s_sit2 != ""]
+                    if len(s_sit2) > 0:
+                        cont2 = s_sit2.value_counts().head(6)
+                        itens_os2 = [
+                            f'<div class="tmr-regiao-item"><span>{html.escape(k)}</span><b>{v}</b></div>'
+                            for k, v in cont2.items()
+                        ]
+                        detalhes_os2_html = f'<div class="tmr-regiao-box">{"".join(itens_os2)}</div>'
+                elif len(df_os2_limpo.columns) >= 2:
+                    # Caso 3: Linha única com múltiplos indicadores em colunas
+                    ultima_l2 = df_os2_limpo.iloc[-1]
+                    itens_os2 = []
+                    for c_nm in df_os2_limpo.columns[:6]:
+                        val_c = limpar_celula_texto(ultima_l2[c_nm])
+                        if val_c:
+                            itens_os2.append(f'<div class="tmr-regiao-item"><span>{html.escape(str(c_nm))}</span><b>{html.escape(val_c)}</b></div>')
+                    detalhes_os2_html = f'<div class="tmr-regiao-box">{"".join(itens_os2)}</div>' if itens_os2 else ""
+
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">📋 OS2 (BASE GD)</div>
+                        <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO};">{total_reg_os2}</div>
+                        <div class="kpi-sub">Registros ativos na aba OS2</div>
+                        {detalhes_os2_html}
+                    </div>
+                """, unsafe_allow_html=True)
+            except Exception as err_os2:
+                st.warning(f"Aba 'OS2': {err_os2}")
+
         def render_kpi():
             total_os = len(df_filtrado)
             df_criticas = df_filtrado[df_filtrado["_nivel_prazo"] == "critico"]
@@ -2146,6 +2139,7 @@ elif pagina == "Laboratório":
             """, unsafe_allow_html=True)
 
             render_card_pedidos_teste()
+            render_card_os2()
 
         def render_grafico_situacao(altura=355):
             st.markdown('<div class="section-title">OS - POR SITUAÇÃO</div>', unsafe_allow_html=True)
@@ -2433,7 +2427,6 @@ elif pagina == "Suporte Técnico":
         )
         opcoes_meses = ["Todos os meses"] + periodos_validos["_mes_abertura"].tolist()
 
-        # Barra superior de filtros rápidos
         bar_s1, bar_s2, bar_s3, bar_s4, bar_s5 = st.columns([1.4, 0.95, 0.75, 0.85, 0.55])
         with bar_s1:
             busca_sup = st.text_input(
@@ -2569,7 +2562,6 @@ elif pagina == "Suporte Técnico":
         qtd_exec_fora_prazo = int(df_sup_filtrado["_fora_prazo_aberto"].sum())
         qtd_conc_fora_prazo = int((df_sup_filtrado["_prazo_status"] == "atraso_concluido").sum())
 
-        # TMR Geral DOA + TMR por Região e Meta no Card 4 (exclui NÃO DOA)
         regioes_card4_html = ""
         df_doa_only = df_sup_filtrado[df_sup_filtrado["_eh_doa"]].copy()
         qtd_doa = len(df_doa_only)
@@ -2598,9 +2590,6 @@ elif pagina == "Suporte Técnico":
                     )
                 regioes_card4_html = f'<div class="tmr-regiao-box">{"".join(itens_reg)}</div>'
 
-        # ==========================================
-        # LINHA 1: OS 5 CARDS DE KPI (CARD 1 AO CARD 5)
-        # ==========================================
         k1, k2, k3, k4, k5 = st.columns(5) if not is_mobile else (st.container(), st.container(), st.container(), st.container(), st.container())
 
         with k1:
@@ -2704,7 +2693,6 @@ elif pagina == "Suporte Técnico":
             except Exception as err_p:
                 st.warning(f"Aba 'PEÇAS': {err_p}")
 
-        # Função auxiliar para montar lista detalhada de RCs nos cards
         def montar_lista_rcs_detalhada(df_sub, classe_item, msg_vazio, modo="geral"):
             if len(df_sub) == 0:
                 return f'<div class="radar-empty">{msg_vazio}</div>'
@@ -2754,9 +2742,6 @@ elif pagina == "Suporte Técnico":
                 )
             return f'<div class="radar-scroll-list">{"".join(blocos)}</div>'
 
-        # ==========================================
-        # LINHA 2: RADAR DOA EM PROCESSO (FORA DO PRAZO VS DENTRO DO PRAZO)
-        # ==========================================
         st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
         st.markdown('<div class="section-title">🎯 RADAR DOA — RECLAMAÇÕES DOA EM PROCESSO E SEUS PRAZOS</div>', unsafe_allow_html=True)
 
@@ -2782,9 +2767,6 @@ elif pagina == "Suporte Técnico":
                 unsafe_allow_html=True
             )
 
-        # ==========================================
-        # LINHA 3: CONCLUÍDAS FORA DO PRAZO (DETALHES) + NÃO DOA EM PROCESSO FORA PRAZO
-        # ==========================================
         st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
         st.markdown('<div class="section-title">⚠️ CONCLUÍDAS FORA DO PRAZO & PENDÊNCIAS NÃO DOA</div>', unsafe_allow_html=True)
 
@@ -2809,9 +2791,6 @@ elif pagina == "Suporte Técnico":
                 unsafe_allow_html=True
             )
 
-        # ==========================================
-        # LINHA 4: RADAR DE RCs POR REGIÃO
-        # ==========================================
         st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
         st.markdown('<div class="section-title">🌎 RADAR DE RCs — POR REGIÃO (TMR DOA vs. META REGIONAL)</div>', unsafe_allow_html=True)
 
@@ -2854,9 +2833,6 @@ elif pagina == "Suporte Técnico":
                             unsafe_allow_html=True
                         )
 
-        # ==========================================
-        # LINHA 5: PLANILHA COMPLETA INTERATIVA COM FILTRAGEM PELO CABEÇALHO
-        # ==========================================
         st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
         st.markdown('<div class="section-title">PLANILHA COMPLETA DE RECLAMAÇÕES (CLIQUE NO CABEÇALHO DAS COLUNAS PARA FILTRAR / ORDENAR)</div>', unsafe_allow_html=True)
 
@@ -3431,7 +3407,7 @@ elif pagina == "Apontamentos":
         st.error(f"Erro ao carregar a aba APONTAMENTOS: {e}")
 
 # ==========================================
-# PÁGINA 6: 3W
+# PÁGINA 6: 3W (3W INTERNO + 3W EXTERNO DA BASE GD REV2)
 # ==========================================
 elif pagina == "3W":
     for key in ["w3_filtro_area", "w3_filtro_resp"]:
@@ -3447,480 +3423,914 @@ elif pagina == "3W":
         for ck in ["chart_w3_area", "chart_w3_resp"]:
             st.session_state.pop(f"_last_val_{ck}", None)
 
-    try:
-        df_w3 = carregar_aba("W3")
+    def _preparar_df_w3(df_raw, origem_label):
+        c_prob = encontrar_coluna(df_raw, ["PROBLEMA", "Problema", "DESVIO"])
+        c_area = encontrar_coluna(df_raw, ["ÁREA", "AREA", "Área", "Setor", "RESPONSÁVEL ÁREA"])
+        c_acao = encontrar_coluna(df_raw, ["AÇÃO", "ACAO", "Ação", "PLANO DE AÇÃO"])
+        c_resp = encontrar_coluna(df_raw, ["RESPONSÁVEL", "RESPONSAVEL", "Responsável", "DONO"])
+        c_ini = encontrar_coluna(df_raw, ["INÍCIO", "INICIO", "Início", "Data Início"])
+        c_fim = encontrar_coluna(df_raw, ["FIM", "Fim", "Prazo", "Data Fim"])
+        c_status = encontrar_coluna(df_raw, ["STATUS", "Status", "Situação"])
 
-        col_prob = encontrar_coluna(df_w3, ["PROBLEMA", "Problema"])
-        col_area = encontrar_coluna(df_w3, ["ÁREA", "AREA", "Área", "Setor"])
-        col_acao = encontrar_coluna(df_w3, ["AÇÃO", "ACAO", "Ação"])
-        col_resp = encontrar_coluna(df_w3, ["RESPONSÁVEL", "RESPONSAVEL", "Responsável"])
-        col_ini = encontrar_coluna(df_w3, ["INÍCIO", "INICIO", "Início", "Data Início"])
-        col_fim = encontrar_coluna(df_w3, ["FIM", "Fim", "Prazo", "Data Fim"])
-        col_status = encontrar_coluna(df_w3, ["STATUS", "Status", "Situação"])
+        df_p = df_raw.copy()
+        if c_prob:
+            df_p = df_p[df_p[c_prob].notna()].copy()
+            df_p = df_p[df_p[c_prob].astype(str).str.strip() != ""].copy()
 
-        if col_prob:
-            df_w3 = df_w3[df_w3[col_prob].notna()].copy()
-            df_w3 = df_w3[df_w3[col_prob].astype(str).str.strip() != ""].copy()
+        hoje_ref = pd.Timestamp.now().normalize()
+        dt_i = df_p[c_ini].apply(converter_data_pt) if c_ini else pd.Series(pd.NaT, index=df_p.index)
+        dt_f = df_p[c_fim].apply(converter_data_pt) if c_fim else pd.Series(pd.NaT, index=df_p.index)
 
-        hoje = pd.Timestamp.now().normalize()
-        dt_ini_w3 = df_w3[col_ini].apply(converter_data_pt) if col_ini else pd.Series(pd.NaT, index=df_w3.index)
-        dt_fim_w3 = df_w3[col_fim].apply(converter_data_pt) if col_fim else pd.Series(pd.NaT, index=df_w3.index)
-
-        df_w3["Dias Úteis"] = [
-            contar_dias_uteis_entre(dt_ini_w3.loc[i], dt_fim_w3.loc[i])
-            if (pd.notna(dt_ini_w3.loc[i]) and pd.notna(dt_fim_w3.loc[i])) else np.nan
-            for i in df_w3.index
+        out = pd.DataFrame(index=df_p.index)
+        out["Origem"] = origem_label
+        out["Problema"] = df_p[c_prob].apply(limpar_celula_texto) if c_prob else ""
+        out["Área"] = df_p[c_area].apply(limpar_celula_texto) if c_area else ""
+        out["Ação"] = df_p[c_acao].apply(limpar_celula_texto) if c_acao else ""
+        out["Responsável"] = df_p[c_resp].apply(limpar_celula_texto) if c_resp else ""
+        out["Início"] = df_p[c_ini].apply(limpar_celula_texto) if c_ini else ""
+        out["Fim"] = df_p[c_fim].apply(limpar_celula_texto) if c_fim else ""
+        out["StatusOrig"] = df_p[c_status].apply(limpar_celula_texto) if c_status else ""
+        out["Dias Úteis"] = [
+            contar_dias_uteis_entre(dt_i.loc[i], dt_f.loc[i])
+            if (pd.notna(dt_i.loc[i]) and pd.notna(dt_f.loc[i])) else np.nan
+            for i in df_p.index
         ]
 
-        def classificar_status_w3(idx):
-            st_raw = normalizar_texto_sem_acento(df_w3.loc[idx, col_status]) if col_status else ""
+        estados = []
+        for i in df_p.index:
+            st_raw = normalizar_texto_sem_acento(out.loc[i, "StatusOrig"])
             if "CONCLU" in st_raw or "FINALIZ" in st_raw:
-                return "Concluído"
-            d_fim = dt_fim_w3.loc[idx]
-            if pd.notna(d_fim) and hoje > d_fim:
-                return "Em Atraso"
-            return "Em Andamento"
+                estados.append("Concluído")
+            elif pd.notna(dt_f.loc[i]) and hoje_ref > dt_f.loc[i]:
+                estados.append("Em Atraso")
+            else:
+                estados.append("Em Andamento")
+        out["_estado_w3"] = estados
+        return out
 
-        df_w3["_estado_w3"] = [classificar_status_w3(i) for i in df_w3.index]
+    try:
+        lista_dfs_w3 = []
+        erro_w3_ext = None
+        try:
+            df_w3_int_raw = carregar_aba("W3", sheet_id_override=SHEET_ID)
+            lista_dfs_w3.append(_preparar_df_w3(df_w3_int_raw, "3W Interno"))
+        except Exception as e_int:
+            st.warning(f"Aba '3W': {e_int}")
 
-        w3_b1, w3_b2, w3_b3, w3_b4 = st.columns([1.8, 0.9, 0.85, 0.65])
-        with w3_b1:
-            busca_w3 = st.text_input(
-                "Buscar 3W",
-                placeholder="🔎 Buscar por problema, ação, área ou responsável...",
-                label_visibility="collapsed"
-            )
-        with w3_b2:
-            filtro_status_w3 = st.selectbox(
-                "Status 3W",
-                options=["Todos os status", "Concluído", "Em Andamento", "Em Atraso"],
-                index=0,
-                label_visibility="collapsed"
-            )
-        with w3_b3:
-            so_atrasados_w3 = st.toggle("🚨 Apenas atrasados", value=False)
-        with w3_b4:
-            filtros_w3_ativos = [v for v in [st.session_state["w3_filtro_area"], st.session_state["w3_filtro_resp"]] if v is not None]
-            if filtros_w3_ativos:
-                st.button("🔄 Limpar", on_click=limpar_filtros_w3, type="primary", use_container_width=True)
+        try:
+            df_w3_ext_raw = carregar_aba("W3_EXTERNO")
+            lista_dfs_w3.append(_preparar_df_w3(df_w3_ext_raw, "3W Externo"))
+        except Exception as e_ext:
+            erro_w3_ext = str(e_ext)
 
-        if filtros_w3_ativos:
-            st.markdown(
-                f"<span style='color:{COR_TEXTO_GERAL}; font-weight:900; font-size:17px;'>🔍 Filtros ativos: {' | '.join(filtros_w3_ativos)}</span>",
-                unsafe_allow_html=True
-            )
+        if not lista_dfs_w3:
+            st.error("Nenhuma aba 3W pôde ser carregada.")
+        else:
+            df_w3 = pd.concat(lista_dfs_w3, ignore_index=True)
 
-        df_w3_base = df_w3.copy()
-        if busca_w3.strip():
-            termo_w3 = normalizar_texto_sem_acento(busca_w3)
-            def _match_w3(row):
-                campos = [
-                    row.get(col_prob, "") if col_prob else "",
-                    row.get(col_acao, "") if col_acao else "",
-                    row.get(col_area, "") if col_area else "",
-                    row.get(col_resp, "") if col_resp else "",
-                ]
-                return any(termo_w3 in normalizar_texto_sem_acento(c) for c in campos)
-            df_w3_base = df_w3_base[df_w3_base.apply(_match_w3, axis=1)]
+            if erro_w3_ext:
+                st.info(f"ℹ️ Aba '3W EXTERNO' ainda não conectada ({erro_w3_ext}). Verifique `SHEET_ID_REV2`.")
 
-        if filtro_status_w3 != "Todos os status":
-            df_w3_base = df_w3_base[df_w3_base["_estado_w3"] == filtro_status_w3]
-
-        if so_atrasados_w3:
-            df_w3_base = df_w3_base[df_w3_base["_estado_w3"] == "Em Atraso"]
-
-        def filtrar_w3_exceto(excluir_chave=None):
-            df_t = df_w3_base.copy()
-            if excluir_chave != "w3_filtro_area" and st.session_state["w3_filtro_area"] and col_area:
-                df_t = df_t[df_t[col_area].astype(str).str.strip() == st.session_state["w3_filtro_area"]]
-            if excluir_chave != "w3_filtro_resp" and st.session_state["w3_filtro_resp"] and col_resp:
-                df_t = df_t[df_t[col_resp].astype(str).str.strip() == st.session_state["w3_filtro_resp"]]
-            return df_t
-
-        df_w3_filt = filtrar_w3_exceto(excluir_chave=None).reset_index(drop=True)
-
-        total_w3 = len(df_w3_filt)
-        qtd_conc_w3 = int((df_w3_filt["_estado_w3"] == "Concluído").sum())
-        qtd_and_w3 = int((df_w3_filt["_estado_w3"] == "Em Andamento").sum())
-        qtd_atr_w3 = int((df_w3_filt["_estado_w3"] == "Em Atraso").sum())
-        pct_conc_w3 = (qtd_conc_w3 / total_w3 * 100.0) if total_w3 > 0 else 0.0
-
-        wk1, wk2, wk3, wk4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
-        with wk1:
-            st.markdown(f"""
-                <div class="kpi-card">
-                    <div class="kpi-title">📋 TOTAL DE 3W</div>
-                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO};">{total_w3}</div>
-                    <div class="kpi-sub">Taxa de conclusão: <b>{pct_conc_w3:.0f}%</b></div>
-                </div>
-            """, unsafe_allow_html=True)
-        with wk2:
-            cor_w3_atr = "#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626"
-            st.markdown(f"""
-                <div class="kpi-card">
-                    <div class="kpi-title">🚨 EM ATRASO</div>
-                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_w3_atr};">{qtd_atr_w3}</div>
-                    <div class="kpi-sub">Prazo fim vencido</div>
-                </div>
-            """, unsafe_allow_html=True)
-        with wk3:
-            cor_w3_and = "#F5B800" if st.session_state["tema_escuro"] else "#B45309"
-            st.markdown(f"""
-                <div class="kpi-card">
-                    <div class="kpi-title">⏳ EM ANDAMENTO</div>
-                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_w3_and};">{qtd_and_w3}</div>
-                    <div class="kpi-sub">Dentro do prazo</div>
-                </div>
-            """, unsafe_allow_html=True)
-        with wk4:
-            cor_w3_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
-            st.markdown(f"""
-                <div class="kpi-card">
-                    <div class="kpi-title">✅ CONCLUÍDOS</div>
-                    <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_w3_ok};">{qtd_conc_w3}</div>
-                    <div class="kpi-sub">Ações finalizadas</div>
-                </div>
-            """, unsafe_allow_html=True)
-
-        st.markdown('<div class="section-title">RADAR DOS PLANOS 3W POR STATUS</div>', unsafe_allow_html=True)
-
-        df_w3_atr_lista = df_w3_filt[df_w3_filt["_estado_w3"] == "Em Atraso"]
-        df_w3_and_lista = df_w3_filt[df_w3_filt["_estado_w3"] == "Em Andamento"]
-        df_w3_conc_lista = df_w3_filt[df_w3_filt["_estado_w3"] == "Concluído"]
-
-        def montar_lista_radar_w3(df_sub, classe_item, msg_vazio):
-            if len(df_sub) == 0:
-                return f'<div class="radar-empty">{msg_vazio}</div>'
-            blocos = []
-            for idx_w, r_w in df_sub.iterrows():
-                prob_w = limpar_celula_texto(r_w[col_prob]) if col_prob else "-"
-                area_w = limpar_celula_texto(r_w[col_area]) if col_area else "-"
-                resp_w = limpar_celula_texto(r_w[col_resp]) if col_resp else "-"
-                fim_w = limpar_celula_texto(r_w[col_fim]) if col_fim else "-"
-                blocos.append(
-                    f'<div class="radar-item {classe_item}">'
-                    f'<div><span class="radar-num">#{idx_w + 1}</span> {html.escape(prob_w)}'
-                    f'<br><span style="font-size:15.5px; opacity:0.85;">🏢 {html.escape(area_w)} &nbsp;•&nbsp; 👤 {html.escape(resp_w)}</span></div>'
-                    f'<span class="radar-pill-qtd">Fim: {html.escape(fim_w)}</span>'
-                    f'</div>'
+            w3_b0, w3_b1, w3_b2, w3_b3, w3_b4 = st.columns([1.05, 1.55, 0.9, 0.85, 0.6])
+            with w3_b0:
+                filtro_origem_w3 = st.selectbox(
+                    "Origem 3W",
+                    options=["Todos (Interno + Externo)", "3W Interno", "3W Externo"],
+                    index=0,
+                    label_visibility="collapsed"
                 )
-            return f'<div class="radar-scroll-list">{"".join(blocos)}</div>'
+            with w3_b1:
+                busca_w3 = st.text_input(
+                    "Buscar 3W",
+                    placeholder="🔎 Buscar por problema, ação, área ou responsável...",
+                    label_visibility="collapsed"
+                )
+            with w3_b2:
+                filtro_status_w3 = st.selectbox(
+                    "Status 3W",
+                    options=["Todos os status", "Concluído", "Em Andamento", "Em Atraso"],
+                    index=0,
+                    label_visibility="collapsed"
+                )
+            with w3_b3:
+                so_atrasados_w3 = st.toggle("🚨 Apenas atrasados", value=False)
+            with w3_b4:
+                filtros_w3_ativos = [v for v in [st.session_state["w3_filtro_area"], st.session_state["w3_filtro_resp"]] if v is not None]
+                if filtros_w3_ativos:
+                    st.button("🔄 Limpar", on_click=limpar_filtros_w3, type="primary", use_container_width=True)
 
-        wc_r1, wc_r2, wc_r3 = st.columns(3) if not is_mobile else (st.container(), st.container(), st.container())
-        with wc_r1:
-            st.markdown(
-                f'<div class="radar-col-card">'
-                f'<div class="radar-header-a3"><span>🚨 EM ATRASO</span><span>{len(df_w3_atr_lista)}</span></div>'
-                f'{montar_lista_radar_w3(df_w3_atr_lista, "radar-item-a3", "✅ Nenhum plano 3W em atraso")}'
-                f'</div>',
-                unsafe_allow_html=True
-            )
-        with wc_r2:
-            st.markdown(
-                f'<div class="radar-col-card">'
-                f'<div class="radar-header-3w"><span>⏳ EM ANDAMENTO</span><span>{len(df_w3_and_lista)}</span></div>'
-                f'{montar_lista_radar_w3(df_w3_and_lista, "radar-item-3w", "Nenhum plano em andamento")}'
-                f'</div>',
-                unsafe_allow_html=True
-            )
-        with wc_r3:
-            st.markdown(
-                f'<div class="radar-col-card">'
-                f'<div class="radar-header-ok"><span>✅ CONCLUÍDOS</span><span>{len(df_w3_conc_lista)}</span></div>'
-                f'{montar_lista_radar_w3(df_w3_conc_lista, "radar-item-ok", "Nenhum plano concluído neste filtro")}'
-                f'</div>',
-                unsafe_allow_html=True
-            )
+            if filtros_w3_ativos:
+                st.markdown(
+                    f"<span style='color:{COR_TEXTO_GERAL}; font-weight:900; font-size:17px;'>🔍 Filtros ativos: {' | '.join(filtros_w3_ativos)}</span>",
+                    unsafe_allow_html=True
+                )
 
-        st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-        wg1, wg2 = st.columns(2) if not is_mobile else (st.container(), st.container())
+            df_w3_base = df_w3.copy()
+            if filtro_origem_w3 != "Todos (Interno + Externo)":
+                df_w3_base = df_w3_base[df_w3_base["Origem"] == filtro_origem_w3]
 
-        with wg1:
-            st.markdown('<div class="section-title">3W - POR ÁREA</div>', unsafe_allow_html=True)
-            if col_area:
+            if busca_w3.strip():
+                termo_w3 = normalizar_texto_sem_acento(busca_w3)
+                def _match_w3(row):
+                    campos = [row["Problema"], row["Ação"], row["Área"], row["Responsável"], row["Origem"]]
+                    return any(termo_w3 in normalizar_texto_sem_acento(c) for c in campos)
+                df_w3_base = df_w3_base[df_w3_base.apply(_match_w3, axis=1)]
+
+            if filtro_status_w3 != "Todos os status":
+                df_w3_base = df_w3_base[df_w3_base["_estado_w3"] == filtro_status_w3]
+
+            if so_atrasados_w3:
+                df_w3_base = df_w3_base[df_w3_base["_estado_w3"] == "Em Atraso"]
+
+            def filtrar_w3_exceto(excluir_chave=None):
+                df_t = df_w3_base.copy()
+                if excluir_chave != "w3_filtro_area" and st.session_state["w3_filtro_area"]:
+                    df_t = df_t[df_t["Área"] == st.session_state["w3_filtro_area"]]
+                if excluir_chave != "w3_filtro_resp" and st.session_state["w3_filtro_resp"]:
+                    df_t = df_t[df_t["Responsável"] == st.session_state["w3_filtro_resp"]]
+                return df_t
+
+            df_w3_filt = filtrar_w3_exceto(excluir_chave=None).reset_index(drop=True)
+
+            total_w3 = len(df_w3_filt)
+            qtd_int_w3 = int((df_w3_filt["Origem"] == "3W Interno").sum())
+            qtd_ext_w3 = int((df_w3_filt["Origem"] == "3W Externo").sum())
+            qtd_conc_w3 = int((df_w3_filt["_estado_w3"] == "Concluído").sum())
+            qtd_and_w3 = int((df_w3_filt["_estado_w3"] == "Em Andamento").sum())
+            qtd_atr_w3 = int((df_w3_filt["_estado_w3"] == "Em Atraso").sum())
+
+            wk1, wk2, wk3, wk4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
+            with wk1:
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">📋 TOTAL DE 3W</div>
+                        <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO};">{total_w3}</div>
+                        <div class="kpi-sub">Interno: <b>{qtd_int_w3}</b> &nbsp;|&nbsp; Externo: <b>{qtd_ext_w3}</b></div>
+                    </div>
+                """, unsafe_allow_html=True)
+            with wk2:
+                cor_w3_atr = "#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626"
+                atr_int = int(((df_w3_filt["_estado_w3"] == "Em Atraso") & (df_w3_filt["Origem"] == "3W Interno")).sum())
+                atr_ext = int(((df_w3_filt["_estado_w3"] == "Em Atraso") & (df_w3_filt["Origem"] == "3W Externo")).sum())
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">🚨 EM ATRASO</div>
+                        <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_w3_atr};">{qtd_atr_w3}</div>
+                        <div class="kpi-sub">Interno: <b>{atr_int}</b> &nbsp;|&nbsp; Externo: <b>{atr_ext}</b></div>
+                    </div>
+                """, unsafe_allow_html=True)
+            with wk3:
+                cor_w3_and = "#F5B800" if st.session_state["tema_escuro"] else "#B45309"
+                and_int = int(((df_w3_filt["_estado_w3"] == "Em Andamento") & (df_w3_filt["Origem"] == "3W Interno")).sum())
+                and_ext = int(((df_w3_filt["_estado_w3"] == "Em Andamento") & (df_w3_filt["Origem"] == "3W Externo")).sum())
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">⏳ EM ANDAMENTO</div>
+                        <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_w3_and};">{qtd_and_w3}</div>
+                        <div class="kpi-sub">Interno: <b>{and_int}</b> &nbsp;|&nbsp; Externo: <b>{and_ext}</b></div>
+                    </div>
+                """, unsafe_allow_html=True)
+            with wk4:
+                cor_w3_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
+                conc_int = int(((df_w3_filt["_estado_w3"] == "Concluído") & (df_w3_filt["Origem"] == "3W Interno")).sum())
+                conc_ext = int(((df_w3_filt["_estado_w3"] == "Concluído") & (df_w3_filt["Origem"] == "3W Externo")).sum())
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">✅ CONCLUÍDOS</div>
+                        <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO}; color: {cor_w3_ok};">{qtd_conc_w3}</div>
+                        <div class="kpi-sub">Interno: <b>{conc_int}</b> &nbsp;|&nbsp; Externo: <b>{conc_ext}</b></div>
+                    </div>
+                """, unsafe_allow_html=True)
+
+            st.markdown('<div class="section-title">RADAR DOS PLANOS 3W (INTERNO & EXTERNO) POR STATUS</div>', unsafe_allow_html=True)
+
+            df_w3_atr_lista = df_w3_filt[df_w3_filt["_estado_w3"] == "Em Atraso"]
+            df_w3_and_lista = df_w3_filt[df_w3_filt["_estado_w3"] == "Em Andamento"]
+            df_w3_conc_lista = df_w3_filt[df_w3_filt["_estado_w3"] == "Concluído"]
+
+            def montar_lista_radar_w3(df_sub, classe_item, msg_vazio):
+                if len(df_sub) == 0:
+                    return f'<div class="radar-empty">{msg_vazio}</div>'
+                blocos = []
+                for idx_w, r_w in df_sub.iterrows():
+                    orig_pill = (
+                        '<span class="w3-badge-externo">3W EXTERNO</span>'
+                        if r_w["Origem"] == "3W Externo" else
+                        '<span class="w3-badge-interno">3W INTERNO</span>'
+                    )
+                    blocos.append(
+                        f'<div class="radar-item {classe_item}">'
+                        f'<div>{orig_pill} <span class="radar-num">#{idx_w + 1}</span> {html.escape(r_w["Problema"])}'
+                        f'<br><span style="font-size:15.5px; opacity:0.85;">🏢 {html.escape(r_w["Área"])} &nbsp;•&nbsp; 👤 {html.escape(r_w["Responsável"])}</span></div>'
+                        f'<span class="radar-pill-qtd">Fim: {html.escape(r_w["Fim"] or "-")}</span>'
+                        f'</div>'
+                    )
+                return f'<div class="radar-scroll-list">{"".join(blocos)}</div>'
+
+            wc_r1, wc_r2, wc_r3 = st.columns(3) if not is_mobile else (st.container(), st.container(), st.container())
+            with wc_r1:
+                st.markdown(
+                    f'<div class="radar-col-card">'
+                    f'<div class="radar-header-a3"><span>🚨 EM ATRASO</span><span>{len(df_w3_atr_lista)}</span></div>'
+                    f'{montar_lista_radar_w3(df_w3_atr_lista, "radar-item-a3", "✅ Nenhum plano 3W em atraso")}'
+                    f'</div>',
+                    unsafe_allow_html=True
+                )
+            with wc_r2:
+                st.markdown(
+                    f'<div class="radar-col-card">'
+                    f'<div class="radar-header-3w"><span>⏳ EM ANDAMENTO</span><span>{len(df_w3_and_lista)}</span></div>'
+                    f'{montar_lista_radar_w3(df_w3_and_lista, "radar-item-3w", "Nenhum plano em andamento")}'
+                    f'</div>',
+                    unsafe_allow_html=True
+                )
+            with wc_r3:
+                st.markdown(
+                    f'<div class="radar-col-card">'
+                    f'<div class="radar-header-ok"><span>✅ CONCLUÍDOS</span><span>{len(df_w3_conc_lista)}</span></div>'
+                    f'{montar_lista_radar_w3(df_w3_conc_lista, "radar-item-ok", "Nenhum plano concluído neste filtro")}'
+                    f'</div>',
+                    unsafe_allow_html=True
+                )
+
+            st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+            wg1, wg2 = st.columns(2) if not is_mobile else (st.container(), st.container())
+
+            with wg1:
+                st.markdown('<div class="section-title">3W - POR ÁREA</div>', unsafe_allow_html=True)
                 df_g_area = filtrar_w3_exceto("w3_filtro_area")
-                s_area = df_g_area[col_area].dropna().astype(str).str.strip()
-                s_area = s_area[s_area != ""]
+                s_area = df_g_area["Área"][df_g_area["Área"] != ""]
                 cont_area = s_area.value_counts().reset_index()
                 cont_area.columns = ["Área", "Quantidade"]
                 cont_area = cont_area.sort_values("Quantidade", ascending=True)
 
-                cores_area = [
-                    COR_BARRA_SELECIONADA if val == st.session_state["w3_filtro_area"] else COR_BARRA_PADRAO
-                    for val in cont_area["Área"]
-                ]
-                cores_txt_area = [
-                    COR_TXT_DENTRO_SEL if val == st.session_state["w3_filtro_area"] else COR_TXT_DENTRO_PADRAO
-                    for val in cont_area["Área"]
-                ]
+                cores_area = [COR_BARRA_SELECIONADA if val == st.session_state["w3_filtro_area"] else COR_BARRA_PADRAO for val in cont_area["Área"]]
+                cores_txt_area = [COR_TXT_DENTRO_SEL if val == st.session_state["w3_filtro_area"] else COR_TXT_DENTRO_PADRAO for val in cont_area["Área"]]
 
                 fig_area = px.bar(cont_area, x="Quantidade", y="Área", orientation="h", text="Quantidade")
-                fig_area.update_traces(
-                    marker_color=cores_area,
-                    textposition="auto",
-                    insidetextfont=dict(color=cores_txt_area, size=FONT_BARRA_PLOT, weight="bold"),
-                    outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold")
-                )
-                fig_area.update_layout(
-                    height=265, margin=dict(l=0, r=35, t=5, b=5),
-                    xaxis_visible=False, yaxis_title=None,
-                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")),
-                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
-                )
+                fig_area.update_traces(marker_color=cores_area, textposition="auto", insidetextfont=dict(color=cores_txt_area, size=FONT_BARRA_PLOT, weight="bold"), outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold"))
+                fig_area.update_layout(height=265, margin=dict(l=0, r=35, t=5, b=5), xaxis_visible=False, yaxis_title=None, yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")), plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select")
                 ev_area = st.plotly_chart(fig_area, use_container_width=True, on_select="rerun", key="chart_w3_area")
                 processar_clique_grafico(ev_area, "chart_w3_area", "w3_filtro_area", lambda p: p["y"])
 
-        with wg2:
-            st.markdown('<div class="section-title">3W - POR RESPONSÁVEL</div>', unsafe_allow_html=True)
-            if col_resp:
+            with wg2:
+                st.markdown('<div class="section-title">3W - POR RESPONSÁVEL</div>', unsafe_allow_html=True)
                 df_g_resp = filtrar_w3_exceto("w3_filtro_resp")
-                s_resp = df_g_resp[col_resp].dropna().astype(str).str.strip()
-                s_resp = s_resp[s_resp != ""]
+                s_resp = df_g_resp["Responsável"][df_g_resp["Responsável"] != ""]
                 cont_resp = s_resp.value_counts().reset_index()
                 cont_resp.columns = ["Responsável", "Quantidade"]
                 cont_resp = cont_resp.sort_values("Quantidade", ascending=True)
 
-                cores_resp = [
-                    COR_BARRA_SELECIONADA if val == st.session_state["w3_filtro_resp"] else COR_BARRA_PADRAO
-                    for val in cont_resp["Responsável"]
-                ]
-                cores_txt_resp = [
-                    COR_TXT_DENTRO_SEL if val == st.session_state["w3_filtro_resp"] else COR_TXT_DENTRO_PADRAO
-                    for val in cont_resp["Responsável"]
-                ]
+                cores_resp = [COR_BARRA_SELECIONADA if val == st.session_state["w3_filtro_resp"] else COR_BARRA_PADRAO for val in cont_resp["Responsável"]]
+                cores_txt_resp = [COR_TXT_DENTRO_SEL if val == st.session_state["w3_filtro_resp"] else COR_TXT_DENTRO_PADRAO for val in cont_resp["Responsável"]]
 
                 fig_resp = px.bar(cont_resp, x="Quantidade", y="Responsável", orientation="h", text="Quantidade")
-                fig_resp.update_traces(
-                    marker_color=cores_resp,
-                    textposition="auto",
-                    insidetextfont=dict(color=cores_txt_resp, size=FONT_BARRA_PLOT, weight="bold"),
-                    outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold")
-                )
-                fig_resp.update_layout(
-                    height=265, margin=dict(l=0, r=35, t=5, b=5),
-                    xaxis_visible=False, yaxis_title=None,
-                    yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")),
-                    plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
-                )
+                fig_resp.update_traces(marker_color=cores_resp, textposition="auto", insidetextfont=dict(color=cores_txt_resp, size=FONT_BARRA_PLOT, weight="bold"), outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold"))
+                fig_resp.update_layout(height=265, margin=dict(l=0, r=35, t=5, b=5), xaxis_visible=False, yaxis_title=None, yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")), plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select")
                 ev_resp = st.plotly_chart(fig_resp, use_container_width=True, on_select="rerun", key="chart_w3_resp")
                 processar_clique_grafico(ev_resp, "chart_w3_resp", "w3_filtro_resp", lambda p: p["y"])
 
-        st.markdown(f"<hr style='margin: 8px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-        st.markdown('<div class="section-title">DETALHAMENTO DOS PLANOS 3W</div>', unsafe_allow_html=True)
+            st.markdown(f"<hr style='margin: 8px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+            st.markdown('<div class="section-title">DETALHAMENTO DOS PLANOS 3W (INTERNO & EXTERNO)</div>', unsafe_allow_html=True)
 
-        w3_por_pag = 6
-        total_pags_w3 = max(1, (total_w3 + w3_por_pag - 1) // w3_por_pag)
-        if st.session_state["w3_pagina_idx"] >= total_pags_w3:
-            st.session_state["w3_pagina_idx"] = 0
+            w3_por_pag = 6
+            total_pags_w3 = max(1, (total_w3 + w3_por_pag - 1) // w3_por_pag)
+            if st.session_state["w3_pagina_idx"] >= total_pags_w3:
+                st.session_state["w3_pagina_idx"] = 0
 
-        wp_c1, wp_c2, wp_c3 = st.columns([1.0, 1.4, 1.0])
-        with wp_c1:
-            if st.button("⬆ PLANOS ANTERIORES (SUBIR)", key="btn_w3_prev", disabled=(st.session_state["w3_pagina_idx"] == 0), use_container_width=True):
-                st.session_state["w3_pagina_idx"] = max(0, st.session_state["w3_pagina_idx"] - 1)
-                st.rerun()
-        with wp_c2:
-            ini_w3 = st.session_state["w3_pagina_idx"] * w3_por_pag
-            fim_w3 = min(ini_w3 + w3_por_pag, total_w3)
-            st.markdown(
-                f'<div class="page-indicator-box">📄 Exibindo planos {ini_w3 + 1 if total_w3 > 0 else 0} a {fim_w3} de {total_w3} &nbsp;(Página {st.session_state["w3_pagina_idx"] + 1}/{total_pags_w3})</div>',
-                unsafe_allow_html=True
+            wp_c1, wp_c2, wp_c3 = st.columns([1.0, 1.4, 1.0])
+            with wp_c1:
+                if st.button("⬆ PLANOS ANTERIORES (SUBIR)", key="btn_w3_prev", disabled=(st.session_state["w3_pagina_idx"] == 0), use_container_width=True):
+                    st.session_state["w3_pagina_idx"] = max(0, st.session_state["w3_pagina_idx"] - 1)
+                    st.rerun()
+            with wp_c2:
+                ini_w3 = st.session_state["w3_pagina_idx"] * w3_por_pag
+                fim_w3 = min(ini_w3 + w3_por_pag, total_w3)
+                st.markdown(
+                    f'<div class="page-indicator-box">📄 Exibindo planos {ini_w3 + 1 if total_w3 > 0 else 0} a {fim_w3} de {total_w3} &nbsp;(Página {st.session_state["w3_pagina_idx"] + 1}/{total_pags_w3})</div>',
+                    unsafe_allow_html=True
+                )
+            with wp_c3:
+                if st.button("⬇ PRÓXIMOS PLANOS (DESCER)", key="btn_w3_next", disabled=(st.session_state["w3_pagina_idx"] >= total_pags_w3 - 1), use_container_width=True):
+                    st.session_state["w3_pagina_idx"] = min(total_pags_w3 - 1, st.session_state["w3_pagina_idx"] + 1)
+                    st.rerun()
+
+            df_w3_pagina = df_w3_filt.iloc[ini_w3:fim_w3]
+
+            linhas_w3_html = []
+            for idx_item, (_, row_w) in enumerate(df_w3_pagina.iterrows(), start=ini_w3 + 1):
+                orig_badge = (
+                    '<span class="w3-badge-externo">3W EXTERNO</span>'
+                    if row_w["Origem"] == "3W Externo" else
+                    '<span class="w3-badge-interno">3W INTERNO</span>'
+                )
+                prob_txt = html.escape(row_w["Problema"])
+                area_txt = html.escape(row_w["Área"])
+                acao_html = formatar_texto_com_links_html(row_w["Ação"])
+                resp_txt = html.escape(row_w["Responsável"])
+                ini_txt = html.escape(row_w["Início"])
+                fim_txt = html.escape(row_w["Fim"])
+                dias_u = limpar_celula_texto(row_w["Dias Úteis"])
+                dias_u_fmt = f"{dias_u}d" if dias_u else "-"
+
+                estado = row_w["_estado_w3"]
+                status_orig = row_w["StatusOrig"] or estado
+                if estado == "Concluído":
+                    badge_st = f'<span class="w3-badge-conc">✅ {html.escape(status_orig)}</span>'
+                elif estado == "Em Atraso":
+                    badge_st = f'<span class="w3-badge-atr">🚨 {html.escape(status_orig)}</span>'
+                else:
+                    badge_st = f'<span class="w3-badge-and">⏳ {html.escape(status_orig)}</span>'
+
+                area_pill = f'<span class="w3-area-pill">{area_txt}</span>' if area_txt else "-"
+
+                linhas_w3_html.append(
+                    f'<tr>'
+                    f'<td style="text-align:center; color:#F5B800; font-weight:900;">{idx_item}</td>'
+                    f'<td style="text-align:center;">{orig_badge}</td>'
+                    f'<td style="min-width:250px; font-weight:700;">{prob_txt}</td>'
+                    f'<td style="text-align:center;">{area_pill}</td>'
+                    f'<td style="min-width:320px;">{acao_html}</td>'
+                    f'<td style="text-align:center; font-weight:800; white-space:nowrap;">{resp_txt}</td>'
+                    f'<td style="text-align:center; white-space:nowrap;">{ini_txt}</td>'
+                    f'<td style="text-align:center; white-space:nowrap;">{fim_txt}</td>'
+                    f'<td style="text-align:center; font-weight:800;">{dias_u_fmt}</td>'
+                    f'<td style="text-align:center;">{badge_st}</td>'
+                    f'</tr>'
+                )
+
+            tabela_w3_html = (
+                f'<div class="matriz-wrapper" tabindex="0">'
+                f'<table class="matriz-table w3-table">'
+                f'<thead><tr>'
+                f'<th style="width:52px; text-align:center;">#</th>'
+                f'<th style="text-align:center;">TIPO</th>'
+                f'<th>PROBLEMA</th>'
+                f'<th style="text-align:center;">ÁREA</th>'
+                f'<th>AÇÃO</th>'
+                f'<th style="text-align:center;">RESPONSÁVEL</th>'
+                f'<th style="text-align:center;">INÍCIO</th>'
+                f'<th style="text-align:center;">FIM</th>'
+                f'<th style="text-align:center;">DIAS ÚTEIS</th>'
+                f'<th style="text-align:center;">STATUS</th>'
+                f'</tr></thead>'
+                f'<tbody>{"".join(linhas_w3_html)}</tbody>'
+                f'</table></div>'
             )
-        with wp_c3:
-            if st.button("⬇ PRÓXIMOS PLANOS (DESCER)", key="btn_w3_next", disabled=(st.session_state["w3_pagina_idx"] >= total_pags_w3 - 1), use_container_width=True):
-                st.session_state["w3_pagina_idx"] = min(total_pags_w3 - 1, st.session_state["w3_pagina_idx"] + 1)
-                st.rerun()
-
-        df_w3_pagina = df_w3_filt.iloc[ini_w3:fim_w3]
-
-        linhas_w3_html = []
-        for idx_item, (_, row_w) in enumerate(df_w3_pagina.iterrows(), start=ini_w3 + 1):
-            prob_txt = html.escape(limpar_celula_texto(row_w[col_prob])) if col_prob else ""
-            area_txt = html.escape(limpar_celula_texto(row_w[col_area])) if col_area else ""
-            acao_html = formatar_texto_com_links_html(row_w[col_acao]) if col_acao else ""
-            resp_txt = html.escape(limpar_celula_texto(row_w[col_resp])) if col_resp else ""
-            ini_txt = html.escape(limpar_celula_texto(row_w[col_ini])) if col_ini else ""
-            fim_txt = html.escape(limpar_celula_texto(row_w[col_fim])) if col_fim else ""
-            dias_u = limpar_celula_texto(row_w["Dias Úteis"])
-            dias_u_fmt = f"{dias_u}d" if dias_u else "-"
-
-            estado = row_w["_estado_w3"]
-            status_orig = limpar_celula_texto(row_w[col_status]) if col_status else estado
-            if estado == "Concluído":
-                badge_st = f'<span class="w3-badge-conc">✅ {html.escape(status_orig or "Concluído")}</span>'
-            elif estado == "Em Atraso":
-                badge_st = f'<span class="w3-badge-atr">🚨 {html.escape(status_orig or "Em Atraso")}</span>'
-            else:
-                badge_st = f'<span class="w3-badge-and">⏳ {html.escape(status_orig or "Em Andamento")}</span>'
-
-            area_pill = f'<span class="w3-area-pill">{area_txt}</span>' if area_txt else "-"
-
-            linhas_w3_html.append(
-                f'<tr>'
-                f'<td style="text-align:center; color:#F5B800; font-weight:900;">{idx_item}</td>'
-                f'<td style="min-width:260px; font-weight:700;">{prob_txt}</td>'
-                f'<td style="text-align:center;">{area_pill}</td>'
-                f'<td style="min-width:340px;">{acao_html}</td>'
-                f'<td style="text-align:center; font-weight:800; white-space:nowrap;">{resp_txt}</td>'
-                f'<td style="text-align:center; white-space:nowrap;">{ini_txt}</td>'
-                f'<td style="text-align:center; white-space:nowrap;">{fim_txt}</td>'
-                f'<td style="text-align:center; font-weight:800;">{dias_u_fmt}</td>'
-                f'<td style="text-align:center;">{badge_st}</td>'
-                f'</tr>'
-            )
-
-        tabela_w3_html = (
-            f'<div class="matriz-wrapper" tabindex="0">'
-            f'<table class="matriz-table w3-table">'
-            f'<thead><tr>'
-            f'<th style="width:52px; text-align:center;">#</th>'
-            f'<th>PROBLEMA</th>'
-            f'<th style="text-align:center;">ÁREA</th>'
-            f'<th>AÇÃO</th>'
-            f'<th style="text-align:center;">RESPONSÁVEL</th>'
-            f'<th style="text-align:center;">INÍCIO</th>'
-            f'<th style="text-align:center;">FIM</th>'
-            f'<th style="text-align:center;">DIAS ÚTEIS</th>'
-            f'<th style="text-align:center;">STATUS</th>'
-            f'</tr></thead>'
-            f'<tbody>{"".join(linhas_w3_html)}</tbody>'
-            f'</table></div>'
-        )
-        st.markdown(tabela_w3_html, unsafe_allow_html=True)
+            st.markdown(tabela_w3_html, unsafe_allow_html=True)
 
     except Exception as e:
         st.error(f"Erro ao carregar a aba 3W: {e}")
 
 # ==========================================
-# PÁGINA 7: NOTAS DE ACOMPANHAMENTO (GUIAS POR DATA + ABERTURA AUTOMÁTICA NO DIA)
+# PÁGINA 7: NOTAS (BASE: ABA "ASSUNTOS GERAIS" DA PLANILHA BASE GD REV2)
 # ==========================================
 elif pagina == "Notas":
     try:
-        reunioes_notas = carregar_notas_acompanhamento()
+        df_ag = carregar_aba("ASSUNTOS_GERAIS")
+        df_ag = df_ag.dropna(how="all").copy()
 
-        if not reunioes_notas:
-            st.warning("Nenhuma anotação encontrada no documento 'Notas - GD de Serviços'.")
+        if len(df_ag) == 0:
+            st.warning("Nenhum registro encontrado na aba 'ASSUNTOS GERAIS'.")
         else:
+            col_dt_ag = encontrar_coluna(df_ag, ["DATA", "Data", "DIA", "REUNIÃO", "REUNIAO"])
+            col_area_ag = encontrar_coluna(df_ag, ["ÁREA", "AREA", "SETOR", "DEPARTAMENTO", "CATEGORIA", "TÓPICO", "TOPICO"])
+            col_assunto_ag = encontrar_coluna(df_ag, ["ASSUNTO", "DESCRIÇÃO", "DESCRICAO", "COMENTÁRIO", "COMENTARIO", "NOTA", "OBSERVAÇÃO", "OBSERVACAO"])
+            col_resp_ag = encontrar_coluna(df_ag, ["RESPONSÁVEL", "RESPONSAVEL", "DONO", "PARTICIPANTE"])
+            col_status_ag = encontrar_coluna(df_ag, ["STATUS", "SITUAÇÃO", "SITUACAO", "DESTAQUE"])
+
+            if not col_assunto_ag:
+                # Seleciona a coluna de texto mais longa como assunto principal
+                comprimentos = [df_ag[c].astype(str).str.len().mean() for c in df_ag.columns]
+                col_assunto_ag = df_ag.columns[int(np.argmax(comprimentos))]
+
             hoje_dt = pd.Timestamp.now().normalize()
             hoje_str_br = hoje_dt.strftime("%d/%m/%Y")
 
-            idx_hoje = 0
-            for idx_r, r_item in enumerate(reunioes_notas):
-                if (pd.notna(r_item["dt_obj"]) and r_item["dt_obj"].normalize() == hoje_dt) or r_item["data"] == hoje_str_br:
-                    idx_hoje = idx_r
-                    break
-
-            if st.session_state.get("nota_dia_ref") != hoje_str_br or "nota_reuniao_idx" not in st.session_state:
-                st.session_state["nota_dia_ref"] = hoje_str_br
-                st.session_state["nota_reuniao_idx"] = idx_hoje
-
-            if st.session_state["nota_reuniao_idx"] >= len(reunioes_notas):
-                st.session_state["nota_reuniao_idx"] = idx_hoje
-
-            opcoes_datas_notas = []
-            for r_item in reunioes_notas:
-                eh_hoje_item = (pd.notna(r_item["dt_obj"]) and r_item["dt_obj"].normalize() == hoje_dt) or r_item["data"] == hoje_str_br
-                opcoes_datas_notas.append(f"{r_item['data']} (Hoje)" if eh_hoje_item else r_item["data"])
-
-            nb1, nb2, nb3, nb4, nb5 = st.columns([0.95, 1.25, 0.95, 1.25, 0.7])
-
-            with nb1:
-                if st.button("⬅ MAIS RECENTE", key="btn_nota_prev", disabled=(st.session_state["nota_reuniao_idx"] == 0), use_container_width=True):
-                    st.session_state["nota_reuniao_idx"] = max(0, st.session_state["nota_reuniao_idx"] - 1)
-                    st.rerun()
-
-            with nb2:
-                data_escolhida_lbl = st.selectbox(
-                    "Guia / Data",
-                    options=opcoes_datas_notas,
-                    index=st.session_state["nota_reuniao_idx"],
-                    label_visibility="collapsed",
-                    key="sel_data_nota"
+            if col_dt_ag:
+                df_ag["_dt_obj"] = df_ag[col_dt_ag].apply(converter_data_pt)
+                df_ag["_dt_str"] = df_ag.apply(
+                    lambda r: r["_dt_obj"].strftime("%d/%m/%Y") if pd.notna(r["_dt_obj"]) else limpar_celula_texto(r[col_dt_ag]),
+                    axis=1
                 )
-                novo_idx = opcoes_datas_notas.index(data_escolhida_lbl)
-                if novo_idx != st.session_state["nota_reuniao_idx"]:
-                    st.session_state["nota_reuniao_idx"] = novo_idx
-                    st.rerun()
+                datas_unicas = (
+                    df_ag[df_ag["_dt_str"] != ""][["_dt_obj", "_dt_str"]]
+                    .drop_duplicates(subset=["_dt_str"])
+                    .sort_values("_dt_obj", ascending=False, na_position="last")
+                )
+                lista_datas_ag = ["Todas as datas"] + datas_unicas["_dt_str"].tolist()
+                default_dt_idx = 0
+                for idx_d, d_val in enumerate(lista_datas_ag):
+                    if d_val == hoje_str_br:
+                        default_dt_idx = idx_d
+                        break
+                if default_dt_idx == 0 and len(lista_datas_ag) > 1:
+                    default_dt_idx = 1  # Abre automaticamente na data mais recente disponível
+            else:
+                df_ag["_dt_str"] = ""
+                lista_datas_ag = ["Todas as datas"]
+                default_dt_idx = 0
 
-            with nb3:
-                if st.button("MAIS ANTIGA ➡", key="btn_nota_next", disabled=(st.session_state["nota_reuniao_idx"] >= len(reunioes_notas) - 1), use_container_width=True):
-                    st.session_state["nota_reuniao_idx"] = min(len(reunioes_notas) - 1, st.session_state["nota_reuniao_idx"] + 1)
-                    st.rerun()
+            opcoes_areas_ag = ["Todas as áreas"]
+            if col_area_ag:
+                areas_u = sorted([x for x in df_ag[col_area_ag].dropna().astype(str).str.strip().unique() if x])
+                opcoes_areas_ag += areas_u
 
-            with nb4:
-                busca_nota = st.text_input(
-                    "Buscar nota",
-                    placeholder="🔎 Buscar RC, cliente ou assunto...",
+            nb1, nb2, nb3, nb4 = st.columns([1.1, 1.1, 1.5, 0.7])
+            with nb1:
+                data_sel_ag = st.selectbox(
+                    "Data da reunião",
+                    options=lista_datas_ag,
+                    index=default_dt_idx,
+                    format_func=lambda d: f"{d} (Hoje)" if d == hoje_str_br else d,
                     label_visibility="collapsed"
                 )
-
-            with nb5:
-                if st.button("🔄 Hoje / Atualizar", key="btn_nota_refresh", use_container_width=True):
-                    carregar_notas_acompanhamento.clear()
-                    st.session_state.pop("nota_dia_ref", None)
+            with nb2:
+                area_sel_ag = st.selectbox(
+                    "Área / Tópico",
+                    options=opcoes_areas_ag,
+                    index=0,
+                    label_visibility="collapsed"
+                )
+            with nb3:
+                busca_ag = st.text_input(
+                    "Buscar assunto",
+                    placeholder="🔎 Buscar assunto, RC, cliente ou responsável...",
+                    label_visibility="collapsed"
+                )
+            with nb4:
+                if st.button("🔄 Atualizar", key="btn_refresh_ag", use_container_width=True):
+                    carregar_aba.clear()
                     st.rerun()
 
-            reuniao_sel = reunioes_notas[st.session_state["nota_reuniao_idx"]]
-            eh_nota_hoje = (pd.notna(reuniao_sel["dt_obj"]) and reuniao_sel["dt_obj"].normalize() == hoje_dt) or reuniao_sel["data"] == hoje_str_br
-            badge_dia_html = (
-                '<span style="background-color:#14532D; color:#4ADE80; border:1.5px solid #22C55E; padding:3px 10px; border-radius:6px; font-size:15px; font-weight:900; margin-left:10px;">🟢 ANOTAÇÕES DE HOJE</span>'
-                if eh_nota_hoje else
-                '<span style="background-color:#1E293B; color:#CBD5E1; border:1px solid #475569; padding:3px 10px; border-radius:6px; font-size:15px; font-weight:800; margin-left:10px;">📁 GUIA ANTERIOR</span>'
-            )
+            df_ag_filt = df_ag.copy()
+            if data_sel_ag != "Todas as datas":
+                df_ag_filt = df_ag_filt[df_ag_filt["_dt_str"] == data_sel_ag]
+            if area_sel_ag != "Todas as áreas" and col_area_ag:
+                df_ag_filt = df_ag_filt[df_ag_filt[col_area_ag].astype(str).str.strip() == area_sel_ag]
+            if busca_ag.strip():
+                t_ag = normalizar_texto_sem_acento(busca_ag)
+                df_ag_filt = df_ag_filt[
+                    df_ag_filt.apply(lambda r: any(t_ag in normalizar_texto_sem_acento(v) for v in r.values), axis=1)
+                ]
 
-            sub_txt = f" • {html.escape(reuniao_sel['subtitulo'])}" if reuniao_sel["subtitulo"] else ""
-            part_txt = f"<br><span style='color:#E2E8F0; font-size:16px;'>👥 {html.escape(reuniao_sel['participantes'])}</span>" if reuniao_sel["participantes"] else ""
             st.markdown(
                 f'<div class="nota-meta-banner">'
-                f'<span style="color:#F5B800; font-weight:900; font-size:24px;">📅 GUIA / DATA: {html.escape(reuniao_sel["data"])}</span>'
-                f'{badge_dia_html}'
-                f'<span style="color:#CBD5E1; font-weight:700;">{sub_txt} &nbsp;(Guia {st.session_state["nota_reuniao_idx"] + 1} de {len(reunioes_notas)})</span>'
-                f'{part_txt}'
+                f'<span style="color:#F5B800; font-weight:900; font-size:23px;">📢 ASSUNTOS GERAIS PARA REUNIÃO ({html.escape(data_sel_ag)})</span>'
+                f'<span style="color:#CBD5E1; font-weight:700;"> &nbsp;•&nbsp; {len(df_ag_filt)} apontamento(s)</span>'
                 f'</div>',
                 unsafe_allow_html=True
             )
 
-            termo_nota = normalizar_texto_sem_acento(busca_nota) if busca_nota.strip() else ""
-            secoes_para_exibir = []
-            for sec_nome in reuniao_sel["ordem_secoes"]:
-                itens_sec = reuniao_sel["secoes"].get(sec_nome, [])
-                if termo_nota:
-                    itens_sec = [
-                        it for it in itens_sec
-                        if termo_nota in normalizar_texto_sem_acento(it["texto"])
-                        or termo_nota in normalizar_texto_sem_acento(sec_nome)
-                    ]
-                if itens_sec:
-                    secoes_para_exibir.append((sec_nome, itens_sec))
-
-            if not secoes_para_exibir:
-                st.info("Nenhum apontamento encontrado para o filtro digitado nesta guia.")
+            if len(df_ag_filt) == 0:
+                st.info("Nenhum assunto encontrado para os filtros selecionados.")
             else:
-                for i in range(0, len(secoes_para_exibir), 2):
-                    cols_n = st.columns(2) if not is_mobile else [st.container(), st.container()]
-                    for j in range(2):
-                        if i + j >= len(secoes_para_exibir):
-                            break
-                        sec_titulo, itens_lista = secoes_para_exibir[i + j]
-                        tem_destaque_sec = any(it["destaque"] for it in itens_lista)
-                        classe_hdr = "radar-header-3w" if tem_destaque_sec else "radar-header-nota"
+                if col_area_ag:
+                    df_ag_filt["_grupo_ag"] = df_ag_filt[col_area_ag].fillna("Assuntos Gerais").astype(str).str.strip().replace("", "Assuntos Gerais")
+                else:
+                    df_ag_filt["_grupo_ag"] = "Assuntos Gerais do Departamento"
 
-                        blocos_itens = []
-                        for it in itens_lista:
-                            cls_it = "radar-item-3w" if it["destaque"] else "radar-item-acomp"
-                            blocos_itens.append(
-                                f'<div class="radar-item {cls_it}">'
-                                f'<div>{it["html"]}</div>'
+                grupos_ag = list(df_ag_filt.groupby("_grupo_ag", sort=False))
+                for i in range(0, len(grupos_ag), 2):
+                    cols_ag = st.columns(2) if not is_mobile else [st.container(), st.container()]
+                    for j in range(2):
+                        if i + j >= len(grupos_ag):
+                            break
+                        grp_nome, df_grp = grupos_ag[i + j]
+                        cards_itens_ag = []
+                        for _, r_ag in df_grp.iterrows():
+                            assunto_html = formatar_texto_com_links_html(r_ag[col_assunto_ag])
+                            dt_badge = f'<span class="radar-pill-st">{html.escape(r_ag["_dt_str"])}</span>' if r_ag["_dt_str"] else ""
+                            resp_badge = f' • 👤 <b>{html.escape(limpar_celula_texto(r_ag[col_resp_ag]))}</b>' if (col_resp_ag and limpar_celula_texto(r_ag[col_resp_ag])) else ""
+                            st_badge = f' • <span class="nota-highlight">{html.escape(limpar_celula_texto(r_ag[col_status_ag]))}</span>' if (col_status_ag and limpar_celula_texto(r_ag[col_status_ag])) else ""
+
+                            cards_itens_ag.append(
+                                f'<div class="radar-item radar-item-acomp">'
+                                f'<div>{assunto_html}{dt_badge}{resp_badge}{st_badge}</div>'
                                 f'</div>'
                             )
 
-                        with cols_n[j]:
+                        with cols_ag[j]:
                             st.markdown(
                                 f'<div class="radar-col-card">'
-                                f'<div class="{classe_hdr}"><span>📌 {html.escape(sec_titulo)}</span><span>{len(itens_lista)}</span></div>'
-                                f'{"".join(blocos_itens)}'
+                                f'<div class="radar-header-nota"><span>📌 {html.escape(grp_nome)}</span><span>{len(df_grp)}</span></div>'
+                                f'{"".join(cards_itens_ag)}'
                                 f'</div>',
                                 unsafe_allow_html=True
                             )
 
     except Exception as e:
-        st.error(f"Erro ao carregar o documento de Notas de Acompanhamento: {e}")
+        st.error(f"Erro ao carregar a aba ASSUNTOS GERAIS: {e}")
+
+# ==========================================
+# PÁGINA 8: CADEIA DE AJUDA (BASE: ABA "CADEIA DE AJUDA" DA PLANILHA BASE GD REV2)
+# ==========================================
+elif pagina == "Cadeia de ajuda":
+    st.markdown('<div class="section-title">🆘 CADEIA DE AJUDA — GD DE SERVIÇOS</div>', unsafe_allow_html=True)
+    try:
+        id_rev2 = _obter_sheet_id_para_chave("CADEIA_AJUDA")
+        nome_aba_ca = NOMES_ABAS["CADEIA_AJUDA"]
+
+        # 1. Tenta extrair imagem embutida diretamente na aba CADEIA DE AJUDA do XLSX
+        imagens_ca = extrair_imagens_aba_xlsx(id_rev2, nome_aba_ca)
+        if imagens_ca:
+            for idx_img, img_bytes in enumerate(imagens_ca):
+                st.image(img_bytes, use_container_width=True)
+
+        # 2. Lê também células da aba caso haja link de imagem ou tabela de escalonamento
+        df_ca = carregar_aba("CADEIA_AJUDA", header_row=None)
+        df_ca = df_ca.dropna(how="all").dropna(axis=1, how="all").reset_index(drop=True)
+
+        urls_imagem_encontradas = []
+        for val in df_ca.values.flatten():
+            txt_v = limpar_celula_texto(val)
+            if re.match(r"^https?://", txt_v, re.IGNORECASE):
+                urls_imagem_encontradas.append(txt_v)
+
+        for u_img in urls_imagem_encontradas:
+            st.image(u_img, use_container_width=True)
+
+        # Se houver tabela estruturada de níveis/contatos além da imagem, exibe formatada
+        if len(df_ca) >= 2 and len(df_ca.columns) >= 2:
+            cab_ca = [limpar_celula_texto(v) or f"Coluna {i+1}" for i, v in enumerate(df_ca.iloc[0])]
+            df_ca_tab = df_ca.iloc[1:].copy().reset_index(drop=True)
+            df_ca_tab.columns = cab_ca
+            df_ca_tab = df_ca_tab.map(limpar_celula_texto)
+            renderizar_matriz_html(df_ca_tab)
+        elif not imagens_ca and not urls_imagem_encontradas:
+            st.info("Nenhuma imagem ou tabela encontrada na aba 'CADEIA DE AJUDA'. Verifique se `SHEET_ID_REV2` está preenchido.")
+
+    except Exception as e:
+        st.error(f"Erro ao carregar a aba CADEIA DE AJUDA: {e}")
+
+# ==========================================
+# PÁGINA 9: PADRÃO DE TRABALHO (BASE: ABA "SIPOC" DA PLANILHA BASE GD REV2)
+# ==========================================
+elif pagina == "Padrão de Trabalho":
+    st.markdown('<div class="section-title">⚙️ PADRÃO DE TRABALHO — MATRIZ SIPOC</div>', unsafe_allow_html=True)
+    try:
+        df_sipoc_raw = carregar_aba("SIPOC", header_row=None)
+        df_sipoc_raw = df_sipoc_raw.dropna(how="all").dropna(axis=1, how="all").reset_index(drop=True)
+
+        if len(df_sipoc_raw) == 0:
+            st.warning("A aba 'SIPOC' está vazia.")
+        else:
+            # Localiza a linha que contém o cabeçalho SIPOC (Fornecedores / Entradas / Processo / Saídas / Clientes)
+            idx_hdr_sipoc = 0
+            palavras_sipoc = {"FORNECEDOR", "SUPPLIER", "ENTRADA", "INPUT", "PROCESSO", "PROCESS", "SAIDA", "OUTPUT", "CLIENTE", "CUSTOMER"}
+            for r_i, row_s in df_sipoc_raw.iterrows():
+                vals_norm = {normalizar_texto_sem_acento(v) for v in row_s.values if pd.notna(v)}
+                if sum(1 for v in vals_norm if any(p in v for p in palavras_sipoc)) >= 2:
+                    idx_hdr_sipoc = r_i
+                    break
+
+            cab_sipoc = [limpar_celula_texto(v) or f"Etapa {i+1}" for i, v in enumerate(df_sipoc_raw.iloc[idx_hdr_sipoc])]
+            df_sipoc = df_sipoc_raw.iloc[idx_hdr_sipoc + 1:].copy().reset_index(drop=True)
+            df_sipoc.columns = cab_sipoc
+            df_sipoc = df_sipoc.map(limpar_celula_texto)
+
+            # Renderiza os 5 pilares do SIPOC em cards lado a lado para leitura visual na TV
+            cols_principais_sipoc = [c for c in df_sipoc.columns[:5] if c]
+            if len(cols_principais_sipoc) >= 3:
+                cols_cards_sp = st.columns(len(cols_principais_sipoc)) if not is_mobile else [st.container() for _ in cols_principais_sipoc]
+                estilos_hdr_sp = ["radar-header-acomp", "radar-header-3w", "radar-header-nota", "radar-header-ok", "radar-header-a3"]
+                for idx_sp, col_sp in enumerate(cols_principais_sipoc):
+                    itens_sp = [v for v in df_sipoc[col_sp].tolist() if v.strip() != ""]
+                    blocos_sp = [
+                        f'<div class="radar-item radar-item-acomp"><div>{html.escape(it_sp)}</div></div>'
+                        for it_sp in itens_sp
+                    ]
+                    hdr_cls = estilos_hdr_sp[idx_sp % len(estilos_hdr_sp)]
+                    with cols_cards_sp[idx_sp]:
+                        st.markdown(
+                            f'<div class="radar-col-card">'
+                            f'<div class="{hdr_cls}"><span>{html.escape(col_sp.upper())}</span><span>{len(itens_sp)}</span></div>'
+                            f'{"".join(blocos_sp) if blocos_sp else "<div class=radar-empty>-</div>"}'
+                            f'</div>',
+                            unsafe_allow_html=True
+                        )
+
+            st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+            st.markdown('<div class="section-title">ESTRUTURA COMPLETA DA PLANILHA SIPOC</div>', unsafe_allow_html=True)
+            renderizar_matriz_html(df_sipoc)
+
+    except Exception as e:
+        st.error(f"Erro ao carregar a aba SIPOC: {e}")
+
+# ==========================================
+# PÁGINA 10: AUTORIZADAS (RELAÇÃO NACIONAL + MAPA DO BRASIL)
+# ==========================================
+elif pagina == "Autorizadas":
+    if "aut_pagina_idx" not in st.session_state:
+        st.session_state["aut_pagina_idx"] = 0
+
+    try:
+        df_aut = carregar_aba("AUTORIZADAS")
+        df_aut = df_aut.dropna(how="all").copy()
+
+        if len(df_aut) == 0:
+            st.warning("Nenhum parceiro encontrado na aba 'AUTORIZADAS'.")
+        else:
+            col_nome_aut = encontrar_coluna(df_aut, ["RAZÃO SOCIAL", "RAZAO SOCIAL", "NOME", "AUTORIZADA", "PARCEIRO", "ASSISTÊNCIA", "ASSISTENCIA", "CLIENTE"])
+            col_reg_aut = encontrar_coluna(df_aut, ["REGIÃO", "REGIAO"])
+            col_uf_aut = encontrar_coluna(df_aut, ["ESTADO", "UF", "SIGLA"])
+            col_cid_aut = encontrar_coluna(df_aut, ["CIDADE", "MUNICÍPIO", "MUNICIPIO"])
+            col_end_aut = encontrar_coluna(df_aut, ["ENDEREÇO", "ENDERECO", "LOGRADOURO", "RUA"])
+            col_tel_aut = encontrar_coluna(df_aut, ["TELEFONE", "FONE", "CONTATO", "CELULAR", "WHATSAPP"])
+            col_email_aut = encontrar_coluna(df_aut, ["E-MAIL", "EMAIL"])
+            col_status_aut = encontrar_coluna(df_aut, ["STATUS", "SITUAÇÃO", "SITUACAO", "ATIVO"])
+
+            if not col_nome_aut:
+                col_nome_aut = df_aut.columns[0]
+
+            df_aut["_nome"] = df_aut[col_nome_aut].apply(limpar_celula_texto)
+            df_aut = df_aut[df_aut["_nome"] != ""].copy()
+
+            def _normalizar_uf(val):
+                txt = normalizar_texto_sem_acento(val)
+                if txt in COORDS_UF_BR:
+                    return txt
+                # Tenta extrair sigla de 2 letras no final (ex: "Curitiba - PR" ou "São Paulo/SP")
+                m = re.search(r"\b([A-Z]{2})\b", txt)
+                if m and m.group(1) in COORDS_UF_BR:
+                    return m.group(1)
+                return txt[:2] if len(txt) >= 2 else txt
+
+            df_aut["_uf"] = df_aut[col_uf_aut].apply(_normalizar_uf) if col_uf_aut else ""
+            if col_reg_aut:
+                df_aut["_regiao"] = df_aut[col_reg_aut].apply(limpar_celula_texto)
+                df_aut["_regiao"] = df_aut.apply(
+                    lambda r: r["_regiao"] if r["_regiao"] else COORDS_UF_BR.get(r["_uf"], (0, 0, "Não informada"))[2],
+                    axis=1
+                )
+            else:
+                df_aut["_regiao"] = df_aut["_uf"].apply(lambda u: COORDS_UF_BR.get(u, (0, 0, "Não informada"))[2])
+
+            df_aut["_cidade"] = df_aut[col_cid_aut].apply(limpar_celula_texto) if col_cid_aut else ""
+            df_aut["_endereco"] = df_aut[col_end_aut].apply(limpar_celula_texto) if col_end_aut else ""
+            df_aut["_telefone"] = df_aut[col_tel_aut].apply(limpar_celula_texto) if col_tel_aut else ""
+            df_aut["_email"] = df_aut[col_email_aut].apply(limpar_celula_texto) if col_email_aut else ""
+            df_aut["_status"] = df_aut[col_status_aut].apply(limpar_celula_texto) if col_status_aut else ""
+
+            # Filtros hierárquicos: Região -> Estado (UF) -> Cidade -> Busca
+            op_reg_aut = ["Todas as Regiões"] + sorted([x for x in df_aut["_regiao"].unique() if x])
+            fa1, fa2, fa3, fa4 = st.columns([1.0, 0.85, 1.05, 1.4])
+
+            with fa1:
+                reg_sel_aut = st.selectbox("Região", options=op_reg_aut, index=0, label_visibility="collapsed", key="aut_sel_reg")
+
+            df_temp_uf = df_aut if reg_sel_aut == "Todas as Regiões" else df_aut[df_aut["_regiao"] == reg_sel_aut]
+            op_uf_aut = ["Todos os Estados"] + sorted([x for x in df_temp_uf["_uf"].unique() if x])
+            with fa2:
+                uf_sel_aut = st.selectbox("Estado (UF)", options=op_uf_aut, index=0, label_visibility="collapsed", key="aut_sel_uf")
+
+            df_temp_cid = df_temp_uf if uf_sel_aut == "Todos os Estados" else df_temp_uf[df_temp_uf["_uf"] == uf_sel_aut]
+            op_cid_aut = ["Todas as Cidades"] + sorted([x for x in df_temp_cid["_cidade"].unique() if x])
+            with fa3:
+                cid_sel_aut = st.selectbox("Cidade", options=op_cid_aut, index=0, label_visibility="collapsed", key="aut_sel_cid")
+
+            with fa4:
+                busca_aut = st.text_input(
+                    "Buscar parceiro",
+                    placeholder="🔎 Buscar autorizada, cidade ou endereço...",
+                    label_visibility="collapsed"
+                )
+
+            df_aut_filt = df_temp_cid.copy()
+            if cid_sel_aut != "Todas as Cidades":
+                df_aut_filt = df_aut_filt[df_aut_filt["_cidade"] == cid_sel_aut]
+            if busca_aut.strip():
+                t_aut = normalizar_texto_sem_acento(busca_aut)
+                df_aut_filt = df_aut_filt[
+                    df_aut_filt.apply(
+                        lambda r: any(t_aut in normalizar_texto_sem_acento(r[k]) for k in ["_nome", "_regiao", "_uf", "_cidade", "_endereco", "_telefone"]),
+                        axis=1
+                    )
+                ]
+
+            df_aut_filt = df_aut_filt.reset_index(drop=True)
+
+            # KPIs da Rede Autorizada
+            ak1, ak2, ak3, ak4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
+            with ak1:
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">🏢 TOTAL DE AUTORIZADAS</div>
+                        <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO};">{len(df_aut_filt)}</div>
+                        <div class="kpi-sub">Rede Nacional: <b>{len(df_aut)}</b> parceiros</div>
+                    </div>
+                """, unsafe_allow_html=True)
+            with ak2:
+                qtd_regs = df_aut_filt["_regiao"][df_aut_filt["_regiao"] != ""].nunique()
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">🌎 REGIÕES ATENDIDAS</div>
+                        <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO};">{qtd_regs}</div>
+                        <div class="kpi-sub">Cobertura regional</div>
+                    </div>
+                """, unsafe_allow_html=True)
+            with ak3:
+                qtd_ufs = df_aut_filt["_uf"][df_aut_filt["_uf"] != ""].nunique()
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">🗺️ ESTADOS (UFs)</div>
+                        <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO};">{qtd_ufs}</div>
+                        <div class="kpi-sub">Unidades Federativas</div>
+                    </div>
+                """, unsafe_allow_html=True)
+            with ak4:
+                qtd_cids = df_aut_filt["_cidade"][df_aut_filt["_cidade"] != ""].nunique()
+                st.markdown(f"""
+                    <div class="kpi-card">
+                        <div class="kpi-title">📍 CIDADES COBERTAS</div>
+                        <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO};">{qtd_cids}</div>
+                        <div class="kpi-sub">Municípios com atendimento</div>
+                    </div>
+                """, unsafe_allow_html=True)
+
+            # ==========================================
+            # MAPA DO BRASIL + DISTRIBUIÇÃO POR REGIÃO / ESTADO
+            # ==========================================
+            m_col1, m_col2 = st.columns([1.45, 1.0]) if not is_mobile else (st.container(), st.container())
+
+            with m_col1:
+                st.markdown('<div class="section-title">🗺️ MAPA DO BRASIL — LOCALIZAÇÃO DAS AUTORIZADAS</div>', unsafe_allow_html=True)
+                dados_mapa = []
+                for uf_sigla, grupo_uf in df_aut_filt.groupby("_uf"):
+                    if uf_sigla in COORDS_UF_BR:
+                        lat, lon, reg_uf = COORDS_UF_BR[uf_sigla]
+                        cidades_uf = sorted([c for c in grupo_uf["_cidade"].unique() if c])
+                        parceiros_uf = grupo_uf["_nome"].tolist()
+                        resumo_parceiros = "<br>• ".join(parceiros_uf[:6])
+                        if len(parceiros_uf) > 6:
+                            resumo_parceiros += f"<br>... (+{len(parceiros_uf) - 6})"
+                        dados_mapa.append({
+                            "UF": uf_sigla,
+                            "Região": reg_uf,
+                            "Lat": lat,
+                            "Lon": lon,
+                            "Quantidade": len(grupo_uf),
+                            "Cidades": ", ".join(cidades_uf[:8]),
+                            "Parceiros": "• " + resumo_parceiros,
+                        })
+
+                if dados_mapa:
+                    df_mapa = pd.DataFrame(dados_mapa)
+                    fig_mapa = px.scatter_geo(
+                        df_mapa,
+                        lat="Lat",
+                        lon="Lon",
+                        size="Quantidade",
+                        color="Região",
+                        text="UF",
+                        hover_name="UF",
+                        hover_data={"Lat": False, "Lon": False, "Quantidade": True, "Cidades": True, "Parceiros": True},
+                        size_max=42,
+                        color_discrete_sequence=["#030A26", "#F5B800", "#16A34A", "#DC2626", "#0284C7"]
+                    )
+                    fig_mapa.update_traces(
+                        textposition="top center",
+                        textfont=dict(size=15, weight="bold", color=COR_TEXTO_GERAL),
+                        marker=dict(line=dict(width=2, color="#FFFFFF"), opacity=0.9)
+                    )
+                    fig_mapa.update_geos(
+                        scope="south america",
+                        center=dict(lat=-14.2, lon=-52.5),
+                        projection_scale=2.65,
+                        showcountries=True,
+                        countrycolor="#94A3B8",
+                        showsubunits=True,
+                        subunitcolor="#CBD5E1",
+                        showland=True,
+                        landcolor="#1E293B" if st.session_state["tema_escuro"] else "#E2E8F0",
+                        showocean=True,
+                        oceancolor="#0F172A" if st.session_state["tema_escuro"] else "#F8FAFC",
+                        bgcolor=COR_PLOT_BG,
+                    )
+                    fig_mapa.update_layout(
+                        height=440,
+                        margin=dict(l=0, r=0, t=10, b=10),
+                        paper_bgcolor=COR_PLOT_BG,
+                        legend=dict(
+                            orientation="h",
+                            yanchor="bottom", y=0.01,
+                            xanchor="center", x=0.5,
+                            font=dict(color=COR_TEXTO_GERAL, size=15, weight="bold")
+                        )
+                    )
+                    st.plotly_chart(fig_mapa, use_container_width=True, key="mapa_autorizadas_br")
+                else:
+                    st.info("Não foi possível mapear as siglas de Estado (UF) para exibir no mapa.")
+
+            with m_col2:
+                st.markdown('<div class="section-title">📊 AUTORIZADAS POR REGIÃO E ESTADO</div>', unsafe_allow_html=True)
+                cont_uf_aut = (
+                    df_aut_filt[df_aut_filt["_uf"] != ""]
+                    .groupby(["_uf", "_regiao"])
+                    .size()
+                    .reset_index(name="Quantidade")
+                    .sort_values("Quantidade", ascending=True)
+                )
+                if len(cont_uf_aut) > 0:
+                    fig_uf = px.bar(
+                        cont_uf_aut,
+                        x="Quantidade",
+                        y="_uf",
+                        orientation="h",
+                        text="Quantidade",
+                        color="_regiao",
+                        color_discrete_sequence=["#030A26", "#F5B800", "#16A34A", "#DC2626", "#0284C7"]
+                    )
+                    fig_uf.update_traces(
+                        textposition="outside",
+                        outsidetextfont=dict(color=COR_TEXTO_GERAL, size=16, weight="bold")
+                    )
+                    fig_uf.update_layout(
+                        height=440,
+                        margin=dict(l=0, r=35, t=10, b=10),
+                        xaxis_visible=False,
+                        yaxis_title=None,
+                        yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=16, weight="bold")),
+                        plot_bgcolor=COR_PLOT_BG,
+                        paper_bgcolor=COR_PLOT_BG,
+                        showlegend=False
+                    )
+                    st.plotly_chart(fig_uf, use_container_width=True, key="chart_aut_uf")
+
+            # ==========================================
+            # RELAÇÃO GERAL DE PARCEIROS PAGINADA POR TECLADO
+            # ==========================================
+            st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+            st.markdown('<div class="section-title">RELAÇÃO GERAL DE AUTORIZADAS (NAVEGAÇÃO POR TECLADO: TAB + ENTER)</div>', unsafe_allow_html=True)
+
+            aut_por_pag = 10
+            total_aut_linhas = len(df_aut_filt)
+            total_pags_aut = max(1, (total_aut_linhas + aut_por_pag - 1) // aut_por_pag)
+            if st.session_state["aut_pagina_idx"] >= total_pags_aut:
+                st.session_state["aut_pagina_idx"] = 0
+
+            apg1, apg2, apg3 = st.columns([1.0, 1.4, 1.0])
+            with apg1:
+                if st.button("⬆ ANTERIORES (SUBIR)", key="btn_aut_prev", disabled=(st.session_state["aut_pagina_idx"] == 0), use_container_width=True):
+                    st.session_state["aut_pagina_idx"] = max(0, st.session_state["aut_pagina_idx"] - 1)
+                    st.rerun()
+            with apg2:
+                ini_a = st.session_state["aut_pagina_idx"] * aut_por_pag
+                fim_a = min(ini_a + aut_por_pag, total_aut_linhas)
+                st.markdown(
+                    f'<div class="page-indicator-box">📄 Exibindo autorizadas {ini_a + 1 if total_aut_linhas > 0 else 0} a {fim_a} de {total_aut_linhas} &nbsp;(Página {st.session_state["aut_pagina_idx"] + 1}/{total_pags_aut})</div>',
+                    unsafe_allow_html=True
+                )
+            with apg3:
+                if st.button("⬇ PRÓXIMAS (DESCER)", key="btn_aut_next", disabled=(st.session_state["aut_pagina_idx"] >= total_pags_aut - 1), use_container_width=True):
+                    st.session_state["aut_pagina_idx"] = min(total_pags_aut - 1, st.session_state["aut_pagina_idx"] + 1)
+                    st.rerun()
+
+            df_aut_pag = df_aut_filt.iloc[ini_a:fim_a]
+
+            linhas_aut_html = []
+            for idx_a, (_, r_a) in enumerate(df_aut_pag.iterrows(), start=ini_a + 1):
+                nome_a = html.escape(r_a["_nome"])
+                reg_a = html.escape(r_a["_regiao"])
+                uf_a = html.escape(r_a["_uf"])
+                cid_a = html.escape(r_a["_cidade"])
+                end_a = html.escape(r_a["_endereco"])
+                tel_a = html.escape(r_a["_telefone"])
+                em_a = html.escape(r_a["_email"])
+                st_a = html.escape(r_a["_status"])
+
+                linhas_aut_html.append(
+                    f'<tr>'
+                    f'<td style="text-align:center; color:#F5B800; font-weight:900;">{idx_a}</td>'
+                    f'<td style="min-width:240px; font-weight:800;">{nome_a}</td>'
+                    f'<td style="text-align:center; white-space:nowrap;">{reg_a}</td>'
+                    f'<td style="text-align:center; font-weight:900; color:#F5B800;">{uf_a}</td>'
+                    f'<td style="min-width:160px; font-weight:700;">{cid_a}</td>'
+                    f'<td style="min-width:290px;">{end_a}</td>'
+                    f'<td style="white-space:nowrap;">{tel_a}</td>'
+                    f'<td>{em_a}</td>'
+                    f'<td style="text-align:center;">{st_a}</td>'
+                    f'</tr>'
+                )
+
+            tabela_aut_html = (
+                f'<div class="matriz-wrapper" tabindex="0">'
+                f'<table class="matriz-table">'
+                f'<thead><tr>'
+                f'<th style="width:52px; text-align:center;">#</th>'
+                f'<th>PARCEIRO / AUTORIZADA</th>'
+                f'<th style="text-align:center;">REGIÃO</th>'
+                f'<th style="text-align:center;">UF</th>'
+                f'<th>CIDADE</th>'
+                f'<th>ENDEREÇO</th>'
+                f'<th>TELEFONE</th>'
+                f'<th>E-MAIL</th>'
+                f'<th style="text-align:center;">STATUS</th>'
+                f'</tr></thead>'
+                f'<tbody>{"".join(linhas_aut_html)}</tbody>'
+                f'</table></div>'
+            )
+            st.markdown(tabela_aut_html, unsafe_allow_html=True)
+
+    except Exception as e:
+        st.error(f"Erro ao carregar a aba AUTORIZADAS: {e}")
