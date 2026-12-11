@@ -4,6 +4,7 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 import html
+from html.parser import HTMLParser
 import re
 import zipfile
 import xml.etree.ElementTree as ET
@@ -152,12 +153,12 @@ st.markdown(f"""
         background-color: {COR_CONTROLE_BG};
         color: {COR_TEXTO_GERAL};
         border-color: {COR_CONTROLE_BORDA};
-        font-size: 18px !important;
-        padding: 10px 18px !important;
+        font-size: 17px !important;
+        padding: 9px 14px !important;
         min-height: 48px !important;
     }}
     [data-baseweb="button-group"] button p {{
-        font-size: 18px !important;
+        font-size: 17px !important;
         font-weight: 800 !important;
         color: inherit !important;
     }}
@@ -561,7 +562,7 @@ st.markdown(f"""
         text-align: center;
         font-size: 17px;
     }}
-    /* RADAR CARDS (APONTAMENTOS, SUPORTE E 3W) */
+    /* RADAR CARDS (APONTAMENTOS, SUPORTE, 3W E NOTAS) */
     .radar-col-card {{
         background-color: {COR_CARD_FUNDO};
         border: 2px solid {COR_CARD_BORDA};
@@ -626,6 +627,19 @@ st.markdown(f"""
         justify-content: space-between;
         align-items: center;
     }}
+    .radar-header-nota {{
+        background-color: #030A26;
+        color: #F5B800;
+        border: 2px solid #F5B800;
+        font-weight: 900;
+        font-size: 20px;
+        padding: 10px 14px;
+        border-radius: 8px;
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }}
     .radar-item {{
         display: flex;
         align-items: center;
@@ -636,9 +650,9 @@ st.markdown(f"""
         border-radius: 8px;
         background-color: {"#0F172A" if st.session_state["tema_escuro"] else "#F1F5F9"};
         border-left: 6px solid #64748B;
-        font-size: {"16px" if is_mobile else "17.5px"};
+        font-size: {"16px" if is_mobile else "18px"};
         font-weight: 600;
-        line-height: 1.38;
+        line-height: 1.45;
         color: {COR_TEXTO_GERAL};
     }}
     .radar-item-a3 {{
@@ -652,6 +666,24 @@ st.markdown(f"""
     }}
     .radar-item-acomp {{
         border-left-color: #0284C7;
+    }}
+    .nota-highlight {{
+        background-color: #FEF08A;
+        color: #030A26;
+        font-weight: 900;
+        padding: 2px 7px;
+        border-radius: 5px;
+        border: 1px solid #EAB308;
+    }}
+    .nota-meta-banner {{
+        background-color: #030A26;
+        color: #FFFFFF;
+        border: 2px solid #F5B800;
+        border-radius: 10px;
+        padding: 12px 18px;
+        margin-bottom: 12px;
+        font-size: {"16px" if is_mobile else "18.5px"};
+        line-height: 1.45;
     }}
     .radar-num {{
         font-weight: 900;
@@ -853,9 +885,10 @@ st.markdown(f"""
     </style>
 """, unsafe_allow_html=True)
 
-# Planilhas conectadas
+# Planilhas e Documentos conectados
 SHEET_ID = "1cVPTnNjHplHsHaXUTfLDWQuN6jVsEww8Jr7GMD9piA4"
 SHEET_ID_A3 = "1Tqxt0js4MXRJpcArj1yDTIgtefmmb_oQE2XJbdfsQh0"
+DOC_ID_NOTAS = "1a7-ojHXOZWN9e7rnxbpGb-BuG-Px0RzmBH4N_Z6db7g"
 
 NOMES_ABAS = {
     "OS": "3 - OS",
@@ -909,6 +942,191 @@ def montar_url_sheets(sheet_id, nome_aba="", gid="", range_celulas=""):
             params["range"] = range_celulas
         query = urllib.parse.urlencode(params)
     return urllib.parse.urlunparse(("https", "docs.google.com", path, "", query, ""))
+
+class _ParserGoogleDocsHTML(HTMLParser):
+    """Extrai blocos de parágrafo/lista do Google Docs exportado em HTML preservando negrito e destaque amarelo."""
+    def __init__(self):
+        super().__init__()
+        self.classes_amarelas = set()
+        self.classes_negrito = set()
+        self.in_style = False
+        self.style_buf = []
+        self.in_block = False
+        self.block_tag = ""
+        self.curr_segments = []
+        self.span_stack = []
+        self.blocks = []
+
+    def handle_starttag(self, tag, attrs):
+        ad = dict(attrs)
+        if tag == "style":
+            self.in_style = True
+            self.style_buf = []
+        elif tag in ("p", "h1", "h2", "h3", "h4", "li"):
+            self.in_block = True
+            self.block_tag = tag
+            self.curr_segments = []
+        elif tag == "span" and self.in_block:
+            cls_list = ad.get("class", "").split()
+            style_inline = ad.get("style", "").lower()
+            is_hl = any(c in self.classes_amarelas for c in cls_list) or ("#ffff" in style_inline or "yellow" in style_inline or "rgb(255, 255" in style_inline)
+            is_b = any(c in self.classes_negrito for c in cls_list) or ("font-weight:700" in style_inline or "font-weight: 700" in style_inline or "bold" in style_inline)
+            self.span_stack.append((is_hl, is_b))
+        elif tag in ("b", "strong") and self.in_block:
+            self.span_stack.append((False, True))
+        elif tag == "br" and self.in_block:
+            self.curr_segments.append((" ", False, False))
+
+    def handle_endtag(self, tag):
+        if tag == "style" and self.in_style:
+            self.in_style = False
+            css_txt = "".join(self.style_buf)
+            for cls_nm, body in re.findall(r"\.([a-zA-Z0-9_\-]+)\s*\{([^}]*)\}", css_txt):
+                b_low = body.lower()
+                if any(k in b_low for k in ["#ffff00", "#fff2cc", "#ffe599", "#fce8b2", "rgb(255, 255, 0)", "yellow"]):
+                    self.classes_amarelas.add(cls_nm)
+                if "font-weight:700" in b_low or "font-weight: 700" in b_low or "font-weight:bold" in b_low:
+                    self.classes_negrito.add(cls_nm)
+        elif tag in ("span", "b", "strong") and self.in_block and self.span_stack:
+            self.span_stack.pop()
+        elif tag in ("p", "h1", "h2", "h3", "h4", "li") and self.in_block:
+            self.in_block = False
+            texto_pleno = "".join(s[0] for s in self.curr_segments).strip()
+            if texto_pleno:
+                self.blocks.append({
+                    "tag": self.block_tag,
+                    "texto": texto_pleno,
+                    "segmentos": list(self.curr_segments),
+                })
+
+    def handle_data(self, data):
+        if self.in_style:
+            self.style_buf.append(data)
+        elif self.in_block:
+            is_hl = any(s[0] for s in self.span_stack)
+            is_b = any(s[1] for s in self.span_stack)
+            self.curr_segments.append((data, is_hl, is_b))
+
+def _formatar_segmentos_nota_html(segmentos):
+    partes = []
+    for txt, is_hl, is_b in segmentos:
+        esc = html.escape(txt)
+        if is_hl:
+            partes.append(f'<span class="nota-highlight">{esc}</span>')
+        elif is_b:
+            partes.append(f"<b>{esc}</b>")
+        else:
+            partes.append(esc)
+    res = "".join(partes).strip()
+    # Destaca automaticamente trechos que começam com "Atualização ..." mesmo sem fundo amarelo
+    res = re.sub(
+        r"(Atualiza[çc][ãa]o\s+\d{1,2}/\d{1,2}[^<]*)",
+        r'<span class="nota-highlight">\1</span>',
+        res,
+        flags=re.IGNORECASE
+    )
+    return res
+
+@st.cache_data(ttl=120)
+def carregar_notas_acompanhamento():
+    """Lê o Google Docs de Notas de Acompanhamento e organiza em reuniões por data e seções por área."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+
+    path = f"/document/d/{DOC_ID_NOTAS}/export"
+    url_doc = urllib.parse.urlunparse(("https", "docs.google.com", path, "", "format=html", ""))
+    req = urllib.request.Request(url_doc, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, context=ctx, timeout=15) as response:
+        html_doc = response.read().decode("utf-8", errors="replace")
+
+    if "<title>Google Docs" in html_doc and "accounts.google.com" in html_doc[:1500]:
+        raise ValueError("O Google Docs pediu login. Configure o compartilhamento como 'Qualquer pessoa com o link'.")
+
+    parser = _ParserGoogleDocsHTML()
+    parser.feed(html_doc)
+
+    padrao_data_titulo = re.compile(r"^(\d{1,2}/\d{1,2}/\d{2,4})\b")
+    reunioes = []
+    reuniao_atual = None
+    secao_atual = "Assuntos Gerais"
+
+    for blk in parser.blocks:
+        txt = blk["texto"].strip()
+        if not txt or txt in ("•", "-", "*"):
+            continue
+
+        m_dt = padrao_data_titulo.match(txt)
+        # Novo bloco de data (ex: "11/12/2026")
+        if m_dt and len(txt) <= 22:
+            if reuniao_atual:
+                reunioes.append(reuniao_atual)
+            reuniao_atual = {
+                "data": m_dt.group(1),
+                "subtitulo": "",
+                "participantes": "",
+                "secoes": {},
+                "ordem_secoes": [],
+            }
+            secao_atual = "Assuntos gerais do depto"
+            continue
+
+        if reuniao_atual is None:
+            reuniao_atual = {
+                "data": "Notas Gerais",
+                "subtitulo": "",
+                "participantes": "",
+                "secoes": {},
+                "ordem_secoes": [],
+            }
+
+        if txt.lower().startswith("participantes:"):
+            reuniao_atual["participantes"] = txt
+            continue
+
+        if re.match(r"^\d{1,2}\s+de\s+[a-zç]+\.?\s+de\s+\d{4}", txt, re.IGNORECASE):
+            reuniao_atual["subtitulo"] = txt
+            continue
+
+        # Detecta cabeçalhos de seção (ex: "Autorizadas/ rede/ reclamações:", "Suporte técnico:", "Laboratório/Almox:")
+        eh_cabecalho_secao = (
+            blk["tag"] != "li"
+            and len(txt) <= 65
+            and (
+                txt.endswith(":")
+                or normalizar_texto_sem_acento(txt) in [
+                    "ASSUNTOS GERAIS DO DEPTO",
+                    "SUPORTE TECNICO",
+                    "LABORATORIO/ALMOX",
+                    "ADMINISTRATIVO/RECEBIMENTO",
+                    "ADMINISTRATIVO/PECAS",
+                    "AUTORIZADAS/ REDE/ RECLAMACOES",
+                ]
+            )
+        )
+        if eh_cabecalho_secao:
+            secao_atual = txt.rstrip(":").strip()
+            if secao_atual not in reuniao_atual["secoes"]:
+                reuniao_atual["secoes"][secao_atual] = []
+                reuniao_atual["ordem_secoes"].append(secao_atual)
+            continue
+
+        if secao_atual not in reuniao_atual["secoes"]:
+            reuniao_atual["secoes"][secao_atual] = []
+            reuniao_atual["ordem_secoes"].append(secao_atual)
+
+        item_html = _formatar_segmentos_nota_html(blk["segmentos"])
+        tem_atualizacao = ("nota-highlight" in item_html)
+        reuniao_atual["secoes"][secao_atual].append({
+            "texto": txt,
+            "html": item_html,
+            "destaque": tem_atualizacao,
+        })
+
+    if reuniao_atual:
+        reunioes.append(reuniao_atual)
+
+    return reunioes
 
 def normalizar_texto_sem_acento(texto):
     if pd.isna(texto):
@@ -1367,7 +1585,7 @@ def contar_dias_uteis_entre(dt_inicio, dt_fim):
 # ==========================================
 # CONTROLE DO MODO TV, TEMA, CELULAR E NAVEGAÇÃO
 # ==========================================
-opcoes_menu = ["Compromisso", "Laboratório", "Suporte Técnico", "Custos", "Apontamentos", "3W"]
+opcoes_menu = ["Compromisso", "Laboratório", "Suporte Técnico", "Custos", "Apontamentos", "3W", "Notas"]
 
 if "pagina_atual" not in st.session_state or st.session_state["pagina_atual"] not in opcoes_menu:
     st.session_state["pagina_atual"] = "Compromisso"
@@ -1384,7 +1602,7 @@ st.markdown(f"""
     </div>
 """, unsafe_allow_html=True)
 
-nav_c1, nav_c2, nav_c3, nav_c4, nav_c5 = st.columns([2.6, 0.5, 0.52, 0.45, 0.48])
+nav_c1, nav_c2, nav_c3, nav_c4, nav_c5 = st.columns([2.7, 0.48, 0.5, 0.44, 0.48])
 
 with nav_c2:
     tema_sel = st.toggle("🌙 Escuro", value=st.session_state["tema_escuro"])
@@ -2463,7 +2681,6 @@ elif pagina == "Suporte Técnico":
                 dias_v = limpar_celula_texto(dias_num)
                 meta_reg = obter_meta_regiao_doa(reg_nm)
 
-                # Subtítulo de prazo específico por modo
                 if modo == "doa_atraso" and pd.notna(dias_num) and meta_reg is not None:
                     excesso = int(dias_num - meta_reg)
                     sub_prazo = f"Meta {reg_nm}: {meta_reg}d • +{excesso}d acima"
@@ -2521,10 +2738,10 @@ elif pagina == "Suporte Técnico":
             )
 
         # ==========================================
-        # LINHA 3: CONCLUÍDAS FORA DO PRAZO (DETALHES) + RADAR POR STATUS / REGIÃO
+        # LINHA 3: CONCLUÍDAS FORA DO PRAZO (DETALHES) + NÃO DOA EM PROCESSO FORA PRAZO
         # ==========================================
         st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-        st.markdown('<div class="section-title">⚠️ CONCLUÍDAS FORA DO PRAZO & VISÃO GERAL POR STATUS</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-title">⚠️ CONCLUÍDAS FORA DO PRAZO & PENDÊNCIAS NÃO DOA</div>', unsafe_allow_html=True)
 
         df_conc_fora_lista = df_sup_filtrado[df_sup_filtrado["_prazo_status"] == "atraso_concluido"].sort_values("Dias Resolução", ascending=False)
         df_nao_doa_atraso = df_sup_filtrado[df_sup_filtrado["_prazo_status"] == "atraso_nao_doa_aberto"].sort_values("Dias Resolução", ascending=False)
@@ -3527,3 +3744,120 @@ elif pagina == "3W":
 
     except Exception as e:
         st.error(f"Erro ao carregar a aba 3W: {e}")
+
+# ==========================================
+# PÁGINA 7: NOTAS DE ACOMPANHAMENTO (GOOGLE DOCS)
+# ==========================================
+elif pagina == "Notas":
+    if "nota_reuniao_idx" not in st.session_state:
+        st.session_state["nota_reuniao_idx"] = 0
+
+    try:
+        reunioes_notas = carregar_notas_acompanhamento()
+
+        if not reunioes_notas:
+            st.warning("Nenhuma anotação encontrada no documento 'Notas - GD de Serviços'.")
+        else:
+            datas_disponiveis = [r["data"] for r in reunioes_notas]
+            if st.session_state["nota_reuniao_idx"] >= len(reunioes_notas):
+                st.session_state["nota_reuniao_idx"] = 0
+
+            # Barra de controle superior (100% navegável por teclado: Tab + Enter / Setas)
+            nb1, nb2, nb3, nb4, nb5 = st.columns([0.95, 1.15, 0.95, 1.35, 0.7])
+
+            with nb1:
+                if st.button("⬅ MAIS RECENTE", key="btn_nota_prev", disabled=(st.session_state["nota_reuniao_idx"] == 0), use_container_width=True):
+                    st.session_state["nota_reuniao_idx"] = max(0, st.session_state["nota_reuniao_idx"] - 1)
+                    st.rerun()
+
+            with nb2:
+                data_escolhida = st.selectbox(
+                    "Data da reunião",
+                    options=datas_disponiveis,
+                    index=st.session_state["nota_reuniao_idx"],
+                    label_visibility="collapsed",
+                    key="sel_data_nota"
+                )
+                novo_idx = datas_disponiveis.index(data_escolhida)
+                if novo_idx != st.session_state["nota_reuniao_idx"]:
+                    st.session_state["nota_reuniao_idx"] = novo_idx
+                    st.rerun()
+
+            with nb3:
+                if st.button("MAIS ANTIGA ➡", key="btn_nota_next", disabled=(st.session_state["nota_reuniao_idx"] >= len(reunioes_notas) - 1), use_container_width=True):
+                    st.session_state["nota_reuniao_idx"] = min(len(reunioes_notas) - 1, st.session_state["nota_reuniao_idx"] + 1)
+                    st.rerun()
+
+            with nb4:
+                busca_nota = st.text_input(
+                    "Buscar nota",
+                    placeholder="🔎 Buscar RC, cliente ou assunto...",
+                    label_visibility="collapsed"
+                )
+
+            with nb5:
+                if st.button("🔄 Atualizar", key="btn_nota_refresh", use_container_width=True):
+                    carregar_notas_acompanhamento.clear()
+                    st.rerun()
+
+            reuniao_sel = reunioes_notas[st.session_state["nota_reuniao_idx"]]
+
+            # Cabeçalho da reunião selecionada
+            sub_txt = f" • {html.escape(reuniao_sel['subtitulo'])}" if reuniao_sel["subtitulo"] else ""
+            part_txt = f"<br><span style='color:#E2E8F0; font-size:16px;'>👥 {html.escape(reuniao_sel['participantes'])}</span>" if reuniao_sel["participantes"] else ""
+            st.markdown(
+                f'<div class="nota-meta-banner">'
+                f'<span style="color:#F5B800; font-weight:900; font-size:24px;">📅 REUNIÃO: {html.escape(reuniao_sel["data"])}</span>'
+                f'<span style="color:#CBD5E1; font-weight:700;">{sub_txt} &nbsp;({st.session_state["nota_reuniao_idx"] + 1} de {len(reunioes_notas)})</span>'
+                f'{part_txt}'
+                f'</div>',
+                unsafe_allow_html=True
+            )
+
+            # Filtra seções e itens pela busca (se houver)
+            termo_nota = normalizar_texto_sem_acento(busca_nota) if busca_nota.strip() else ""
+            secoes_para_exibir = []
+            for sec_nome in reuniao_sel["ordem_secoes"]:
+                itens_sec = reuniao_sel["secoes"].get(sec_nome, [])
+                if termo_nota:
+                    itens_sec = [
+                        it for it in itens_sec
+                        if termo_nota in normalizar_texto_sem_acento(it["texto"])
+                        or termo_nota in normalizar_texto_sem_acento(sec_nome)
+                    ]
+                if itens_sec:
+                    secoes_para_exibir.append((sec_nome, itens_sec))
+
+            if not secoes_para_exibir:
+                st.info("Nenhum apontamento encontrado para o filtro digitado nesta data.")
+            else:
+                # Exibe os tópicos em grade de 2 colunas no desktop para leitura rápida na TV
+                for i in range(0, len(secoes_para_exibir), 2):
+                    cols_n = st.columns(2) if not is_mobile else [st.container(), st.container()]
+                    for j in range(2):
+                        if i + j >= len(secoes_para_exibir):
+                            break
+                        sec_titulo, itens_lista = secoes_para_exibir[i + j]
+                        tem_destaque_sec = any(it["destaque"] for it in itens_lista)
+                        classe_hdr = "radar-header-3w" if tem_destaque_sec else "radar-header-nota"
+
+                        blocos_itens = []
+                        for it in itens_lista:
+                            cls_it = "radar-item-3w" if it["destaque"] else "radar-item-acomp"
+                            blocos_itens.append(
+                                f'<div class="radar-item {cls_it}">'
+                                f'<div>{it["html"]}</div>'
+                                f'</div>'
+                            )
+
+                        with cols_n[j]:
+                            st.markdown(
+                                f'<div class="radar-col-card">'
+                                f'<div class="{classe_hdr}"><span>📌 {html.escape(sec_titulo)}</span><span>{len(itens_lista)}</span></div>'
+                                f'{"".join(blocos_itens)}'
+                                f'</div>',
+                                unsafe_allow_html=True
+                            )
+
+    except Exception as e:
+        st.error(f"Erro ao carregar o documento de Notas de Acompanhamento: {e}")
