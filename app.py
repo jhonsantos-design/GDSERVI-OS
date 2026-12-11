@@ -944,7 +944,7 @@ def montar_url_sheets(sheet_id, nome_aba="", gid="", range_celulas=""):
     return urllib.parse.urlunparse(("https", "docs.google.com", path, "", query, ""))
 
 class _ParserGoogleDocsHTML(HTMLParser):
-    """Extrai blocos de parágrafo/lista do Google Docs exportado em HTML preservando negrito e destaque amarelo."""
+    """Extrai blocos de parágrafo/lista/título do Google Docs exportado em HTML preservando negrito e destaque amarelo."""
     def __init__(self):
         super().__init__()
         self.classes_amarelas = set()
@@ -962,7 +962,7 @@ class _ParserGoogleDocsHTML(HTMLParser):
         if tag == "style":
             self.in_style = True
             self.style_buf = []
-        elif tag in ("p", "h1", "h2", "h3", "h4", "li"):
+        elif tag in ("p", "h1", "h2", "h3", "h4", "h5", "li"):
             self.in_block = True
             self.block_tag = tag
             self.curr_segments = []
@@ -989,7 +989,7 @@ class _ParserGoogleDocsHTML(HTMLParser):
                     self.classes_negrito.add(cls_nm)
         elif tag in ("span", "b", "strong") and self.in_block and self.span_stack:
             self.span_stack.pop()
-        elif tag in ("p", "h1", "h2", "h3", "h4", "li") and self.in_block:
+        elif tag in ("p", "h1", "h2", "h3", "h4", "h5", "li") and self.in_block:
             self.in_block = False
             texto_pleno = "".join(s[0] for s in self.curr_segments).strip()
             if texto_pleno:
@@ -1010,7 +1010,11 @@ class _ParserGoogleDocsHTML(HTMLParser):
 def _formatar_segmentos_nota_html(segmentos):
     partes = []
     for txt, is_hl, is_b in segmentos:
-        esc = html.escape(txt)
+        # Remove símbolos de checkbox vazios no início
+        txt_limpo = re.sub(r"^[☐☑✓✔]\s*", "", txt)
+        if not txt_limpo:
+            continue
+        esc = html.escape(txt_limpo)
         if is_hl:
             partes.append(f'<span class="nota-highlight">{esc}</span>')
         elif is_b:
@@ -1026,9 +1030,40 @@ def _formatar_segmentos_nota_html(segmentos):
     )
     return res
 
+def _extrair_data_guia_ou_reuniao(texto_linha):
+    """Detecta se a linha inicia uma nova Guia/Data (ex: '11/12/2026' ou '11 de dez. de 2026 08:30...')."""
+    txt = texto_linha.strip()
+    # 1. Título curto da guia no formato DD/MM/AAAA
+    m_curta = re.match(r"^(\d{1,2}/\d{1,2}/\d{2,4})$", txt)
+    if m_curta:
+        dt_obj = converter_data_pt(m_curta.group(1))
+        if pd.notna(dt_obj):
+            return dt_obj.strftime("%d/%m/%Y"), dt_obj, ""
+
+    # 2. Cabeçalho interno da reunião: "11 de dez. de 2026 08:30 GD de Serviços"
+    m_ext = re.match(
+        r"^(\d{1,2})\s+de\s+([a-zç]{3,10})\.?\s+de\s+(\d{4})(.*)$",
+        txt,
+        flags=re.IGNORECASE
+    )
+    if m_ext:
+        dia_s, mes_s, ano_s, resto = m_ext.groups()
+        meses_map = {
+            "jan": "01", "fev": "02", "mar": "03", "abr": "04",
+            "mai": "05", "jun": "06", "jul": "07", "ago": "08",
+            "set": "09", "out": "10", "nov": "11", "dez": "12"
+        }
+        mes_num = meses_map.get(normalizar_texto_sem_acento(mes_s)[:3].lower())
+        if mes_num:
+            data_fmt = f"{int(dia_s):02d}/{mes_num}/{ano_s}"
+            dt_obj = pd.to_datetime(data_fmt, format="%d/%m/%Y", errors="coerce")
+            return data_fmt, dt_obj, txt
+
+    return None, pd.NaT, ""
+
 @st.cache_data(ttl=120)
 def carregar_notas_acompanhamento():
-    """Lê o Google Docs de Notas de Acompanhamento e ordena da data mais recente para a mais antiga."""
+    """Lê as guias laterais do Google Docs (11/12/2026, 10/12/2026...) e separa cada data individualmente."""
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
@@ -1045,26 +1080,31 @@ def carregar_notas_acompanhamento():
     parser = _ParserGoogleDocsHTML()
     parser.feed(html_doc)
 
-    padrao_data_titulo = re.compile(r"^(\d{1,2}/\d{1,2}/\d{2,4})\b")
     reunioes = []
     reuniao_atual = None
-    secao_atual = "Assuntos Gerais"
+    secao_atual = "Assuntos gerais do depto"
 
     for blk in parser.blocks:
-        txt = blk["texto"].strip()
-        if not txt or txt in ("•", "-", "*"):
+        txt_bruto = blk["texto"].strip()
+        txt_sem_box = re.sub(r"^[☐☑✓✔•\-\*]+\s*", "", txt_bruto).strip()
+        if not txt_sem_box:
             continue
 
-        m_dt = padrao_data_titulo.match(txt)
-        if m_dt and len(txt) <= 22:
+        data_detectada, dt_obj, sub_detectado = _extrair_data_guia_ou_reuniao(txt_sem_box)
+        if data_detectada:
+            # Se a guia já foi aberta pelo título curto "11/12/2026" e a linha seguinte é "11 de dez. de 2026...", apenas atualiza o subtítulo
+            if reuniao_atual and reuniao_atual["data"] == data_detectada and not reuniao_atual["ordem_secoes"] and not reuniao_atual["participantes"]:
+                if sub_detectado:
+                    reuniao_atual["subtitulo"] = sub_detectado
+                continue
+
             if reuniao_atual:
                 reunioes.append(reuniao_atual)
-            data_str = m_dt.group(1)
-            dt_parsed = converter_data_pt(data_str)
+
             reuniao_atual = {
-                "data": data_str,
-                "dt_obj": dt_parsed,
-                "subtitulo": "",
+                "data": data_detectada,
+                "dt_obj": dt_obj,
+                "subtitulo": sub_detectado,
                 "participantes": "",
                 "secoes": {},
                 "ordem_secoes": [],
@@ -1082,20 +1122,17 @@ def carregar_notas_acompanhamento():
                 "ordem_secoes": [],
             }
 
-        if txt.lower().startswith("participantes:"):
-            reuniao_atual["participantes"] = txt
-            continue
-
-        if re.match(r"^\d{1,2}\s+de\s+[a-zç]+\.?\s+de\s+\d{4}", txt, re.IGNORECASE):
-            reuniao_atual["subtitulo"] = txt
+        if txt_sem_box.lower().startswith("participantes:"):
+            reuniao_atual["participantes"] = txt_sem_box
             continue
 
         eh_cabecalho_secao = (
             blk["tag"] != "li"
-            and len(txt) <= 65
+            and not txt_bruto.startswith(("☐", "☑", "•", "-"))
+            and len(txt_sem_box) <= 65
             and (
-                txt.endswith(":")
-                or normalizar_texto_sem_acento(txt) in [
+                txt_sem_box.endswith(":")
+                or normalizar_texto_sem_acento(txt_sem_box) in [
                     "ASSUNTOS GERAIS DO DEPTO",
                     "SUPORTE TECNICO",
                     "LABORATORIO/ALMOX",
@@ -1106,7 +1143,7 @@ def carregar_notas_acompanhamento():
             )
         )
         if eh_cabecalho_secao:
-            secao_atual = txt.rstrip(":").strip()
+            secao_atual = txt_sem_box.rstrip(":").strip()
             if secao_atual not in reuniao_atual["secoes"]:
                 reuniao_atual["secoes"][secao_atual] = []
                 reuniao_atual["ordem_secoes"].append(secao_atual)
@@ -1117,9 +1154,11 @@ def carregar_notas_acompanhamento():
             reuniao_atual["ordem_secoes"].append(secao_atual)
 
         item_html = _formatar_segmentos_nota_html(blk["segmentos"])
+        if not item_html:
+            continue
         tem_atualizacao = ("nota-highlight" in item_html)
         reuniao_atual["secoes"][secao_atual].append({
-            "texto": txt,
+            "texto": txt_sem_box,
             "html": item_html,
             "destaque": tem_atualizacao,
         })
@@ -1127,6 +1166,7 @@ def carregar_notas_acompanhamento():
     if reuniao_atual:
         reunioes.append(reuniao_atual)
 
+    # Ordena sempre da guia mais recente para a mais antiga
     reunioes.sort(
         key=lambda r: r["dt_obj"] if pd.notna(r["dt_obj"]) else pd.Timestamp.min,
         reverse=True
@@ -3751,7 +3791,7 @@ elif pagina == "3W":
         st.error(f"Erro ao carregar a aba 3W: {e}")
 
 # ==========================================
-# PÁGINA 7: NOTAS DE ACOMPANHAMENTO (ABRE SEMPRE NO DIA ATUAL + FILTRO DE DATA)
+# PÁGINA 7: NOTAS DE ACOMPANHAMENTO (GUIAS POR DATA + ABERTURA AUTOMÁTICA NO DIA)
 # ==========================================
 elif pagina == "Notas":
     try:
@@ -3790,7 +3830,7 @@ elif pagina == "Notas":
 
             with nb2:
                 data_escolhida_lbl = st.selectbox(
-                    "Escolher o dia",
+                    "Guia / Data",
                     options=opcoes_datas_notas,
                     index=st.session_state["nota_reuniao_idx"],
                     label_visibility="collapsed",
@@ -3824,16 +3864,16 @@ elif pagina == "Notas":
             badge_dia_html = (
                 '<span style="background-color:#14532D; color:#4ADE80; border:1.5px solid #22C55E; padding:3px 10px; border-radius:6px; font-size:15px; font-weight:900; margin-left:10px;">🟢 ANOTAÇÕES DE HOJE</span>'
                 if eh_nota_hoje else
-                '<span style="background-color:#1E293B; color:#CBD5E1; border:1px solid #475569; padding:3px 10px; border-radius:6px; font-size:15px; font-weight:800; margin-left:10px;">📁 HISTÓRICO</span>'
+                '<span style="background-color:#1E293B; color:#CBD5E1; border:1px solid #475569; padding:3px 10px; border-radius:6px; font-size:15px; font-weight:800; margin-left:10px;">📁 GUIA ANTERIOR</span>'
             )
 
             sub_txt = f" • {html.escape(reuniao_sel['subtitulo'])}" if reuniao_sel["subtitulo"] else ""
             part_txt = f"<br><span style='color:#E2E8F0; font-size:16px;'>👥 {html.escape(reuniao_sel['participantes'])}</span>" if reuniao_sel["participantes"] else ""
             st.markdown(
                 f'<div class="nota-meta-banner">'
-                f'<span style="color:#F5B800; font-weight:900; font-size:24px;">📅 DIA: {html.escape(reuniao_sel["data"])}</span>'
+                f'<span style="color:#F5B800; font-weight:900; font-size:24px;">📅 GUIA / DATA: {html.escape(reuniao_sel["data"])}</span>'
                 f'{badge_dia_html}'
-                f'<span style="color:#CBD5E1; font-weight:700;">{sub_txt} &nbsp;({st.session_state["nota_reuniao_idx"] + 1} de {len(reunioes_notas)})</span>'
+                f'<span style="color:#CBD5E1; font-weight:700;">{sub_txt} &nbsp;(Guia {st.session_state["nota_reuniao_idx"] + 1} de {len(reunioes_notas)})</span>'
                 f'{part_txt}'
                 f'</div>',
                 unsafe_allow_html=True
@@ -3853,7 +3893,7 @@ elif pagina == "Notas":
                     secoes_para_exibir.append((sec_nome, itens_sec))
 
             if not secoes_para_exibir:
-                st.info("Nenhum apontamento encontrado para o filtro digitado neste dia.")
+                st.info("Nenhum apontamento encontrado para o filtro digitado nesta guia.")
             else:
                 for i in range(0, len(secoes_para_exibir), 2):
                     cols_n = st.columns(2) if not is_mobile else [st.container(), st.container()]
