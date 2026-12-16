@@ -163,27 +163,30 @@ st.markdown(f"""
         margin-bottom: 4px;
     }}
     .nav-group-label {{
-        font-size: 11.5px;
+        font-size: 11px;
         font-weight: 900;
-        letter-spacing: 0.8px;
+        letter-spacing: 0.7px;
         color: {"#F5B800" if st.session_state["tema_escuro"] else "#030A26"};
         text-transform: uppercase;
         margin-bottom: 3px;
         padding-left: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }}
     .nav-group-box .stButton button {{
         background-color: {COR_CONTROLE_BG} !important;
         color: {COR_TEXTO_GERAL} !important;
         border: 1.5px solid {COR_CONTROLE_BORDA} !important;
-        font-size: 14.5px !important;
+        font-size: 14px !important;
         font-weight: 800 !important;
         min-height: 38px !important;
-        padding: 4px 8px !important;
+        padding: 4px 6px !important;
         border-radius: 6px !important;
     }}
     .nav-group-box .stButton button p {{
         color: {COR_TEXTO_GERAL} !important;
-        font-size: 14.5px !important;
+        font-size: 14px !important;
         font-weight: 800 !important;
     }}
     .nav-group-box .stButton button[kind="primary"] {{
@@ -389,13 +392,13 @@ st.markdown(f"""
         font-weight: 900;
         letter-spacing: 0.4px;
     }}
-    .raci-freq-group {{
+    .raci-freq-summary {{
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
         align-items: center;
     }}
-    .raci-freq-pill-ok {{
+    .raci-pill-presenca {{
         background-color: #14532D;
         color: #4ADE80;
         border: 1.5px solid #22C55E;
@@ -405,15 +408,51 @@ st.markdown(f"""
         border-radius: 999px;
         white-space: nowrap;
     }}
-    .raci-freq-pill-info {{
-        background-color: #1E293B;
-        color: #38BDF8;
-        border: 1.5px solid #0284C7;
+    .raci-pill-ausencia {{
+        background-color: #7F1D1D;
+        color: #FCA5A5;
+        border: 1.5px solid #EF4444;
         font-size: 14px;
-        font-weight: 800;
+        font-weight: 900;
         padding: 3px 10px;
         border-radius: 999px;
         white-space: nowrap;
+    }}
+    .raci-pill-pct {{
+        background-color: #1E293B;
+        color: #F5B800;
+        border: 1.5px solid #F5B800;
+        font-size: 14px;
+        font-weight: 900;
+        padding: 3px 10px;
+        border-radius: 999px;
+        white-space: nowrap;
+    }}
+    .raci-days-strip {{
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px dashed #334155;
+    }}
+    .raci-day-x {{
+        background-color: #14532D;
+        color: #4ADE80;
+        border: 1px solid #22C55E;
+        border-radius: 5px;
+        padding: 2px 7px;
+        font-size: 13px;
+        font-weight: 900;
+    }}
+    .raci-day-ast {{
+        background-color: #7F1D1D;
+        color: #FCA5A5;
+        border: 1px solid #EF4444;
+        border-radius: 5px;
+        padding: 2px 7px;
+        font-size: 13px;
+        font-weight: 900;
     }}
     .raci-person-body {{
         color: #F8FAFC;
@@ -1516,12 +1555,11 @@ def carregar_matriz_responsabilidade():
     return df_dados
 
 def renderizar_papeis_e_frequencia_cards(df_matriz):
-    """Renderiza a Matriz de Responsabilidade em cards alinhados mostrando responsabilidades e frequência na reunião do GD."""
+    """Interpreta colunas numeradas (1..31) como dias do mês atual: 'X' = Presença e '*' = Ausência."""
     colunas = list(df_matriz.columns)
     if len(colunas) == 0:
         return
 
-    # Identifica coluna de Papel/Pessoa e coluna de Responsabilidades
     idx_papel = 0
     idx_desc = None
     for idx, col in enumerate(colunas):
@@ -1533,29 +1571,51 @@ def renderizar_papeis_e_frequencia_cards(df_matriz):
         comprimentos = [df_matriz.iloc[:, i].astype(str).str.len().mean() for i in range(len(colunas))]
         idx_desc = int(np.argmax(comprimentos))
 
-    # Todas as demais colunas representam frequência / dias / presença na reunião do GD
-    idxs_freq = [i for i in range(len(colunas)) if i not in (idx_papel, idx_desc)]
+    # Identifica colunas numeradas (1, 2, 3...) referentes aos dias do mês atual
+    idxs_dias = []
+    for i, c in enumerate(colunas):
+        if i in (idx_papel, idx_desc):
+            continue
+        lbl = limpar_celula_texto(c)
+        if lbl.isdigit():
+            idxs_dias.append((i, int(lbl)))
+    idxs_dias.sort(key=lambda x: x[1])
 
+    mes_ano_atual = datetime.now().strftime("%m/%Y")
     cards_html = []
+
     for _, row in df_matriz.iterrows():
         papel_txt = limpar_celula_texto(row.iloc[idx_papel])
         desc_txt = limpar_celula_texto(row.iloc[idx_desc]) if idx_desc is not None else ""
         if not papel_txt and not desc_txt:
             continue
 
-        pills_freq = []
-        for i_f in idxs_freq:
-            col_f_nome = limpar_celula_texto(colunas[i_f])
-            val_f = limpar_celula_texto(row.iloc[i_f])
-            if not val_f:
-                continue
-            val_up = val_f.upper()
-            if val_f in ("*", "X", "R", "A", "SIM", "OK", "✓", "✔"):
-                pills_freq.append(f'<span class="raci-freq-pill-ok">✅ {html.escape(col_f_nome)}</span>')
-            else:
-                pills_freq.append(f'<span class="raci-freq-pill-info">📅 {html.escape(col_f_nome)}: {html.escape(val_f)}</span>')
+        presencas = 0
+        ausencias = 0
+        badges_dias = []
 
-        freq_html = f'<div class="raci-freq-group">{"".join(pills_freq)}</div>' if pills_freq else ""
+        for col_i, dia_num in idxs_dias:
+            val_cel = limpar_celula_texto(row.iloc[col_i]).upper()
+            if val_cel == "X":
+                presencas += 1
+                badges_dias.append(f'<span class="raci-day-x" title="Dia {dia_num:02d}/{mes_ano_atual}: Presente">D{dia_num:02d}: X</span>')
+            elif val_cel == "*":
+                ausencias += 1
+                badges_dias.append(f'<span class="raci-day-ast" title="Dia {dia_num:02d}/{mes_ano_atual}: Ausente">D{dia_num:02d}: *</span>')
+
+        total_reunioes = presencas + ausencias
+        pct_freq = (presencas / total_reunioes * 100.0) if total_reunioes > 0 else 0.0
+
+        resumo_freq_html = (
+            f'<div class="raci-freq-summary">'
+            f'<span class="raci-pill-presenca">✅ Presenças (X): {presencas}</span>'
+            f'<span class="raci-pill-ausencia">❌ Ausências (*): {ausencias}</span>'
+            f'<span class="raci-pill-pct">📊 {pct_freq:.0f}% ({mes_ano_atual})</span>'
+            f'</div>'
+            if total_reunioes > 0 else ""
+        )
+
+        strip_dias_html = f'<div class="raci-days-strip">{"".join(badges_dias)}</div>' if badges_dias else ""
         desc_formatada = html.escape(desc_txt).replace("\n", "<br>")
 
         cards_html.append(
@@ -1563,10 +1623,11 @@ def renderizar_papeis_e_frequencia_cards(df_matriz):
             f'<div>'
             f'<div class="raci-person-header">'
             f'<div class="raci-person-name">👤 {html.escape(papel_txt)}</div>'
-            f'{freq_html}'
+            f'{resumo_freq_html}'
             f'</div>'
             f'<div class="raci-person-body">{desc_formatada}</div>'
             f'</div>'
+            f'{strip_dias_html}'
             f'</div>'
         )
 
@@ -1607,13 +1668,13 @@ def renderizar_matriz_html(df_matriz, destacar_col_atividades=False):
             if destacar_col_atividades and idx == idx_ativ:
                 tds.append(f'<td class="sipoc-ativ-td">{texto_seguro}</td>')
             elif texto_bruto == "*" or ("*" in texto_bruto and len(texto_bruto) <= 3):
-                tds.append(f'<td style="text-align:center;"><span class="matriz-badge-asterisco">{texto_seguro}</span></td>')
+                tds.append(f'<td style="text-align:center;" title="Ausência"><span class="matriz-badge-asterisco">{texto_seguro}</span></td>')
             elif idx == 0:
                 tds.append(f'<td class="matriz-col-papel">{texto_seguro}</td>')
             elif idx == idx_desc:
                 tds.append(f'<td class="matriz-col-desc">{texto_seguro}</td>')
             elif texto_bruto.upper() in ["R", "A", "C", "I", "X", "RESPONSÁVEL", "APROVADOR"]:
-                tds.append(f'<td style="text-align:center;"><span class="matriz-badge-raci">{texto_seguro}</span></td>')
+                tds.append(f'<td style="text-align:center;" title="Presença"><span class="matriz-badge-raci">{texto_seguro}</span></td>')
             else:
                 tds.append(f"<td>{texto_seguro}</td>")
         linhas_html.append(f"<tr>{''.join(tds)}</tr>")
@@ -1881,8 +1942,9 @@ def geocodificar_endereco_br(endereco, cidade, uf):
 # ==========================================
 GRUPOS_MENU = [
     ("COMPROMISSO", ["Compromisso"]),
-    ("VARIÁVEIS DE CONTROLE", ["Notas", "Laboratório", "Suporte Técnico", "Custos", "Padrão de Trabalho", "Cadeia de ajuda", "Autorizadas"]),
+    ("VARIÁVEIS DE CONTROLE", ["Notas", "Laboratório", "Suporte Técnico", "Custos", "Padrão de Trabalho", "Cadeia de ajuda"]),
     ("RESOLUÇÃO DE PROBLEMAS", ["Apontamentos", "3W"]),
+    ("INFORMAÇÕES EXTRAS", ["Autorizadas"]),
 ]
 TODAS_PAGINAS = [p for _, pags in GRUPOS_MENU for p in pags]
 
@@ -1893,7 +1955,7 @@ if "ultimo_tick" not in st.session_state:
 
 agora_str = datetime.now().strftime("%d/%m %H:%M")
 
-# Cabeçalho limpo (sem instruções "Teclado TV")
+# Cabeçalho limpo
 st.markdown(f"""
     <div class="top-navbar">
         <div class="brand-title">GD - SERVIÇOS</div>
@@ -1901,7 +1963,8 @@ st.markdown(f"""
     </div>
 """, unsafe_allow_html=True)
 
-m_c1, m_c2, m_c3, m_c4 = st.columns([0.95, 3.65, 1.35, 1.15]) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
+# Barra de Menu separada nas 4 seções + controles de Tema/Celular/TV
+m_c1, m_c2, m_c3, m_c4, m_c5 = st.columns([0.9, 3.2, 1.25, 0.95, 1.0]) if not is_mobile else (st.container(), st.container(), st.container(), st.container(), st.container())
 
 with m_c1:
     st.markdown('<div class="nav-group-box"><div class="nav-group-label">COMPROMISSO</div>', unsafe_allow_html=True)
@@ -1913,7 +1976,7 @@ with m_c1:
 
 with m_c2:
     st.markdown('<div class="nav-group-box"><div class="nav-group-label">VARIÁVEIS DE CONTROLE</div>', unsafe_allow_html=True)
-    pags_vc = ["Notas", "Laboratório", "Suporte Técnico", "Custos", "Padrão de Trabalho", "Cadeia de ajuda", "Autorizadas"]
+    pags_vc = ["Notas", "Laboratório", "Suporte Técnico", "Custos", "Padrão de Trabalho", "Cadeia de ajuda"]
     cols_vc = st.columns(len(pags_vc)) if not is_mobile else [st.container() for _ in pags_vc]
     for idx_v, p_nome in enumerate(pags_vc):
         with cols_vc[idx_v]:
@@ -1936,6 +1999,14 @@ with m_c3:
     st.markdown('</div>', unsafe_allow_html=True)
 
 with m_c4:
+    st.markdown('<div class="nav-group-box"><div class="nav-group-label">INFORMAÇÕES EXTRAS</div>', unsafe_allow_html=True)
+    ativo_aut = st.session_state["pagina_atual"] == "Autorizadas"
+    if st.button("Autorizadas", key="nav_btn_Autorizadas", type="primary" if ativo_aut else "secondary", use_container_width=True):
+        st.session_state["pagina_atual"] = "Autorizadas"
+        st.rerun()
+    st.markdown('</div>', unsafe_allow_html=True)
+
+with m_c5:
     t1, t2 = st.columns(2)
     with t1:
         tema_sel = st.toggle("🌙", value=st.session_state["tema_escuro"], help="Tema Escuro")
@@ -1970,7 +2041,7 @@ pagina = st.session_state["pagina_atual"]
 st.markdown(f"<hr style='margin: 4px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
 
 # ==========================================
-# PÁGINA 1: COMPROMISSO (PAPÉIS, RESPONSABILIDADES E FREQUÊNCIA NA REUNIÃO)
+# PÁGINA 1: COMPROMISSO (PAPÉIS, RESPONSABILIDADES E FREQUÊNCIA X / *)
 # ==========================================
 if pagina == "Compromisso":
     def formatar_rotulo(v):
@@ -2169,7 +2240,7 @@ if pagina == "Compromisso":
         st.error(f"Erro ao carregar a aba INDICADORES do A3: {e}")
 
     st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-    st.markdown('<div class="section-title">👥 PAPÉIS, RESPONSABILIDADES E FREQUÊNCIA NA REUNIÃO DO GD</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-title">👥 PAPÉIS, RESPONSABILIDADES E FREQUÊNCIA NA REUNIÃO DO GD (X = PRESENÇA | * = AUSÊNCIA)</div>', unsafe_allow_html=True)
 
     try:
         df_matriz = carregar_matriz_responsabilidade()
@@ -2737,7 +2808,7 @@ elif pagina == "Laboratório":
         st.error(f"Erro ao carregar a aba OS: {e}")
 
 # ==========================================
-# PÁGINA 3: SUPORTE TÉCNICO (CARDS SIMÉTRICOS E ALINHADOS)
+# PÁGINA 3: SUPORTE TÉCNICO
 # ==========================================
 elif pagina == "Suporte Técnico":
     for key in ["sup_filtro_status", "sup_filtro_acao", "sup_filtro_retorno", "sup_filtro_regiao", "sup_filtro_rc", "sup_filtro_doa"]:
@@ -4424,7 +4495,7 @@ elif pagina == "Padrão de Trabalho":
         st.error(f"Erro ao carregar a aba SIPOC: {e}")
 
 # ==========================================
-# PÁGINA 10: AUTORIZADAS (USANDO go.Scattermap COMPATÍVEL COM PLOTLY ATUAL)
+# PÁGINA 10: AUTORIZADAS (CATEGORIA: INFORMAÇÕES EXTRAS)
 # ==========================================
 elif pagina == "Autorizadas":
     for k_aut in ["aut_filtro_reg", "aut_filtro_uf", "aut_filtro_cid", "aut_filtro_tipo", "aut_filtro_classe"]:
@@ -4665,13 +4736,12 @@ elif pagina == "Autorizadas":
                     centro_lon = df_mapa["Lon"].mean() if len(df_mapa) <= 15 else -52.5
                     zoom_mapa = 13 if len(df_mapa) == 1 else (5.5 if len(df_mapa) <= 15 else 3.1)
 
-                    # Usando go.Scattermap (MapLibre) compatível com Plotly >= 6.0
                     fig_mapa = go.Figure(go.Scattermap(
                         lat=df_mapa["Lat"],
                         lon=df_mapa["Lon"],
                         mode="markers",
                         marker=dict(
-                            size=14,  # TODOS OS PONTOS DO MESMO TAMANHO
+                            size=14,
                             color="#F5B800",
                             opacity=0.95
                         ),
