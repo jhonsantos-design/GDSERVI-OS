@@ -159,13 +159,13 @@ st.markdown(f"""
         background-color: {COR_CARD_FUNDO};
         border: 1.5px solid {COR_CARD_BORDA};
         border-radius: 8px;
-        padding: 4px 8px 6px 8px;
+        padding: 4px 6px 6px 6px;
         margin-bottom: 4px;
     }}
     .nav-group-label {{
-        font-size: 11px;
+        font-size: 10.5px;
         font-weight: 900;
-        letter-spacing: 0.7px;
+        letter-spacing: 0.6px;
         color: {"#F5B800" if st.session_state["tema_escuro"] else "#030A26"};
         text-transform: uppercase;
         margin-bottom: 3px;
@@ -174,34 +174,41 @@ st.markdown(f"""
         overflow: hidden;
         text-overflow: ellipsis;
     }}
-    .nav-group-box .stButton button {{
+    /* Botão inativo do menu */
+    .nav-group-box .stButton button[kind="secondary"] {{
         background-color: {COR_CONTROLE_BG} !important;
         color: {COR_TEXTO_GERAL} !important;
         border: 1.5px solid {COR_CONTROLE_BORDA} !important;
-        font-size: 14px !important;
-        font-weight: 800 !important;
+        font-size: 13.5px !important;
+        font-weight: 700 !important;
         min-height: 38px !important;
-        padding: 4px 6px !important;
+        padding: 4px 5px !important;
         border-radius: 6px !important;
-        transition: all 0.15s ease-in-out !important;
     }}
-    .nav-group-box .stButton button p {{
+    .nav-group-box .stButton button[kind="secondary"] p {{
         color: {COR_TEXTO_GERAL} !important;
-        font-size: 14px !important;
-        font-weight: 800 !important;
+        font-size: 13.5px !important;
+        font-weight: 700 !important;
     }}
-    /* Destaque forte da página selecionada em visualização */
+    .nav-group-box .stButton button[kind="secondary"]:hover {{
+        border-color: #030A26 !important;
+        background-color: {"#334155" if st.session_state["tema_escuro"] else "#E2E8F0"} !important;
+    }}
+    /* Destaque limpo no próprio botão da página selecionada */
     .nav-group-box .stButton button[kind="primary"] {{
-        background-color: #F5B800 !important;
-        color: #030A26 !important;
-        border: 2.5px solid #030A26 !important;
-        box-shadow: 0 0 0 2px #F5B800, 0 4px 10px rgba(245, 184, 0, 0.45) !important;
-        transform: translateY(-1px);
+        background-color: #030A26 !important;
+        color: #F5B800 !important;
+        border: 2px solid #F5B800 !important;
+        font-size: 13.5px !important;
+        font-weight: 900 !important;
+        min-height: 38px !important;
+        padding: 4px 5px !important;
+        border-radius: 6px !important;
     }}
     .nav-group-box .stButton button[kind="primary"] p {{
-        color: #030A26 !important;
+        color: #F5B800 !important;
+        font-size: 13.5px !important;
         font-weight: 900 !important;
-        text-transform: uppercase;
     }}
     /* Botões gerais de ação/paginação */
     .stButton button {{
@@ -300,23 +307,11 @@ st.markdown(f"""
         font-weight: 900;
         letter-spacing: 1.2px;
     }}
-    .active-page-pill {{
-        background-color: #F5B800;
-        color: #030A26;
-        padding: 5px 16px;
-        border-radius: 999px;
-        font-size: 16.5px;
-        font-weight: 900;
-        letter-spacing: 0.6px;
-        text-transform: uppercase;
-        box-shadow: 0 2px 8px rgba(245, 184, 0, 0.35);
-    }}
     .clock-info {{
         color: #FFFFFF;
         font-size: 18px;
         font-weight: 800;
     }}
-    /* Alinhamento simétrico dos cards em colunas */
     [data-testid="stHorizontalBlock"] {{
         align-items: stretch;
     }}
@@ -475,6 +470,44 @@ st.markdown(f"""
         font-size: 17px;
         line-height: 1.48;
         font-weight: 500;
+    }}
+    /* Cards do Mural Kaizen */
+    .kaizen-card {{
+        background-color: #030A26;
+        border: 2px solid #1E293B;
+        border-left: 7px solid #22C55E;
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin-bottom: 10px;
+        color: #FFFFFF;
+        box-shadow: 0 3px 8px rgba(0,0,0,0.14);
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }}
+    .kaizen-title {{
+        color: #F5B800;
+        font-size: 19px;
+        font-weight: 900;
+        margin-bottom: 6px;
+    }}
+    .kaizen-body {{
+        color: #F8FAFC;
+        font-size: 16.5px;
+        line-height: 1.45;
+    }}
+    .kaizen-footer {{
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px dashed #334155;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 14.5px;
+        color: #CBD5E1;
     }}
     .inout-grid {{
         display: grid;
@@ -744,7 +777,6 @@ st.markdown(f"""
         min-width: 320px;
         white-space: normal !important;
     }}
-    /* Destaque exclusivo da coluna ATIVIDADES na página Padrão de Trabalho (SIPOC) */
     .sipoc-ativ-th {{
         background-color: #030A26 !important;
         color: #F5B800 !important;
@@ -1164,6 +1196,8 @@ NOMES_ABAS = {
     "APONTAMENTOS": "APONTAMENTOS",
     "W3": "3W",
     "W3_EXTERNO": "3W EXTERNO",
+    "A3": "A3",
+    "MURAL_KAIZEN": "MURAL KAIZEN",
     "MATRIZ": "MATRIZ DE RESPONSABILIDADE",
     "PEDIDOS_TESTE": "PEDIDOS PARA TESTE",
     "PECAS": "PEÇAS",
@@ -1181,6 +1215,8 @@ GIDS_ABAS = {
     "APONTAMENTOS": "",
     "W3": "",
     "W3_EXTERNO": "",
+    "A3": "",
+    "MURAL_KAIZEN": "",
     "MATRIZ": "",
     "PEDIDOS_TESTE": "",
     "PECAS": "",
@@ -1191,7 +1227,7 @@ GIDS_ABAS = {
 }
 
 def _obter_sheet_id_para_chave(chave_aba):
-    chaves_rev2 = {"ASSUNTOS_GERAIS", "W3_EXTERNO", "CADEIA_AJUDA", "SIPOC", "AUTORIZADAS"}
+    chaves_rev2 = {"ASSUNTOS_GERAIS", "W3_EXTERNO", "A3", "MURAL_KAIZEN", "CADEIA_AJUDA", "SIPOC", "AUTORIZADAS"}
     if chave_aba in chaves_rev2 and SHEET_ID_REV2.strip():
         return SHEET_ID_REV2.strip()
     return SHEET_ID
@@ -1272,7 +1308,7 @@ def formatar_texto_com_links_html(texto):
     seguro = html.escape(limpar_celula_texto(texto)).replace("\n", "<br>")
     return re.sub(
         r"(https?://[^\s<]+)",
-        r'<a href="\1" target="_blank" rel="noopener noreferrer">🔗 Abrir planilha/link</a>',
+        r'<a href="\1" target="_blank" rel="noopener noreferrer">🔗 Abrir documento/link</a>',
         seguro
     )
 
@@ -1922,28 +1958,35 @@ def extrair_uf_oficial(val_uf, val_endereco="", val_nome="", val_cidade=""):
     return ""
 
 @st.cache_data(ttl=86400)
-def geocodificar_endereco_br(endereco, cidade, uf):
-    """Geocodifica o endereço exato do parceiro via Nominatim/OpenStreetMap com fallback por cidade/UF."""
+def geocodificar_endereco_br(endereco, cidade, uf, cep=""):
+    """Geocodifica a localização real do parceiro via Nominatim (Endereço -> CEP -> Cidade/UF)."""
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
 
     consultas = []
     if endereco and cidade and uf:
-        end_limpo = re.sub(r"\b(sala|loja|andar|bloco|galp[aã]o|fundos|sobreloja|cj|conj)\b.*$", "", endereco, flags=re.IGNORECASE).strip(" ,-")
-        consultas.append(f"{end_limpo}, {cidade}, {uf}, Brasil")
+        end_limpo = re.sub(
+            r"\b(sala|loja|andar|bloco|galp[aã]o|fundos|sobreloja|cj|conj|box|lote|quadra)\b.*$",
+            "", endereco, flags=re.IGNORECASE
+        ).strip(" ,-")
+        consultas.append((f"{end_limpo}, {cidade}, {uf}, Brasil", True))
+    if cep:
+        cep_num = re.sub(r"\D", "", str(cep))
+        if len(cep_num) == 8:
+            consultas.append((f"{cep_num[:5]}-{cep_num[5:]}, Brasil", True))
     if cidade and uf:
-        consultas.append(f"{cidade}, {uf}, Brasil")
+        consultas.append((f"{cidade}, {uf}, Brasil", False))
 
-    for q_str in consultas:
+    for q_str, eh_exato in consultas:
         try:
             params = urllib.parse.urlencode({"q": q_str, "format": "json", "limit": 1, "countrycodes": "br"})
             url = f"https://nominatim.openstreetmap.org/search?{params}"
-            req = urllib.request.Request(url, headers={"User-Agent": "GD-Servicos-Dashboard/1.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "GD-Servicos-Dashboard/2.0"})
             with urllib.request.urlopen(req, context=ctx, timeout=6) as resp:
                 dados = json.loads(resp.read().decode("utf-8"))
                 if dados:
-                    return float(dados[0]["lat"]), float(dados[0]["lon"]), True
+                    return float(dados[0]["lat"]), float(dados[0]["lon"]), eh_exato
         except Exception:
             continue
 
@@ -1958,16 +2001,10 @@ def geocodificar_endereco_br(endereco, cidade, uf):
 GRUPOS_MENU = [
     ("COMPROMISSO", ["Compromisso"]),
     ("VARIÁVEIS DE CONTROLE", ["Notas", "Laboratório", "Suporte Técnico", "Custos", "Padrão de Trabalho", "Cadeia de ajuda"]),
-    ("RESOLUÇÃO DE PROBLEMAS", ["Apontamentos", "3W"]),
+    ("RESOLUÇÃO DE PROBLEMAS", ["Apontamentos", "3W", "A3", "Mural Kaizen"]),
     ("INFORMAÇÕES EXTRAS", ["Autorizadas"]),
 ]
 TODAS_PAGINAS = [p for _, pags in GRUPOS_MENU for p in pags]
-
-def _obter_grupo_pagina(pag_nome):
-    for grp, pags in GRUPOS_MENU:
-        if pag_nome in pags:
-            return grp
-    return ""
 
 if "pagina_atual" not in st.session_state or st.session_state["pagina_atual"] not in TODAS_PAGINAS:
     st.session_state["pagina_atual"] = "Compromisso"
@@ -1975,19 +2012,17 @@ if "ultimo_tick" not in st.session_state:
     st.session_state["ultimo_tick"] = 0
 
 agora_str = datetime.now().strftime("%d/%m %H:%M")
-grupo_ativo_str = _obter_grupo_pagina(st.session_state["pagina_atual"])
 
-# Cabeçalho com destaque visual da página em visualização
+# Cabeçalho limpo sem pílula amarela
 st.markdown(f"""
     <div class="top-navbar">
         <div class="brand-title">GD - SERVIÇOS</div>
-        <div class="active-page-pill">📍 {html.escape(grupo_ativo_str)} &rsaquo; {html.escape(st.session_state['pagina_atual'])}</div>
         <div class="clock-info">🕒 {agora_str}</div>
     </div>
 """, unsafe_allow_html=True)
 
 # Barra de Menu separada nas 4 seções + controles de Tema/Celular/TV
-m_c1, m_c2, m_c3, m_c4, m_c5 = st.columns([0.9, 3.2, 1.25, 0.95, 1.0]) if not is_mobile else (st.container(), st.container(), st.container(), st.container(), st.container())
+m_c1, m_c2, m_c3, m_c4, m_c5 = st.columns([0.85, 3.0, 2.1, 0.85, 0.95]) if not is_mobile else (st.container(), st.container(), st.container(), st.container(), st.container())
 
 with m_c1:
     st.markdown('<div class="nav-group-box"><div class="nav-group-label">COMPROMISSO</div>', unsafe_allow_html=True)
@@ -2011,7 +2046,7 @@ with m_c2:
 
 with m_c3:
     st.markdown('<div class="nav-group-box"><div class="nav-group-label">RESOLUÇÃO DE PROBLEMAS</div>', unsafe_allow_html=True)
-    pags_rp = ["Apontamentos", "3W"]
+    pags_rp = ["Apontamentos", "3W", "A3", "Mural Kaizen"]
     cols_rp = st.columns(len(pags_rp)) if not is_mobile else [st.container() for _ in pags_rp]
     for idx_r, p_nome in enumerate(pags_rp):
         with cols_rp[idx_r]:
@@ -2064,7 +2099,7 @@ pagina = st.session_state["pagina_atual"]
 st.markdown(f"<hr style='margin: 4px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
 
 # ==========================================
-# PÁGINA 1: COMPROMISSO (PAPÉIS, RESPONSABILIDADES E FREQUÊNCIA X / *)
+# PÁGINA 1: COMPROMISSO
 # ==========================================
 if pagina == "Compromisso":
     def formatar_rotulo(v):
@@ -4245,6 +4280,258 @@ elif pagina == "3W":
         st.error(f"Erro ao carregar a aba 3W: {e}")
 
 # ==========================================
+# NOVA PÁGINA: A3 (BASE: ABA "A3" DA PLANILHA BASE GD REV2)
+# ==========================================
+elif pagina == "A3":
+    st.markdown('<div class="section-title">📕 A3 DE RESOLUÇÃO DE PROBLEMAS (PROVENIENTES DE APONTAMENTOS / 3W)</div>', unsafe_allow_html=True)
+    try:
+        df_a3 = carregar_aba("A3")
+        df_a3 = df_a3.dropna(how="all").copy()
+
+        if len(df_a3) == 0:
+            st.info("Nenhum A3 cadastrado na aba 'A3' da Base GD rev2 ainda.")
+        else:
+            c_titulo_a3 = encontrar_coluna(df_a3, ["TÍTULO", "TITULO", "PROBLEMA", "DESVIO", "TEMA", "A3"])
+            c_origem_a3 = encontrar_coluna(df_a3, ["ORIGEM", "3W", "APONTAMENTO", "FONTE"])
+            c_area_a3 = encontrar_coluna(df_a3, ["ÁREA", "AREA", "SETOR"])
+            c_causa_a3 = encontrar_coluna(df_a3, ["CAUSA RAIZ", "CAUSA", "ANÁLISE", "ANALISE"])
+            c_acao_a3 = encontrar_coluna(df_a3, ["AÇÃO", "ACAO", "PLANO", "CONTRAMEDIDA"])
+            c_resp_a3 = encontrar_coluna(df_a3, ["RESPONSÁVEL", "RESPONSAVEL", "LÍDER", "LIDER", "DONO"])
+            c_ini_a3 = encontrar_coluna(df_a3, ["INÍCIO", "INICIO", "ABERTURA", "DATA"])
+            c_fim_a3 = encontrar_coluna(df_a3, ["FIM", "PRAZO", "PREVISÃO", "PREVISAO", "CONCLUSÃO"])
+            c_status_a3 = encontrar_coluna(df_a3, ["STATUS", "SITUAÇÃO", "SITUACAO", "ETAPA"])
+            c_link_a3 = encontrar_coluna(df_a3, ["LINK", "DOCUMENTO", "ARQUIVO", "URL"])
+
+            if not c_titulo_a3:
+                c_titulo_a3 = df_a3.columns[0]
+
+            df_a3["_titulo"] = df_a3[c_titulo_a3].apply(limpar_celula_texto)
+            df_a3 = df_a3[df_a3["_titulo"] != ""].copy()
+
+            hoje_a3 = pd.Timestamp.now().normalize()
+            dt_fim_a3 = df_a3[c_fim_a3].apply(converter_data_pt) if c_fim_a3 else pd.Series(pd.NaT, index=df_a3.index)
+
+            def _classificar_a3(idx):
+                st_t = normalizar_texto_sem_acento(df_a3.loc[idx, c_status_a3]) if c_status_a3 else ""
+                if "CONCLU" in st_t or "FINALIZ" in st_t or "ENCERRAD" in st_t:
+                    return "Concluído"
+                d_f = dt_fim_a3.loc[idx]
+                if pd.notna(d_f) and hoje_a3 > d_f:
+                    return "Em Atraso"
+                return "Em Andamento"
+
+            df_a3["_estado"] = [_classificar_a3(i) for i in df_a3.index]
+
+            # Filtros superiores
+            a3_f1, a3_f2, a3_f3, a3_f4 = st.columns([1.6, 1.0, 1.0, 0.6])
+            with a3_f1:
+                busca_a3 = st.text_input("Buscar A3", placeholder="🔎 Buscar problema, causa raiz, responsável...", label_visibility="collapsed")
+            with a3_f2:
+                st_sel_a3 = st.selectbox("Status A3", options=["Todos os status", "Em Atraso", "Em Andamento", "Concluído"], index=0, label_visibility="collapsed")
+            with a3_f3:
+                op_resp_a3 = ["Todos responsáveis"] + sorted([x for x in df_a3[c_resp_a3].dropna().astype(str).str.strip().unique() if x]) if c_resp_a3 else ["Todos responsáveis"]
+                resp_sel_a3 = st.selectbox("Responsável A3", options=op_resp_a3, index=0, label_visibility="collapsed")
+            with a3_f4:
+                if st.button("🔄 Atualizar", key="btn_ref_a3", use_container_width=True):
+                    carregar_aba.clear()
+                    st.rerun()
+
+            df_a3_f = df_a3.copy()
+            if busca_a3.strip():
+                t_a3 = normalizar_texto_sem_acento(busca_a3)
+                df_a3_f = df_a3_f[df_a3_f.apply(lambda r: any(t_a3 in normalizar_texto_sem_acento(v) for v in r.values), axis=1)]
+            if st_sel_a3 != "Todos os status":
+                df_a3_f = df_a3_f[df_a3_f["_estado"] == st_sel_a3]
+            if resp_sel_a3 != "Todos responsáveis" and c_resp_a3:
+                df_a3_f = df_a3_f[df_a3_f[c_resp_a3].astype(str).str.strip() == resp_sel_a3]
+
+            tot_a3 = len(df_a3_f)
+            atr_a3 = int((df_a3_f["_estado"] == "Em Atraso").sum())
+            and_a3 = int((df_a3_f["_estado"] == "Em Andamento").sum())
+            conc_a3 = int((df_a3_f["_estado"] == "Concluído").sum())
+
+            ak1, ak2, ak3, ak4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
+            with ak1:
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">📕 TOTAL DE A3</div><div class="kpi-value" style="font-size:{FONT_KPI_MEDIO};">{tot_a3}</div><div class="kpi-sub">Oriundos de Apontamentos / 3W</div></div>', unsafe_allow_html=True)
+            with ak2:
+                cor_a3_atr = "#FCA5A5" if st.session_state["tema_escuro"] else "#DC2626"
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">🚨 EM ATRASO</div><div class="kpi-value" style="font-size:{FONT_KPI_MEDIO}; color:{cor_a3_atr};">{atr_a3}</div><div class="kpi-sub">Prazo expirado</div></div>', unsafe_allow_html=True)
+            with ak3:
+                cor_a3_and = "#F5B800" if st.session_state["tema_escuro"] else "#B45309"
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">⏳ EM ANDAMENTO</div><div class="kpi-value" style="font-size:{FONT_KPI_MEDIO}; color:{cor_a3_and};">{and_a3}</div><div class="kpi-sub">Em investigação / plano</div></div>', unsafe_allow_html=True)
+            with ak4:
+                cor_a3_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">✅ CONCLUÍDOS</div><div class="kpi-value" style="font-size:{FONT_KPI_MEDIO}; color:{cor_a3_ok};">{conc_a3}</div><div class="kpi-sub">Eficácia validada</div></div>', unsafe_allow_html=True)
+
+            st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+
+            # Cards detalhados dos A3
+            cols_a3_cards = st.columns(2) if not is_mobile else [st.container(), st.container()]
+            for idx_card, (_, r3) in enumerate(df_a3_f.iterrows()):
+                est3 = r3["_estado"]
+                badge_est3 = (
+                    '<span class="w3-badge-atr">🚨 EM ATRASO</span>' if est3 == "Em Atraso"
+                    else ('<span class="w3-badge-conc">✅ CONCLUÍDO</span>' if est3 == "Concluído" else '<span class="w3-badge-and">⏳ EM ANDAMENTO</span>')
+                )
+                orig_txt = limpar_celula_texto(r3[c_origem_a3]) if c_origem_a3 else ""
+                area_txt = limpar_celula_texto(r3[c_area_a3]) if c_area_a3 else ""
+                causa_txt = limpar_celula_texto(r3[c_causa_a3]) if c_causa_a3 else ""
+                acao_txt = limpar_celula_texto(r3[c_acao_a3]) if c_acao_a3 else ""
+                resp_txt = limpar_celula_texto(r3[c_resp_a3]) if c_resp_a3 else "-"
+                fim_txt = limpar_celula_texto(r3[c_fim_a3]) if c_fim_a3 else "-"
+                link_txt = limpar_celula_texto(r3[c_link_a3]) if c_link_a3 else ""
+
+                extras_a3 = []
+                if orig_txt:
+                    extras_a3.append(f"🔗 <b>Origem 3W/Apont.:</b> {html.escape(orig_txt)}")
+                if area_txt:
+                    extras_a3.append(f"🏢 <b>Área:</b> {html.escape(area_txt)}")
+                if causa_txt:
+                    extras_a3.append(f"🔍 <b>Causa Raiz:</b> {html.escape(causa_txt)}")
+                if acao_txt:
+                    extras_a3.append(f"🛠️ <b>Contramedida:</b> {formatar_texto_com_links_html(acao_txt)}")
+                if link_txt and link_txt.startswith("http"):
+                    extras_a3.append(f'<a class="aut-gmaps-link" href="{html.escape(link_txt)}" target="_blank" rel="noopener noreferrer">📄 Abrir documento A3</a>')
+
+                with cols_a3_cards[idx_card % 2]:
+                    st.markdown(f"""
+                        <div class="raci-person-card">
+                            <div>
+                                <div class="raci-person-header">
+                                    <div class="raci-person-name">📕 {html.escape(r3['_titulo'])}</div>
+                                    {badge_est3}
+                                </div>
+                                <div class="raci-person-body">{"<br>".join(extras_a3) if extras_a3 else "Em análise pela equipe do GD."}</div>
+                            </div>
+                            <div class="raci-days-strip" style="justify-content:space-between;">
+                                <span class="raci-pill-pct">👤 Líder: {html.escape(resp_txt)}</span>
+                                <span class="raci-pill-pct">📅 Prazo: {html.escape(fim_txt)}</span>
+                            </div>
+                        </div>
+                    """, unsafe_allow_html=True)
+
+            with st.expander("📋 Ver tabela completa da aba A3"):
+                cols_vis_a3 = [c for c in df_a3_f.columns if not str(c).startswith("_")]
+                renderizar_matriz_html(df_a3_f[cols_vis_a3])
+
+    except Exception as e:
+        st.error(f"Erro ao carregar a aba A3: {e}")
+
+# ==========================================
+# NOVA PÁGINA: MURAL KAIZEN (BASE: ABA "MURAL KAIZEN" DA PLANILHA BASE GD REV2)
+# ==========================================
+elif pagina == "Mural Kaizen":
+    st.markdown('<div class="section-title">💡 MURAL KAIZEN — IDEIAS DE MELHORIA DA EQUIPE DO GD</div>', unsafe_allow_html=True)
+    try:
+        df_kz = carregar_aba("MURAL_KAIZEN")
+        df_kz = df_kz.dropna(how="all").copy()
+
+        if len(df_kz) == 0:
+            st.info("Nenhuma ideia registrada na aba 'MURAL KAIZEN' da Base GD rev2 ainda.")
+        else:
+            c_ideia_kz = encontrar_coluna(df_kz, ["IDEIA", "MELHORIA", "KAIZEN", "PROPOSTA", "TÍTULO", "TITULO", "DESCRIÇÃO", "DESCRICAO"])
+            c_autor_kz = encontrar_coluna(df_kz, ["AUTOR", "COLABORADOR", "RESPONSÁVEL", "RESPONSAVEL", "SUGERIDO POR", "NOME"])
+            c_area_kz = encontrar_coluna(df_kz, ["ÁREA", "AREA", "SETOR", "PROCESSO"])
+            c_benef_kz = encontrar_coluna(df_kz, ["BENEFÍCIO", "BENEFICIO", "GANHO", "IMPACTO", "RESULTADO", "DEPOIS"])
+            c_data_kz = encontrar_coluna(df_kz, ["DATA", "REUNIÃO", "REUNIAO", "MÊS", "MES"])
+            c_status_kz = encontrar_coluna(df_kz, ["STATUS", "SITUAÇÃO", "SITUACAO", "ETAPA"])
+
+            if not c_ideia_kz:
+                comprimentos = [df_kz[c].astype(str).str.len().mean() for c in df_kz.columns]
+                c_ideia_kz = df_kz.columns[int(np.argmax(comprimentos))]
+
+            df_kz["_ideia"] = df_kz[c_ideia_kz].apply(limpar_celula_texto)
+            df_kz = df_kz[df_kz["_ideia"] != ""].copy()
+
+            def _norm_status_kz(val):
+                s = normalizar_texto_sem_acento(val)
+                if "IMPLANT" in s or "CONCLU" in s or "APROV" in s or "FEIT" in s:
+                    return "Implantada"
+                if "EXEC" in s or "ANDAMENTO" in s or "TESTE" in s:
+                    return "Em Execução"
+                return "Em Análise"
+
+            df_kz["_st_kz"] = df_kz[c_status_kz].apply(_norm_status_kz) if c_status_kz else "Em Análise"
+
+            kz_f1, kz_f2, kz_f3, kz_f4 = st.columns([1.6, 1.0, 1.0, 0.6])
+            with kz_f1:
+                busca_kz = st.text_input("Buscar Kaizen", placeholder="🔎 Buscar ideia, melhoria, autor ou setor...", label_visibility="collapsed")
+            with kz_f2:
+                st_sel_kz = st.selectbox("Status Kaizen", options=["Todos os status", "Implantada", "Em Execução", "Em Análise"], index=0, label_visibility="collapsed")
+            with kz_f3:
+                op_autor_kz = ["Todos os autores"] + sorted([x for x in df_kz[c_autor_kz].dropna().astype(str).str.strip().unique() if x]) if c_autor_kz else ["Todos os autores"]
+                autor_sel_kz = st.selectbox("Autor Kaizen", options=op_autor_kz, index=0, label_visibility="collapsed")
+            with kz_f4:
+                if st.button("🔄 Atualizar", key="btn_ref_kz", use_container_width=True):
+                    carregar_aba.clear()
+                    st.rerun()
+
+            df_kz_f = df_kz.copy()
+            if busca_kz.strip():
+                t_kz = normalizar_texto_sem_acento(busca_kz)
+                df_kz_f = df_kz_f[df_kz_f.apply(lambda r: any(t_kz in normalizar_texto_sem_acento(v) for v in r.values), axis=1)]
+            if st_sel_kz != "Todos os status":
+                df_kz_f = df_kz_f[df_kz_f["_st_kz"] == st_sel_kz]
+            if autor_sel_kz != "Todos os autores" and c_autor_kz:
+                df_kz_f = df_kz_f[df_kz_f[c_autor_kz].astype(str).str.strip() == autor_sel_kz]
+
+            tot_kz = len(df_kz_f)
+            imp_kz = int((df_kz_f["_st_kz"] == "Implantada").sum())
+            exe_kz = int((df_kz_f["_st_kz"] == "Em Execução").sum())
+            ana_kz = int((df_kz_f["_st_kz"] == "Em Análise").sum())
+
+            kk1, kk2, kk3, kk4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
+            with kk1:
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">💡 IDEIAS KAIZEN</div><div class="kpi-value" style="font-size:{FONT_KPI_MEDIO};">{tot_kz}</div><div class="kpi-sub">Sugestões da equipe do GD</div></div>', unsafe_allow_html=True)
+            with kk2:
+                cor_kz_ok = "#4ADE80" if st.session_state["tema_escuro"] else "#15803D"
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">✅ IMPLANTADAS</div><div class="kpi-value" style="font-size:{FONT_KPI_MEDIO}; color:{cor_kz_ok};">{imp_kz}</div><div class="kpi-sub">Melhorias aplicadas no Gemba</div></div>', unsafe_allow_html=True)
+            with kk3:
+                cor_kz_ex = "#F5B800" if st.session_state["tema_escuro"] else "#B45309"
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">⚙️ EM EXECUÇÃO</div><div class="kpi-value" style="font-size:{FONT_KPI_MEDIO}; color:{cor_kz_ex};">{exe_kz}</div><div class="kpi-sub">Em implantação</div></div>', unsafe_allow_html=True)
+            with kk4:
+                st.markdown(f'<div class="kpi-card"><div class="kpi-title">🔎 EM ANÁLISE</div><div class="kpi-value" style="font-size:{FONT_KPI_MEDIO};">{ana_kz}</div><div class="kpi-sub">Avaliação de viabilidade</div></div>', unsafe_allow_html=True)
+
+            st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
+
+            cols_kz_cards = st.columns(2) if not is_mobile else [st.container(), st.container()]
+            for idx_k, (_, rk) in enumerate(df_kz_f.iterrows()):
+                st_k = rk["_st_kz"]
+                st_orig_k = limpar_celula_texto(rk[c_status_kz]) if c_status_kz and limpar_celula_texto(rk[c_status_kz]) else st_k
+                badge_k = (
+                    f'<span class="w3-badge-conc">✅ {html.escape(st_orig_k)}</span>' if st_k == "Implantada"
+                    else (f'<span class="w3-badge-and">⚙️ {html.escape(st_orig_k)}</span>' if st_k == "Em Execução" else f'<span class="w3-area-pill">🔎 {html.escape(st_orig_k)}</span>')
+                )
+                autor_k = limpar_celula_texto(rk[c_autor_kz]) if c_autor_kz else "Equipe GD"
+                area_k = limpar_celula_texto(rk[c_area_kz]) if c_area_kz else ""
+                benef_k = limpar_celula_texto(rk[c_benef_kz]) if c_benef_kz else ""
+                data_k = limpar_celula_texto(rk[c_data_kz]) if c_data_kz else ""
+
+                benef_html = f"<br><br>🎯 <b>Ganho / Benefício:</b> {formatar_texto_com_links_html(benef_k)}" if benef_k else ""
+                area_pill_k = f" &nbsp;•&nbsp; 🏢 {html.escape(area_k)}" if area_k else ""
+                data_pill_k = f"📅 {html.escape(data_k)}" if data_k else ""
+
+                with cols_kz_cards[idx_k % 2]:
+                    st.markdown(f"""
+                        <div class="kaizen-card">
+                            <div>
+                                <div class="raci-person-header">
+                                    <div class="kaizen-title">💡 Kaizen #{idx_k + 1}</div>
+                                    {badge_k}
+                                </div>
+                                <div class="kaizen-body">{formatar_texto_com_links_html(rk['_ideia'])}{benef_html}</div>
+                            </div>
+                            <div class="kaizen-footer">
+                                <span>👤 <b>{html.escape(autor_k)}</b>{area_pill_k}</span>
+                                <span>{data_pill_k}</span>
+                            </div>
+                        </div>
+                    """, unsafe_allow_html=True)
+
+    except Exception as e:
+        st.error(f"Erro ao carregar a aba MURAL KAIZEN: {e}")
+
+# ==========================================
 # PÁGINA 7: NOTAS (BASE: ABA "ASSUNTOS GERAIS" DA PLANILHA BASE GD REV2)
 # ==========================================
 elif pagina == "Notas":
@@ -4518,7 +4805,7 @@ elif pagina == "Padrão de Trabalho":
         st.error(f"Erro ao carregar a aba SIPOC: {e}")
 
 # ==========================================
-# PÁGINA 10: AUTORIZADAS (TOTALMENTE INTERATIVA: MAPA <-> GRÁFICOS <-> PLANILHA)
+# PÁGINA 10: AUTORIZADAS (LOCALIZAÇÃO REAL + INTERATIVIDADE COMPLETA)
 # ==========================================
 elif pagina == "Autorizadas":
     for k_aut in ["aut_filtro_reg", "aut_filtro_uf", "aut_filtro_cid", "aut_filtro_tipo", "aut_filtro_classe"]:
@@ -4546,6 +4833,9 @@ elif pagina == "Autorizadas":
             col_uf_aut = encontrar_coluna(df_aut, ["UF", "ESTADO", "SIGLA"])
             col_cid_aut = encontrar_coluna(df_aut, ["CIDADE", "MUNICÍPIO", "MUNICIPIO"])
             col_end_aut = encontrar_coluna(df_aut, ["ENDEREÇO", "ENDERECO", "LOGRADOURO", "RUA"])
+            col_cep_aut = encontrar_coluna(df_aut, ["CEP"])
+            col_lat_aut = encontrar_coluna(df_aut, ["LATITUDE", "LAT"])
+            col_lon_aut = encontrar_coluna(df_aut, ["LONGITUDE", "LON", "LNG"])
             col_tel_aut = encontrar_coluna(df_aut, ["TELEFONE PRINCIPAL", "TELEFONE", "FONE", "CONTATO", "CELULAR", "WHATSAPP"])
             col_tipo_aut = encontrar_coluna(df_aut, ["TIPO DE ATENDIMENTO PRESTADO", "TIPO DE ATENDIMENTO", "ATENDIMENTO", "MODALIDADE"])
             col_classe_aut = encontrar_coluna(df_aut, ["CLASSE", "CLASSIFICAÇÃO", "CLASSIFICACAO", "CATEGORIA"])
@@ -4558,6 +4848,7 @@ elif pagina == "Autorizadas":
 
             df_aut["_cidade"] = df_aut[col_cid_aut].apply(limpar_celula_texto) if col_cid_aut else ""
             df_aut["_endereco"] = df_aut[col_end_aut].apply(limpar_celula_texto) if col_end_aut else ""
+            df_aut["_cep"] = df_aut[col_cep_aut].apply(limpar_celula_texto) if col_cep_aut else ""
             df_aut["_telefone"] = df_aut[col_tel_aut].apply(limpar_celula_texto) if col_tel_aut else ""
             df_aut["_tipo"] = df_aut[col_tipo_aut].apply(limpar_celula_texto) if col_tipo_aut else ""
             df_aut["_classe"] = df_aut[col_classe_aut].apply(limpar_celula_texto) if col_classe_aut else ""
@@ -4584,6 +4875,7 @@ elif pagina == "Autorizadas":
 
             df_aut["_regiao"] = df_aut.apply(_resolver_regiao, axis=1)
 
+            # Barra de filtros superiores sincronizada
             fa1, fa2, fa3, fa4, fa5, fa6 = st.columns([0.95, 0.8, 1.0, 1.15, 1.35, 0.55])
 
             op_reg_aut = ["Todas as Regiões"] + sorted([x for x in df_aut["_regiao"].unique() if x and x != "Não informada"])
@@ -4735,23 +5027,25 @@ elif pagina == "Autorizadas":
             with col_m1:
                 st.markdown('<div class="section-title">🗺️ MAPA INTERATIVO (CLIQUE NO PONTO PARA FILTRAR)</div>', unsafe_allow_html=True)
 
-                usar_endereco_exato = len(df_aut_exibicao) <= 45
                 dados_mapa = []
                 for idx_m, r_p in df_aut_exibicao.iterrows():
-                    uf_s = r_p["_uf"]
-                    cid_s = r_p["_cidade"]
-                    end_s = r_p["_endereco"] if usar_endereco_exato else ""
-                    lat_p, lon_p, exato = geocodificar_endereco_br(end_s, cid_s, uf_s)
+                    lat_p = converter_numero_pt(r_p[col_lat_aut]) if col_lat_aut else None
+                    lon_p = converter_numero_pt(r_p[col_lon_aut]) if col_lon_aut else None
+                    exato = (lat_p is not None and lon_p is not None and -35 <= lat_p <= 6 and -75 <= lon_p <= -32)
+
+                    if not exato:
+                        lat_p, lon_p, exato = geocodificar_endereco_br(r_p["_endereco"], r_p["_cidade"], r_p["_uf"], r_p["_cep"])
+
                     if lat_p is not None and lon_p is not None:
                         if not exato:
                             ang = (idx_m * 2.39996)
-                            lat_p += 0.035 * np.sin(ang)
-                            lon_p += 0.035 * np.cos(ang)
+                            lat_p += 0.018 * np.sin(ang)
+                            lon_p += 0.018 * np.cos(ang)
                         dados_mapa.append({
                             "Nome": r_p["_nome"],
                             "Telefone": r_p["_telefone"] or "-",
-                            "Cidade": cid_s or "-",
-                            "UF": uf_s,
+                            "Cidade": r_p["_cidade"] or "-",
+                            "UF": r_p["_uf"],
                             "Endereço": r_p["_endereco"] or "-",
                             "Atendimento": r_p["_tipo"] or "-",
                             "Lat": lat_p,
@@ -4760,9 +5054,9 @@ elif pagina == "Autorizadas":
 
                 if dados_mapa:
                     df_mapa = pd.DataFrame(dados_mapa)
-                    centro_lat = df_mapa["Lat"].mean() if len(df_mapa) <= 15 else -14.5
-                    centro_lon = df_mapa["Lon"].mean() if len(df_mapa) <= 15 else -52.5
-                    zoom_mapa = 13 if len(df_mapa) == 1 else (5.5 if len(df_mapa) <= 15 else 3.1)
+                    centro_lat = df_mapa["Lat"].mean() if len(df_mapa) <= 25 else -14.5
+                    centro_lon = df_mapa["Lon"].mean() if len(df_mapa) <= 25 else -52.5
+                    zoom_mapa = 14 if len(df_mapa) == 1 else (5.5 if len(df_mapa) <= 25 else 3.1)
 
                     fig_mapa = go.Figure(go.Scattermap(
                         lat=df_mapa["Lat"],
@@ -4796,15 +5090,19 @@ elif pagina == "Autorizadas":
                     ev_mapa = st.plotly_chart(fig_mapa, use_container_width=True, on_select="rerun", key="mapa_autorizadas_br")
                     if ev_mapa and ev_mapa.selection.points:
                         pt_m = ev_mapa.selection.points[0]
+                        emp_clicada = None
                         cdata = pt_m.get("customdata")
                         if cdata and len(cdata) > 0:
                             emp_clicada = str(cdata[0]).strip()
-                            if emp_clicada != st.session_state.get("_last_val_mapa_autorizadas_br"):
-                                st.session_state["_last_val_mapa_autorizadas_br"] = emp_clicada
-                                st.session_state["aut_empresa_selecionada"] = (
-                                    "Todas as empresas" if st.session_state["aut_empresa_selecionada"] == emp_clicada else emp_clicada
-                                )
-                                st.rerun()
+                        elif "point_index" in pt_m and pt_m["point_index"] < len(df_mapa):
+                            emp_clicada = str(df_mapa.iloc[pt_m["point_index"]]["Nome"]).strip()
+
+                        if emp_clicada and emp_clicada != st.session_state.get("_last_val_mapa_autorizadas_br"):
+                            st.session_state["_last_val_mapa_autorizadas_br"] = emp_clicada
+                            st.session_state["aut_empresa_selecionada"] = (
+                                "Todas as empresas" if st.session_state["aut_empresa_selecionada"] == emp_clicada else emp_clicada
+                            )
+                            st.rerun()
                 else:
                     st.info("Sem coordenadas disponíveis para o filtro selecionado.")
 
@@ -4907,11 +5205,8 @@ elif pagina == "Autorizadas":
                     ev_cid_p = st.plotly_chart(fig_cid_pie, use_container_width=True, on_select="rerun", key="chart_aut_cid_pie")
                     processar_clique_grafico(ev_cid_p, "chart_aut_cid_pie", "aut_filtro_cid", lambda p: p["label"])
 
-            # ==========================================
-            # PLANILHA INTERATIVA DE AUTORIZADAS (CLIQUE NA LINHA FILTRA MAPA E GRÁFICOS)
-            # ==========================================
             st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-            st.markdown('<div class="section-title">RELAÇÃO GERAL DE AUTORIZADAS (CLIQUE EM UMA LINHA OU NO CABEÇALHO PARA FILTRAR)</div>', unsafe_allow_html=True)
+            st.markdown('<div class="section-title">RELAÇÃO GERAL DE AUTORIZADAS (CLIQUE EM UMA LINHA PARA LOCALIZAR NO MAPA)</div>', unsafe_allow_html=True)
 
             df_tab_aut = pd.DataFrame({
                 "NOME USUAL / PARCEIRO": df_aut_exibicao["_nome"],
