@@ -358,6 +358,69 @@ st.markdown(f"""
         margin-top: 4px;
         font-weight: 700;
     }}
+    /* Cards de Papéis, Responsabilidades e Frequência na Reunião (Página Compromisso) */
+    .raci-person-card {{
+        background-color: #030A26;
+        border: 2px solid #1E293B;
+        border-left: 7px solid #F5B800;
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin-bottom: 10px;
+        color: #FFFFFF;
+        box-shadow: 0 3px 8px rgba(0,0,0,0.14);
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }}
+    .raci-person-header {{
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        border-bottom: 1.5px solid #1E293B;
+        padding-bottom: 8px;
+        margin-bottom: 8px;
+        flex-wrap: wrap;
+    }}
+    .raci-person-name {{
+        color: #F5B800;
+        font-size: 20px;
+        font-weight: 900;
+        letter-spacing: 0.4px;
+    }}
+    .raci-freq-group {{
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+    }}
+    .raci-freq-pill-ok {{
+        background-color: #14532D;
+        color: #4ADE80;
+        border: 1.5px solid #22C55E;
+        font-size: 14px;
+        font-weight: 900;
+        padding: 3px 10px;
+        border-radius: 999px;
+        white-space: nowrap;
+    }}
+    .raci-freq-pill-info {{
+        background-color: #1E293B;
+        color: #38BDF8;
+        border: 1.5px solid #0284C7;
+        font-size: 14px;
+        font-weight: 800;
+        padding: 3px 10px;
+        border-radius: 999px;
+        white-space: nowrap;
+    }}
+    .raci-person-body {{
+        color: #F8FAFC;
+        font-size: 17px;
+        line-height: 1.48;
+        font-weight: 500;
+    }}
     .inout-grid {{
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -588,17 +651,12 @@ st.markdown(f"""
         background-color: #030A26;
         color: #FFFFFF;
     }}
-    /* Tabela Matriz de Responsabilidade ajustada para caber sem rolagem horizontal */
-    .matriz-raci-fit {{
-        table-layout: fixed;
-        width: 100%;
-    }}
     .matriz-table th {{
         background-color: #030A26;
         color: #F5B800;
         font-weight: 900;
         text-align: left;
-        padding: 12px 10px;
+        padding: 12px 12px;
         border-bottom: 2.5px solid #F5B800;
         border-right: 1px solid #1E293B;
         white-space: normal;
@@ -607,14 +665,13 @@ st.markdown(f"""
         font-size: {"15px" if is_mobile else "17.5px"};
     }}
     .matriz-table td {{
-        padding: 10px 10px;
+        padding: 11px 12px;
         border-bottom: 1px solid #1E293B;
         border-right: 1px solid #1E293B;
         vertical-align: middle;
-        line-height: 1.4;
+        line-height: 1.45;
         white-space: normal;
         word-wrap: break-word;
-        overflow-wrap: break-word;
     }}
     .matriz-table tr:nth-child(even) td {{
         background-color: #0A153A;
@@ -625,9 +682,11 @@ st.markdown(f"""
     .matriz-col-papel {{
         color: #F5B800;
         font-weight: 900;
+        min-width: 160px;
     }}
     .matriz-col-desc {{
         color: #F8FAFC;
+        min-width: 320px;
         white-space: normal !important;
     }}
     /* Destaque exclusivo da coluna ATIVIDADES na página Padrão de Trabalho (SIPOC) */
@@ -1456,7 +1515,69 @@ def carregar_matriz_responsabilidade():
     df_dados = df_dados.map(limpar_celula_texto)
     return df_dados
 
-def renderizar_matriz_html(df_matriz, ajustar_sem_scroll=False, destacar_col_atividades=False):
+def renderizar_papeis_e_frequencia_cards(df_matriz):
+    """Renderiza a Matriz de Responsabilidade em cards alinhados mostrando responsabilidades e frequência na reunião do GD."""
+    colunas = list(df_matriz.columns)
+    if len(colunas) == 0:
+        return
+
+    # Identifica coluna de Papel/Pessoa e coluna de Responsabilidades
+    idx_papel = 0
+    idx_desc = None
+    for idx, col in enumerate(colunas):
+        c_norm = normalizar_texto_sem_acento(col)
+        if any(k in c_norm for k in ["RESPONSABILIDADE", "DESCRI", "ATIVIDADE", "ATRIBUI", "FUNCAO"]):
+            idx_desc = idx
+            break
+    if idx_desc is None and len(colunas) > 1:
+        comprimentos = [df_matriz.iloc[:, i].astype(str).str.len().mean() for i in range(len(colunas))]
+        idx_desc = int(np.argmax(comprimentos))
+
+    # Todas as demais colunas representam frequência / dias / presença na reunião do GD
+    idxs_freq = [i for i in range(len(colunas)) if i not in (idx_papel, idx_desc)]
+
+    cards_html = []
+    for _, row in df_matriz.iterrows():
+        papel_txt = limpar_celula_texto(row.iloc[idx_papel])
+        desc_txt = limpar_celula_texto(row.iloc[idx_desc]) if idx_desc is not None else ""
+        if not papel_txt and not desc_txt:
+            continue
+
+        pills_freq = []
+        for i_f in idxs_freq:
+            col_f_nome = limpar_celula_texto(colunas[i_f])
+            val_f = limpar_celula_texto(row.iloc[i_f])
+            if not val_f:
+                continue
+            val_up = val_f.upper()
+            if val_f in ("*", "X", "R", "A", "SIM", "OK", "✓", "✔"):
+                pills_freq.append(f'<span class="raci-freq-pill-ok">✅ {html.escape(col_f_nome)}</span>')
+            else:
+                pills_freq.append(f'<span class="raci-freq-pill-info">📅 {html.escape(col_f_nome)}: {html.escape(val_f)}</span>')
+
+        freq_html = f'<div class="raci-freq-group">{"".join(pills_freq)}</div>' if pills_freq else ""
+        desc_formatada = html.escape(desc_txt).replace("\n", "<br>")
+
+        cards_html.append(
+            f'<div class="raci-person-card">'
+            f'<div>'
+            f'<div class="raci-person-header">'
+            f'<div class="raci-person-name">👤 {html.escape(papel_txt)}</div>'
+            f'{freq_html}'
+            f'</div>'
+            f'<div class="raci-person-body">{desc_formatada}</div>'
+            f'</div>'
+            f'</div>'
+        )
+
+    for i in range(0, len(cards_html), 2):
+        cols_r = st.columns(2) if not is_mobile else [st.container(), st.container()]
+        for j in range(2):
+            if i + j < len(cards_html):
+                with cols_r[j]:
+                    st.markdown(cards_html[i + j], unsafe_allow_html=True)
+
+def renderizar_matriz_html(df_matriz, destacar_col_atividades=False):
     colunas = list(df_matriz.columns)
     idx_desc = None
     idx_ativ = None
@@ -1471,25 +1592,10 @@ def renderizar_matriz_html(df_matriz, ajustar_sem_scroll=False, destacar_col_ati
         comprimentos = [df_matriz.iloc[:, i].astype(str).str.len().mean() for i in range(len(colunas))]
         idx_desc = int(np.argmax(comprimentos))
 
-    # Define larguras proporcionais quando ajustar_sem_scroll=True para exibir a coluna de Papéis/Responsabilidades inteira sem scroll horizontal
-    larguras_th = []
-    if ajustar_sem_scroll and len(colunas) >= 2:
-        n_cols = len(colunas)
-        if n_cols == 2:
-            larguras_th = ["24%", "76%"]
-        elif n_cols == 3:
-            larguras_th = ["20%", "64%", "16%"]
-        else:
-            resto_pct = max(24, (n_cols - 2) * 8)
-            desc_pct = max(42, 100 - 18 - resto_pct)
-            cada_pct = round(resto_pct / max(1, n_cols - 2), 1)
-            larguras_th = ["18%", f"{desc_pct}%"] + [f"{cada_pct}%"] * (n_cols - 2)
-
     ths_list = []
     for idx, c in enumerate(colunas):
-        w_style = f"width:{larguras_th[idx]};" if idx < len(larguras_th) else ""
         cls_th = ' class="sipoc-ativ-th"' if (destacar_col_atividades and idx == idx_ativ) else ""
-        ths_list.append(f'<th style="{w_style}"{cls_th}>{html.escape(limpar_celula_texto(c))}</th>')
+        ths_list.append(f'<th{cls_th}>{html.escape(limpar_celula_texto(c))}</th>')
     ths = "".join(ths_list)
 
     linhas_html = []
@@ -1512,10 +1618,9 @@ def renderizar_matriz_html(df_matriz, ajustar_sem_scroll=False, destacar_col_ati
                 tds.append(f"<td>{texto_seguro}</td>")
         linhas_html.append(f"<tr>{''.join(tds)}</tr>")
 
-    cls_table = "matriz-table matriz-raci-fit" if ajustar_sem_scroll else "matriz-table"
     tabela_html = (
         f'<div class="matriz-wrapper" tabindex="0">'
-        f'<table class="{cls_table}">'
+        f'<table class="matriz-table">'
         f'<thead><tr>{ths}</tr></thead>'
         f'<tbody>{"".join(linhas_html)}</tbody>'
         f'</table></div>'
@@ -1664,7 +1769,6 @@ def contar_dias_uteis_entre(dt_inicio, dt_fim):
         return 0
     return int(np.busday_count(d_ini, d_fim))
 
-# Dicionário completo de Estados (sigla + nome por extenso) -> Sigla oficial + Região + Coordenadas
 ESTADOS_BR_MAP = {
     "AC": ("AC", "Norte", -9.0238, -70.8120),
     "ACRE": ("AC", "Norte", -9.0238, -70.8120),
@@ -1732,11 +1836,9 @@ def extrair_uf_oficial(val_uf, val_endereco="", val_nome="", val_cidade=""):
             continue
         if txt in ESTADOS_BR_MAP:
             return ESTADOS_BR_MAP[txt][0]
-        # Procura nome completo de estado dentro do texto (ex: "Mato Grosso do Sul" antes de "Mato Grosso")
         for nome_ext in sorted(ESTADOS_BR_MAP.keys(), key=len, reverse=True):
             if len(nome_ext) > 2 and re.search(rf"\b{re.escape(nome_ext)}\b", txt):
                 return ESTADOS_BR_MAP[nome_ext][0]
-        # Procura sigla de 2 letras isolada ou após hífen/barra (ex: "- PR", "/SP", "CEP 80000-000 - PR")
         tokens = re.findall(r"\b([A-Z]{2})\b", txt)
         for tok in reversed(tokens):
             if tok in SIGLAS_UF_OFICIAIS:
@@ -1752,7 +1854,6 @@ def geocodificar_endereco_br(endereco, cidade, uf):
 
     consultas = []
     if endereco and cidade and uf:
-        # Remove complemento como "Sala 2", "Loja B", "Galpão" para melhorar precisão do Nominatim
         end_limpo = re.sub(r"\b(sala|loja|andar|bloco|galp[aã]o|fundos|sobreloja|cj|conj)\b.*$", "", endereco, flags=re.IGNORECASE).strip(" ,-")
         consultas.append(f"{end_limpo}, {cidade}, {uf}, Brasil")
     if cidade and uf:
@@ -1800,7 +1901,6 @@ st.markdown(f"""
     </div>
 """, unsafe_allow_html=True)
 
-# Barra de Menu separada por seções + controles de Tema/Celular/TV
 m_c1, m_c2, m_c3, m_c4 = st.columns([0.95, 3.65, 1.35, 1.15]) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
 
 with m_c1:
@@ -1870,7 +1970,7 @@ pagina = st.session_state["pagina_atual"]
 st.markdown(f"<hr style='margin: 4px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
 
 # ==========================================
-# PÁGINA 1: COMPROMISSO (MATRIZ SEM SCROLL HORIZONTAL)
+# PÁGINA 1: COMPROMISSO (PAPÉIS, RESPONSABILIDADES E FREQUÊNCIA NA REUNIÃO)
 # ==========================================
 if pagina == "Compromisso":
     def formatar_rotulo(v):
@@ -2069,16 +2169,18 @@ if pagina == "Compromisso":
         st.error(f"Erro ao carregar a aba INDICADORES do A3: {e}")
 
     st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-    st.markdown('<div class="section-title">MATRIZ DE RESPONSABILIDADE (PAPÉIS & RESPONSABILIDADES)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-title">👥 PAPÉIS, RESPONSABILIDADES E FREQUÊNCIA NA REUNIÃO DO GD</div>', unsafe_allow_html=True)
 
     try:
         df_matriz = carregar_matriz_responsabilidade()
-        renderizar_matriz_html(df_matriz, ajustar_sem_scroll=True)
+        renderizar_papeis_e_frequencia_cards(df_matriz)
+        with st.expander("📋 Ver tabela completa da Matriz de Responsabilidade"):
+            renderizar_matriz_html(df_matriz)
     except Exception as e:
         st.error(f"Erro ao carregar a aba MATRIZ DE RESPONSABILIDADE: {e}")
 
 # ==========================================
-# PÁGINA 2: LABORATÓRIO (IN/OUT ACIMA DE PEDIDOS TESTE + DEVOLUÇÃO TROCA 90D + SIMETRIA TELA ÚNICA)
+# PÁGINA 2: LABORATÓRIO
 # ==========================================
 elif pagina == "Laboratório":
     for key in ["filtro_sit", "filtro_custo", "filtro_mod", "filtro_cli", "filtro_os"]:
@@ -2141,7 +2243,6 @@ elif pagina == "Laboratório":
             if pd.isna(dias_emissao):
                 return ("normal", "")
 
-            # Regra: Tipo de custo "Devolução de troca" -> considerar 90 dias a partir da data de emissão
             if "DEVOLUCAO" in custo_norm and "TROCA" in custo_norm:
                 dias_ref_dev = dias_corridos if pd.notna(dias_corridos) else dias_emissao
                 if dias_ref_dev >= 90:
@@ -2231,7 +2332,6 @@ elif pagina == "Laboratório":
                 st.markdown(f'<div class="banner-acao-topo">{"".join(pilulas_html)}</div>', unsafe_allow_html=True)
 
         def render_card_inout():
-            """Card compacto 'IN/OUT' posicionado ACIMA de Pedidos p/ Teste."""
             try:
                 df_os2 = carregar_aba("OS2", sheet_id_override=SHEET_ID)
                 df_os2_limpo = df_os2.dropna(how="all").copy()
@@ -2402,7 +2502,6 @@ elif pagina == "Laboratório":
                 </div>
             """, unsafe_allow_html=True)
 
-            # Ordem solicitada: IN/OUT acima de Pedidos p/ Teste
             render_card_inout()
             render_card_pedidos_teste()
 
@@ -2616,7 +2715,6 @@ elif pagina == "Laboratório":
             render_grafico_modelo(altura=300)
             render_grafico_cliente(altura=360)
         else:
-            # Simetria calibrada para todas as informações caberem na tela sem precisar rolar
             top_c1, top_c2, top_c3 = st.columns([1.05, 0.92, 2.03])
             with top_c1:
                 render_grafico_situacao(altura=330)
@@ -2856,7 +2954,6 @@ elif pagina == "Suporte Técnico":
                     )
                 regioes_card4_html = f'<div class="tmr-regiao-box">{"".join(itens_reg)}</div>'
 
-        # LINHA 1: 5 CARDS SIMÉTRICOS (mesma altura e alinhamento vertical)
         k1, k2, k3, k4, k5 = st.columns(5) if not is_mobile else (st.container(), st.container(), st.container(), st.container(), st.container())
 
         with k1:
@@ -4193,7 +4290,7 @@ elif pagina == "Notas":
         st.error(f"Erro ao carregar a aba ASSUNTOS GERAIS: {e}")
 
 # ==========================================
-# PÁGINA 8: CADEIA DE AJUDA (IMAGEM DA ABA "CADEIA DE AJUDA" SEM ERRO)
+# PÁGINA 8: CADEIA DE AJUDA
 # ==========================================
 elif pagina == "Cadeia de ajuda":
     st.markdown('<div class="section-title">🆘 CADEIA DE AJUDA — GD DE SERVIÇOS</div>', unsafe_allow_html=True)
@@ -4201,13 +4298,11 @@ elif pagina == "Cadeia de ajuda":
         id_rev2 = _obter_sheet_id_para_chave("CADEIA_AJUDA")
         nome_aba_ca = NOMES_ABAS["CADEIA_AJUDA"]
 
-        # 1. Extrai a imagem embutida diretamente da aba CADEIA DE AJUDA do XLSX (sem exigir texto nas células)
         imagens_ca = extrair_imagens_aba_xlsx(id_rev2, nome_aba_ca)
         if imagens_ca:
             for img_bytes in imagens_ca:
                 st.image(img_bytes, use_container_width=True)
         else:
-            # 2. Verifica se há link de imagem em célula (com permitir_vazia=True para não dar erro se só houver desenho)
             df_ca = carregar_aba("CADEIA_AJUDA", header_row=None, permitir_vazia=True)
             urls_imagem_encontradas = []
             if len(df_ca) > 0:
@@ -4221,7 +4316,6 @@ elif pagina == "Cadeia de ajuda":
                 for u_img in urls_imagem_encontradas:
                     st.image(u_img, use_container_width=True)
             else:
-                # Fallback visual idêntico ao fluxograma da Cadeia de Ajuda caso o Google Sheets não inclua a mídia no export
                 ca_col1, ca_col2 = st.columns([1.15, 1.25]) if not is_mobile else (st.container(), st.container())
                 with ca_col1:
                     st.markdown("""
@@ -4263,7 +4357,7 @@ elif pagina == "Cadeia de ajuda":
         st.error(f"Erro ao carregar a aba CADEIA DE AJUDA: {e}")
 
 # ==========================================
-# PÁGINA 9: PADRÃO DE TRABALHO (DESTAQUE AZUL ESCURO NA COLUNA "ATIVIDADES")
+# PÁGINA 9: PADRÃO DE TRABALHO (COLUNA "ATIVIDADES" EM DESTAQUE AZUL ESCURO)
 # ==========================================
 elif pagina == "Padrão de Trabalho":
     st.markdown('<div class="section-title">⚙️ PADRÃO DE TRABALHO — MATRIZ SIPOC</div>', unsafe_allow_html=True)
@@ -4287,7 +4381,6 @@ elif pagina == "Padrão de Trabalho":
             df_sipoc.columns = cab_sipoc
             df_sipoc = df_sipoc.map(limpar_celula_texto)
 
-            # Renderiza os pilares do SIPOC em cards, destacando o card ATIVIDADES em azul escuro (#030A26)
             cols_principais_sipoc = [c for c in df_sipoc.columns[:5] if c]
             if len(cols_principais_sipoc) >= 3:
                 cols_cards_sp = st.columns(len(cols_principais_sipoc)) if not is_mobile else [st.container() for _ in cols_principais_sipoc]
@@ -4325,13 +4418,13 @@ elif pagina == "Padrão de Trabalho":
 
             st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
             st.markdown('<div class="section-title">ESTRUTURA COMPLETA DA PLANILHA SIPOC (COLUNA ATIVIDADES EM DESTAQUE)</div>', unsafe_allow_html=True)
-            renderizar_matriz_html(df_sipoc, ajustar_sem_scroll=True, destacar_col_atividades=True)
+            renderizar_matriz_html(df_sipoc, destacar_col_atividades=True)
 
     except Exception as e:
         st.error(f"Erro ao carregar a aba SIPOC: {e}")
 
 # ==========================================
-# PÁGINA 10: AUTORIZADAS (UF CORRIGIDA + GEOCODIFICAÇÃO EXATA PELO ENDEREÇO + DETALHES NO CLIQUE)
+# PÁGINA 10: AUTORIZADAS (USANDO go.Scattermap COMPATÍVEL COM PLOTLY ATUAL)
 # ==========================================
 elif pagina == "Autorizadas":
     for k_aut in ["aut_filtro_reg", "aut_filtro_uf", "aut_filtro_cid", "aut_filtro_tipo", "aut_filtro_classe"]:
@@ -4378,7 +4471,6 @@ elif pagina == "Autorizadas":
             df_aut["_tipo"] = df_aut[col_tipo_aut].apply(limpar_celula_texto) if col_tipo_aut else ""
             df_aut["_classe"] = df_aut[col_classe_aut].apply(limpar_celula_texto) if col_classe_aut else ""
 
-            # Correção inteligente da coluna UF (valida contra coluna UF, endereço, cidade e sufixo do nome)
             df_aut["_uf"] = df_aut.apply(
                 lambda r: extrair_uf_oficial(
                     r[col_uf_aut] if col_uf_aut else "",
@@ -4389,7 +4481,6 @@ elif pagina == "Autorizadas":
                 axis=1
             )
 
-            # Deriva a Região sempre de forma consistente com a UF corrigida (ou coluna Região se válida)
             def _resolver_regiao(r):
                 if col_reg_aut:
                     reg_plan = limpar_celula_texto(r[col_reg_aut])
@@ -4402,7 +4493,6 @@ elif pagina == "Autorizadas":
 
             df_aut["_regiao"] = df_aut.apply(_resolver_regiao, axis=1)
 
-            # Barra de filtros: Região | Estado (UF) | Cidade | Tipo Atendimento | Empresa | Limpar
             fa1, fa2, fa3, fa4, fa5, fa6 = st.columns([0.95, 0.8, 1.0, 1.15, 1.35, 0.55])
 
             op_reg_aut = ["Todas as Regiões"] + sorted([x for x in df_aut["_regiao"].unique() if x and x != "Não informada"])
@@ -4485,14 +4575,12 @@ elif pagina == "Autorizadas":
                 if filtros_aut_ativos:
                     st.button("🔄 Limpar", on_click=limpar_filtros_aut, type="primary", use_container_width=True)
 
-            # Se uma empresa específica for selecionada, filtra ou centraliza nela
             df_aut_exibicao = (
                 df_aut_filt[df_aut_filt["_nome"] == st.session_state["aut_empresa_selecionada"]].reset_index(drop=True)
                 if st.session_state["aut_empresa_selecionada"] != "Todas as empresas"
                 else df_aut_filt
             )
 
-            # Card de ficha detalhada quando uma empresa específica é clicada no mapa ou selecionada
             if len(df_aut_exibicao) == 1:
                 emp_row = df_aut_exibicao.iloc[0]
                 q_gmaps = urllib.parse.urlencode({"api": "1", "query": f"{emp_row['_nome']}, {emp_row['_endereco']}, {emp_row['_cidade']} - {emp_row['_uf']}"})
@@ -4506,7 +4594,6 @@ elif pagina == "Autorizadas":
                     </div>
                 """, unsafe_allow_html=True)
 
-            # KPIs
             ak1, ak2, ak3, ak4 = st.columns(4) if not is_mobile else (st.container(), st.container(), st.container(), st.container())
             with ak1:
                 st.markdown(f"""
@@ -4544,15 +4631,11 @@ elif pagina == "Autorizadas":
                     </div>
                 """, unsafe_allow_html=True)
 
-            # ==========================================
-            # PAINEL INTERATIVO: MAPA EXATO PELO ENDEREÇO + CARDS INTERATIVOS
-            # ==========================================
             col_m1, col_m2, col_m3 = st.columns([1.25, 1.15, 1.15]) if not is_mobile else (st.container(), st.container(), st.container())
 
             with col_m1:
                 st.markdown('<div class="section-title">🗺️ MAPA INTERATIVO (CLIQUE NO ÍCONE PARA VER DADOS)</div>', unsafe_allow_html=True)
 
-                # Geocodifica por endereço exato quando filtrado (ou até 60 registros) e por cidade+UF na visão geral para resposta rápida
                 usar_endereco_exato = len(df_aut_exibicao) <= 45
                 dados_mapa = []
                 for idx_m, r_p in df_aut_exibicao.iterrows():
@@ -4561,7 +4644,6 @@ elif pagina == "Autorizadas":
                     end_s = r_p["_endereco"] if usar_endereco_exato else ""
                     lat_p, lon_p, exato = geocodificar_endereco_br(end_s, cid_s, uf_s)
                     if lat_p is not None and lon_p is not None:
-                        # Pequeno deslocamento circular apenas se duas empresas estiverem no mesmo centro de cidade
                         if not exato:
                             ang = (idx_m * 2.39996)
                             lat_p += 0.035 * np.sin(ang)
@@ -4583,7 +4665,8 @@ elif pagina == "Autorizadas":
                     centro_lon = df_mapa["Lon"].mean() if len(df_mapa) <= 15 else -52.5
                     zoom_mapa = 13 if len(df_mapa) == 1 else (5.5 if len(df_mapa) <= 15 else 3.1)
 
-                    fig_mapa = go.Figure(go.Scattermapbox(
+                    # Usando go.Scattermap (MapLibre) compatível com Plotly >= 6.0
+                    fig_mapa = go.Figure(go.Scattermap(
                         lat=df_mapa["Lat"],
                         lon=df_mapa["Lon"],
                         mode="markers",
@@ -4602,7 +4685,7 @@ elif pagina == "Autorizadas":
                         )
                     ))
                     fig_mapa.update_layout(
-                        mapbox=dict(
+                        map=dict(
                             style="carto-darkmatter" if st.session_state["tema_escuro"] else "open-street-map",
                             center=dict(lat=centro_lat, lon=centro_lon),
                             zoom=zoom_mapa
@@ -4627,7 +4710,6 @@ elif pagina == "Autorizadas":
                 else:
                     st.info("Sem coordenadas disponíveis para o filtro selecionado.")
 
-                # Card interativo por Região
                 st.markdown('<div class="section-title">🌎 POR REGIÃO (CLIQUE PARA FILTRAR)</div>', unsafe_allow_html=True)
                 df_g_reg = filtrar_aut_exceto("aut_filtro_reg")
                 s_reg_a = df_g_reg["_regiao"][df_g_reg["_regiao"] != ""]
@@ -4727,7 +4809,6 @@ elif pagina == "Autorizadas":
                     ev_cid_p = st.plotly_chart(fig_cid_pie, use_container_width=True, on_select="rerun", key="chart_aut_cid_pie")
                     processar_clique_grafico(ev_cid_p, "chart_aut_cid_pie", "aut_filtro_cid", lambda p: p["label"])
 
-            # Tabela de parceiros paginada
             st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
             st.markdown('<div class="section-title">RELAÇÃO GERAL DE AUTORIZADAS</div>', unsafe_allow_html=True)
 
