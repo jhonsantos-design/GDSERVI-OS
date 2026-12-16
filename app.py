@@ -183,20 +183,25 @@ st.markdown(f"""
         min-height: 38px !important;
         padding: 4px 6px !important;
         border-radius: 6px !important;
+        transition: all 0.15s ease-in-out !important;
     }}
     .nav-group-box .stButton button p {{
         color: {COR_TEXTO_GERAL} !important;
         font-size: 14px !important;
         font-weight: 800 !important;
     }}
+    /* Destaque forte da página selecionada em visualização */
     .nav-group-box .stButton button[kind="primary"] {{
-        background-color: #030A26 !important;
-        color: #F5B800 !important;
-        border: 2px solid #F5B800 !important;
+        background-color: #F5B800 !important;
+        color: #030A26 !important;
+        border: 2.5px solid #030A26 !important;
+        box-shadow: 0 0 0 2px #F5B800, 0 4px 10px rgba(245, 184, 0, 0.45) !important;
+        transform: translateY(-1px);
     }}
     .nav-group-box .stButton button[kind="primary"] p {{
-        color: #F5B800 !important;
+        color: #030A26 !important;
         font-weight: 900 !important;
+        text-transform: uppercase;
     }}
     /* Botões gerais de ação/paginação */
     .stButton button {{
@@ -294,6 +299,17 @@ st.markdown(f"""
         font-size: {FONT_TITULO};
         font-weight: 900;
         letter-spacing: 1.2px;
+    }}
+    .active-page-pill {{
+        background-color: #F5B800;
+        color: #030A26;
+        padding: 5px 16px;
+        border-radius: 999px;
+        font-size: 16.5px;
+        font-weight: 900;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        box-shadow: 0 2px 8px rgba(245, 184, 0, 0.35);
     }}
     .clock-info {{
         color: #FFFFFF;
@@ -1571,7 +1587,6 @@ def renderizar_papeis_e_frequencia_cards(df_matriz):
         comprimentos = [df_matriz.iloc[:, i].astype(str).str.len().mean() for i in range(len(colunas))]
         idx_desc = int(np.argmax(comprimentos))
 
-    # Identifica colunas numeradas (1, 2, 3...) referentes aos dias do mês atual
     idxs_dias = []
     for i, c in enumerate(colunas):
         if i in (idx_papel, idx_desc):
@@ -1948,17 +1963,25 @@ GRUPOS_MENU = [
 ]
 TODAS_PAGINAS = [p for _, pags in GRUPOS_MENU for p in pags]
 
+def _obter_grupo_pagina(pag_nome):
+    for grp, pags in GRUPOS_MENU:
+        if pag_nome in pags:
+            return grp
+    return ""
+
 if "pagina_atual" not in st.session_state or st.session_state["pagina_atual"] not in TODAS_PAGINAS:
     st.session_state["pagina_atual"] = "Compromisso"
 if "ultimo_tick" not in st.session_state:
     st.session_state["ultimo_tick"] = 0
 
 agora_str = datetime.now().strftime("%d/%m %H:%M")
+grupo_ativo_str = _obter_grupo_pagina(st.session_state["pagina_atual"])
 
-# Cabeçalho limpo
+# Cabeçalho com destaque visual da página em visualização
 st.markdown(f"""
     <div class="top-navbar">
         <div class="brand-title">GD - SERVIÇOS</div>
+        <div class="active-page-pill">📍 {html.escape(grupo_ativo_str)} &rsaquo; {html.escape(st.session_state['pagina_atual'])}</div>
         <div class="clock-info">🕒 {agora_str}</div>
     </div>
 """, unsafe_allow_html=True)
@@ -4495,14 +4518,12 @@ elif pagina == "Padrão de Trabalho":
         st.error(f"Erro ao carregar a aba SIPOC: {e}")
 
 # ==========================================
-# PÁGINA 10: AUTORIZADAS (CATEGORIA: INFORMAÇÕES EXTRAS)
+# PÁGINA 10: AUTORIZADAS (TOTALMENTE INTERATIVA: MAPA <-> GRÁFICOS <-> PLANILHA)
 # ==========================================
 elif pagina == "Autorizadas":
     for k_aut in ["aut_filtro_reg", "aut_filtro_uf", "aut_filtro_cid", "aut_filtro_tipo", "aut_filtro_classe"]:
         if k_aut not in st.session_state:
             st.session_state[k_aut] = None
-    if "aut_pagina_idx" not in st.session_state:
-        st.session_state["aut_pagina_idx"] = 0
     if "aut_empresa_selecionada" not in st.session_state:
         st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
 
@@ -4510,8 +4531,7 @@ elif pagina == "Autorizadas":
         for k_aut in ["aut_filtro_reg", "aut_filtro_uf", "aut_filtro_cid", "aut_filtro_tipo", "aut_filtro_classe"]:
             st.session_state[k_aut] = None
         st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
-        st.session_state["aut_pagina_idx"] = 0
-        for ck in ["chart_aut_reg", "chart_aut_uf_pie", "chart_aut_cid_pie", "chart_aut_tipo", "chart_aut_classe", "mapa_autorizadas_br"]:
+        for ck in ["chart_aut_reg", "chart_aut_uf_pie", "chart_aut_cid_pie", "chart_aut_tipo", "chart_aut_classe", "mapa_autorizadas_br", "tabela_autorizadas_interativa"]:
             st.session_state.pop(f"_last_val_{ck}", None)
 
     try:
@@ -4573,6 +4593,7 @@ elif pagina == "Autorizadas":
                 novo_reg_a = None if reg_sel_a == "Todas as Regiões" else reg_sel_a
                 if novo_reg_a != st.session_state["aut_filtro_reg"]:
                     st.session_state["aut_filtro_reg"] = novo_reg_a
+                    st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
                     st.rerun()
 
             df_temp_uf = df_aut if not st.session_state["aut_filtro_reg"] else df_aut[df_aut["_regiao"] == st.session_state["aut_filtro_reg"]]
@@ -4583,6 +4604,7 @@ elif pagina == "Autorizadas":
                 novo_uf_a = None if uf_sel_a == "Todos os Estados" else uf_sel_a
                 if novo_uf_a != st.session_state["aut_filtro_uf"]:
                     st.session_state["aut_filtro_uf"] = novo_uf_a
+                    st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
                     st.rerun()
 
             df_temp_cid = df_temp_uf if not st.session_state["aut_filtro_uf"] else df_temp_uf[df_temp_uf["_uf"] == st.session_state["aut_filtro_uf"]]
@@ -4593,6 +4615,7 @@ elif pagina == "Autorizadas":
                 novo_cid_a = None if cid_sel_a == "Todas as Cidades" else cid_sel_a
                 if novo_cid_a != st.session_state["aut_filtro_cid"]:
                     st.session_state["aut_filtro_cid"] = novo_cid_a
+                    st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
                     st.rerun()
 
             op_tipo_aut = ["Todos Atendimentos"] + sorted([x for x in df_aut["_tipo"].unique() if x])
@@ -4602,9 +4625,10 @@ elif pagina == "Autorizadas":
                 novo_tp_a = None if tp_sel_a == "Todos Atendimentos" else tp_sel_a
                 if novo_tp_a != st.session_state["aut_filtro_tipo"]:
                     st.session_state["aut_filtro_tipo"] = novo_tp_a
+                    st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
                     st.rerun()
 
-            def filtrar_aut_exceto(excluir_chave=None):
+            def filtrar_aut_exceto(excluir_chave=None, incluir_empresa=True):
                 df_t = df_aut.copy()
                 if excluir_chave != "aut_filtro_reg" and st.session_state["aut_filtro_reg"]:
                     df_t = df_t[df_t["_regiao"] == st.session_state["aut_filtro_reg"]]
@@ -4616,11 +4640,13 @@ elif pagina == "Autorizadas":
                     df_t = df_t[df_t["_tipo"] == st.session_state["aut_filtro_tipo"]]
                 if excluir_chave != "aut_filtro_classe" and st.session_state["aut_filtro_classe"]:
                     df_t = df_t[df_t["_classe"] == st.session_state["aut_filtro_classe"]]
+                if incluir_empresa and excluir_chave != "aut_empresa_selecionada" and st.session_state["aut_empresa_selecionada"] != "Todas as empresas":
+                    df_t = df_t[df_t["_nome"] == st.session_state["aut_empresa_selecionada"]]
                 return df_t
 
-            df_aut_filt = filtrar_aut_exceto(excluir_chave=None).reset_index(drop=True)
+            df_aut_sem_emp = filtrar_aut_exceto(excluir_chave="aut_empresa_selecionada", incluir_empresa=False).reset_index(drop=True)
 
-            op_empresas = ["Todas as empresas"] + sorted(df_aut_filt["_nome"].unique().tolist())
+            op_empresas = ["Todas as empresas"] + sorted(df_aut_sem_emp["_nome"].unique().tolist())
             if st.session_state["aut_empresa_selecionada"] not in op_empresas:
                 st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
 
@@ -4646,11 +4672,13 @@ elif pagina == "Autorizadas":
                 if filtros_aut_ativos:
                     st.button("🔄 Limpar", on_click=limpar_filtros_aut, type="primary", use_container_width=True)
 
-            df_aut_exibicao = (
-                df_aut_filt[df_aut_filt["_nome"] == st.session_state["aut_empresa_selecionada"]].reset_index(drop=True)
-                if st.session_state["aut_empresa_selecionada"] != "Todas as empresas"
-                else df_aut_filt
-            )
+            if filtros_aut_ativos:
+                st.markdown(
+                    f"<span style='color:{COR_TEXTO_GERAL}; font-weight:900; font-size:16px;'>🔍 Filtros ativos: {' | '.join(filtros_aut_ativos)}</span>",
+                    unsafe_allow_html=True
+                )
+
+            df_aut_exibicao = filtrar_aut_exceto(excluir_chave=None, incluir_empresa=True).reset_index(drop=True)
 
             if len(df_aut_exibicao) == 1:
                 emp_row = df_aut_exibicao.iloc[0]
@@ -4689,7 +4717,7 @@ elif pagina == "Autorizadas":
                     <div class="kpi-card">
                         <div class="kpi-title">🗺️ ESTADOS (UFs)</div>
                         <div class="kpi-value" style="font-size: {FONT_KPI_MEDIO};">{qtd_ufs}</div>
-                        <div class="kpi-sub">Siglas corrigidas</div>
+                        <div class="kpi-sub">Unidades Federativas</div>
                     </div>
                 """, unsafe_allow_html=True)
             with ak4:
@@ -4705,7 +4733,7 @@ elif pagina == "Autorizadas":
             col_m1, col_m2, col_m3 = st.columns([1.25, 1.15, 1.15]) if not is_mobile else (st.container(), st.container(), st.container())
 
             with col_m1:
-                st.markdown('<div class="section-title">🗺️ MAPA INTERATIVO (CLIQUE NO ÍCONE PARA VER DADOS)</div>', unsafe_allow_html=True)
+                st.markdown('<div class="section-title">🗺️ MAPA INTERATIVO (CLIQUE NO PONTO PARA FILTRAR)</div>', unsafe_allow_html=True)
 
                 usar_endereco_exato = len(df_aut_exibicao) <= 45
                 dados_mapa = []
@@ -4781,7 +4809,7 @@ elif pagina == "Autorizadas":
                     st.info("Sem coordenadas disponíveis para o filtro selecionado.")
 
                 st.markdown('<div class="section-title">🌎 POR REGIÃO (CLIQUE PARA FILTRAR)</div>', unsafe_allow_html=True)
-                df_g_reg = filtrar_aut_exceto("aut_filtro_reg")
+                df_g_reg = filtrar_aut_exceto("aut_filtro_reg", incluir_empresa=True)
                 s_reg_a = df_g_reg["_regiao"][df_g_reg["_regiao"] != ""]
                 cont_reg_a = s_reg_a.value_counts().reset_index()
                 cont_reg_a.columns = ["Região", "Quantidade"]
@@ -4796,8 +4824,8 @@ elif pagina == "Autorizadas":
                     processar_clique_grafico(ev_reg_a, "chart_aut_reg", "aut_filtro_reg", lambda p: p["y"])
 
             with col_m2:
-                st.markdown('<div class="section-title">🛠️ TIPO DE ATENDIMENTO PRESTADO</div>', unsafe_allow_html=True)
-                df_g_tipo = filtrar_aut_exceto("aut_filtro_tipo")
+                st.markdown('<div class="section-title">🛠️ TIPO DE ATENDIMENTO (CLIQUE PARA FILTRAR)</div>', unsafe_allow_html=True)
+                df_g_tipo = filtrar_aut_exceto("aut_filtro_tipo", incluir_empresa=True)
                 s_tipo = df_g_tipo["_tipo"][df_g_tipo["_tipo"] != ""]
                 if len(s_tipo) > 0:
                     cont_tipo = s_tipo.value_counts().reset_index()
@@ -4813,8 +4841,8 @@ elif pagina == "Autorizadas":
                     st.info("Coluna de Tipo de Atendimento não encontrada.")
 
                 if col_classe_aut:
-                    st.markdown('<div class="section-title">🏷️ CLASSE</div>', unsafe_allow_html=True)
-                    df_g_cls = filtrar_aut_exceto("aut_filtro_classe")
+                    st.markdown('<div class="section-title">🏷️ CLASSE (CLIQUE PARA FILTRAR)</div>', unsafe_allow_html=True)
+                    df_g_cls = filtrar_aut_exceto("aut_filtro_classe", incluir_empresa=True)
                     s_cls = df_g_cls["_classe"][df_g_cls["_classe"] != ""]
                     if len(s_cls) > 0:
                         cont_cls = s_cls.value_counts().reset_index()
@@ -4830,7 +4858,7 @@ elif pagina == "Autorizadas":
 
             with col_m3:
                 st.markdown('<div class="section-title">🗺️ POR ESTADO (CLIQUE PARA FILTRAR)</div>', unsafe_allow_html=True)
-                df_g_uf = filtrar_aut_exceto("aut_filtro_uf")
+                df_g_uf = filtrar_aut_exceto("aut_filtro_uf", incluir_empresa=True)
                 s_uf_p = df_g_uf["_uf"][df_g_uf["_uf"] != ""]
                 if len(s_uf_p) > 0:
                     cont_uf_p = s_uf_p.value_counts().head(10).reset_index()
@@ -4855,7 +4883,7 @@ elif pagina == "Autorizadas":
                     processar_clique_grafico(ev_uf_p, "chart_aut_uf_pie", "aut_filtro_uf", lambda p: p["label"])
 
                 st.markdown('<div class="section-title">📍 POR CIDADE (CLIQUE PARA FILTRAR)</div>', unsafe_allow_html=True)
-                df_g_cid = filtrar_aut_exceto("aut_filtro_cid")
+                df_g_cid = filtrar_aut_exceto("aut_filtro_cid", incluir_empresa=True)
                 s_cid_p = df_g_cid["_cidade"][df_g_cid["_cidade"] != ""]
                 if len(s_cid_p) > 0:
                     cont_cid_p = s_cid_p.value_counts().head(10).reset_index()
@@ -4879,81 +4907,58 @@ elif pagina == "Autorizadas":
                     ev_cid_p = st.plotly_chart(fig_cid_pie, use_container_width=True, on_select="rerun", key="chart_aut_cid_pie")
                     processar_clique_grafico(ev_cid_p, "chart_aut_cid_pie", "aut_filtro_cid", lambda p: p["label"])
 
+            # ==========================================
+            # PLANILHA INTERATIVA DE AUTORIZADAS (CLIQUE NA LINHA FILTRA MAPA E GRÁFICOS)
+            # ==========================================
             st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
-            st.markdown('<div class="section-title">RELAÇÃO GERAL DE AUTORIZADAS</div>', unsafe_allow_html=True)
+            st.markdown('<div class="section-title">RELAÇÃO GERAL DE AUTORIZADAS (CLIQUE EM UMA LINHA OU NO CABEÇALHO PARA FILTRAR)</div>', unsafe_allow_html=True)
 
-            aut_por_pag = 10
-            total_aut_linhas = len(df_aut_exibicao)
-            total_pags_aut = max(1, (total_aut_linhas + aut_por_pag - 1) // aut_por_pag)
-            if st.session_state["aut_pagina_idx"] >= total_pags_aut:
-                st.session_state["aut_pagina_idx"] = 0
+            df_tab_aut = pd.DataFrame({
+                "NOME USUAL / PARCEIRO": df_aut_exibicao["_nome"],
+                "REGIÃO": df_aut_exibicao["_regiao"],
+                "UF": df_aut_exibicao["_uf"],
+                "CIDADE": df_aut_exibicao["_cidade"],
+                "ENDEREÇO": df_aut_exibicao["_endereco"],
+                "TELEFONE": df_aut_exibicao["_telefone"],
+                "TIPO ATENDIMENTO": df_aut_exibicao["_tipo"],
+                "CLASSE": df_aut_exibicao["_classe"],
+            }).reset_index(drop=True)
 
-            apg1, apg2, apg3 = st.columns([1.0, 1.4, 1.0])
-            with apg1:
-                if st.button("⬆ ANTERIORES (SUBIR)", key="btn_aut_prev", disabled=(st.session_state["aut_pagina_idx"] == 0), use_container_width=True):
-                    st.session_state["aut_pagina_idx"] = max(0, st.session_state["aut_pagina_idx"] - 1)
-                    st.rerun()
-            with apg2:
-                ini_a = st.session_state["aut_pagina_idx"] * aut_por_pag
-                fim_a = min(ini_a + aut_por_pag, total_aut_linhas)
-                st.markdown(
-                    f'<div class="page-indicator-box">📄 Exibindo autorizadas {ini_a + 1 if total_aut_linhas > 0 else 0} a {fim_a} de {total_aut_linhas} &nbsp;(Página {st.session_state["aut_pagina_idx"] + 1}/{total_pags_aut})</div>',
-                    unsafe_allow_html=True
-                )
-            with apg3:
-                if st.button("⬇ PRÓXIMAS (DESCER)", key="btn_aut_next", disabled=(st.session_state["aut_pagina_idx"] >= total_pags_aut - 1), use_container_width=True):
-                    st.session_state["aut_pagina_idx"] = min(total_pags_aut - 1, st.session_state["aut_pagina_idx"] + 1)
-                    st.rerun()
+            def estilizar_linhas_aut(row):
+                nome_r = row["NOME USUAL / PARCEIRO"]
+                if st.session_state["aut_empresa_selecionada"] != "Todas as empresas" and nome_r == st.session_state["aut_empresa_selecionada"]:
+                    return ["background-color: #F5B800; color: #030A26; font-weight: bold; font-size: 16.5px;"] * len(row)
+                bg_linha = "#030A26" if row.name % 2 == 0 else "#0A153A"
+                return [f"background-color: {bg_linha}; color: #FFFFFF; font-size: 16.5px;"] * len(row)
 
-            df_aut_pag = df_aut_exibicao.iloc[ini_a:fim_a]
-
-            linhas_aut_html = []
-            for idx_a, (_, r_a) in enumerate(df_aut_pag.iterrows(), start=ini_a + 1):
-                nome_a = html.escape(r_a["_nome"])
-                reg_a = html.escape(r_a["_regiao"])
-                uf_a = html.escape(r_a["_uf"])
-                cid_a = html.escape(r_a["_cidade"])
-                end_a = html.escape(r_a["_endereco"])
-                tel_a = html.escape(r_a["_telefone"])
-                tipo_a = html.escape(r_a["_tipo"])
-                cls_a = html.escape(r_a["_classe"])
-                q_gm = urllib.parse.urlencode({"api": "1", "query": f"{r_a['_nome']}, {r_a['_endereco']}, {r_a['_cidade']} - {r_a['_uf']}"})
-                link_gm = f'<a class="aut-gmaps-link" href="https://www.google.com/maps/search/?{q_gm}" target="_blank" rel="noopener noreferrer">🗺️ Mapa</a>'
-
-                linhas_aut_html.append(
-                    f'<tr>'
-                    f'<td style="text-align:center; color:#F5B800; font-weight:900;">{idx_a}</td>'
-                    f'<td style="min-width:220px; font-weight:800;">{nome_a}</td>'
-                    f'<td style="text-align:center; white-space:nowrap;">{reg_a}</td>'
-                    f'<td style="text-align:center; font-weight:900; color:#F5B800;">{uf_a}</td>'
-                    f'<td style="min-width:140px; font-weight:700;">{cid_a}</td>'
-                    f'<td style="min-width:250px;">{end_a}</td>'
-                    f'<td style="white-space:nowrap;">{tel_a}</td>'
-                    f'<td style="min-width:180px;">{tipo_a}</td>'
-                    f'<td style="text-align:center;">{cls_a}</td>'
-                    f'<td style="text-align:center; white-space:nowrap;">{link_gm}</td>'
-                    f'</tr>'
-                )
-
-            tabela_aut_html = (
-                f'<div class="matriz-wrapper" tabindex="0">'
-                f'<table class="matriz-table">'
-                f'<thead><tr>'
-                f'<th style="width:48px; text-align:center;">#</th>'
-                f'<th>NOME USUAL / PARCEIRO</th>'
-                f'<th style="text-align:center;">REGIÃO</th>'
-                f'<th style="text-align:center;">UF</th>'
-                f'<th>CIDADE</th>'
-                f'<th>ENDEREÇO</th>'
-                f'<th>TELEFONE</th>'
-                f'<th>TIPO ATENDIMENTO</th>'
-                f'<th style="text-align:center;">CLASSE</th>'
-                f'<th style="text-align:center;">GOOGLE MAPS</th>'
-                f'</tr></thead>'
-                f'<tbody>{"".join(linhas_aut_html)}</tbody>'
-                f'</table></div>'
+            styler_aut = (
+                df_tab_aut.style
+                .apply(estilizar_linhas_aut, axis=1)
+                .set_table_styles([
+                    {"selector": "th", "props": [("background-color", "#030A26"), ("color", "#F5B800"), ("font-weight", "bold"), ("font-size", "16.5px")]}
+                ])
             )
-            st.markdown(tabela_aut_html, unsafe_allow_html=True)
+
+            ev_tab_aut = st.dataframe(
+                styler_aut,
+                height=390,
+                use_container_width=True,
+                hide_index=True,
+                on_select="rerun",
+                selection_mode="single-row",
+                key="tabela_autorizadas_interativa"
+            )
+            if ev_tab_aut:
+                rows_sel_a = ev_tab_aut.selection.rows
+                sig_tab_a = str(rows_sel_a[0]) if rows_sel_a else None
+                if sig_tab_a != st.session_state.get("_last_val_tabela_autorizadas_interativa"):
+                    st.session_state["_last_val_tabela_autorizadas_interativa"] = sig_tab_a
+                    if sig_tab_a is not None:
+                        emp_tab_clicada = str(df_tab_aut.loc[rows_sel_a[0], "NOME USUAL / PARCEIRO"]).strip()
+                        st.session_state["aut_empresa_selecionada"] = (
+                            "Todas as empresas" if st.session_state["aut_empresa_selecionada"] == emp_tab_clicada else emp_tab_clicada
+                        )
+                        st.rerun()
 
     except Exception as e:
         st.error(f"Erro ao carregar a aba AUTORIZADAS: {e}")
