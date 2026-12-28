@@ -5175,5 +5175,3 @@ elif pagina == "Autorizadas":
 
     except Exception as e:
         st.error(f"Erro ao carregar a aba AUTORIZADAS: {e}")
-
-```
