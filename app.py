@@ -26,7 +26,7 @@ if "modo_celular" not in st.session_state:
     st.session_state["modo_celular"] = False
 
 # ==========================================
-# PALETA DE CORES CALIBRADA (PADRÃO AZUL ESCURO #030A26 + AMARELO OURO #F5B800)
+# PALETA DE CORES CALIBRADA (AZUL ESCURO #030A26 + AMARELO OURO #F5B800)
 # ==========================================
 PALETA_AZUL_ESCURO = [
     "#030A26", "#0A194E", "#132A7A", "#1E3F9E", "#2B56C2",
@@ -154,83 +154,113 @@ st.markdown(f"""
         outline-offset: 2px !important;
         box-shadow: 0 0 0 6px rgba(245, 184, 0, 0.35) !important;
     }}
-    /* Menu agrupado por seções */
-    .nav-group-box {{
-        background-color: {COR_CARD_FUNDO};
-        border: 1.5px solid {COR_CARD_BORDA};
-        border-radius: 8px;
-        padding: 4px 6px 6px 6px;
-        margin-bottom: 4px;
-    }}
-    .nav-group-label {{
-        font-size: 10.5px;
+    /* Cabeçalhos coloridos dos agrupamentos do menu */
+    .nav-hdr-comp {{
+        background-color: #0F172A;
+        color: #F5B800;
+        border: 1.5px solid #F5B800;
+        font-size: 11px;
         font-weight: 900;
-        letter-spacing: 0.6px;
-        color: {"#F5B800" if st.session_state["tema_escuro"] else "#030A26"};
+        letter-spacing: 0.8px;
         text-transform: uppercase;
-        margin-bottom: 3px;
-        padding-left: 2px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        text-align: center;
+        margin-bottom: 5px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
     }}
-    /* Botão inativo do menu */
-    .nav-group-box .stButton button[kind="secondary"] {{
+    .nav-hdr-vc {{
+        background-color: #1E3A8A;
+        color: #FFFFFF;
+        border: 1.5px solid #60A5FA;
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
+        padding: 4px 8px;
+        border-radius: 6px;
+        text-align: center;
+        margin-bottom: 5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }}
+    .nav-hdr-rp {{
+        background-color: #7F1D1D;
+        color: #FFFFFF;
+        border: 1.5px solid #FCA5A5;
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
+        padding: 4px 8px;
+        border-radius: 6px;
+        text-align: center;
+        margin-bottom: 5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }}
+    .nav-hdr-ex {{
+        background-color: #065F46;
+        color: #FFFFFF;
+        border: 1.5px solid #34D399;
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
+        padding: 4px 8px;
+        border-radius: 6px;
+        text-align: center;
+        margin-bottom: 5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }}
+    /* Seletor real do Streamlit para botão INATIVO (secondary) */
+    button[data-testid="stBaseButton-secondary"], .stButton button[kind="secondary"] {{
         background-color: {COR_CONTROLE_BG} !important;
         color: {COR_TEXTO_GERAL} !important;
         border: 1.5px solid {COR_CONTROLE_BORDA} !important;
         font-size: 13.5px !important;
         font-weight: 700 !important;
-        min-height: 38px !important;
-        padding: 4px 5px !important;
+        min-height: 40px !important;
+        padding: 4px 6px !important;
         border-radius: 6px !important;
+        box-shadow: none !important;
     }}
-    .nav-group-box .stButton button[kind="secondary"] p {{
+    button[data-testid="stBaseButton-secondary"] p, .stButton button[kind="secondary"] p {{
         color: {COR_TEXTO_GERAL} !important;
         font-size: 13.5px !important;
         font-weight: 700 !important;
     }}
-    .nav-group-box .stButton button[kind="secondary"]:hover {{
-        border-color: #030A26 !important;
+    button[data-testid="stBaseButton-secondary"]:hover:not(:disabled) {{
         background-color: {"#334155" if st.session_state["tema_escuro"] else "#E2E8F0"} !important;
+        border-color: #030A26 !important;
     }}
-    /* Destaque limpo no próprio botão da página selecionada */
-    .nav-group-box .stButton button[kind="primary"] {{
-        background-color: #030A26 !important;
-        color: #F5B800 !important;
-        border: 2px solid #F5B800 !important;
-        font-size: 13.5px !important;
+    /* Seletor real do Streamlit para botão ATIVO (primary): destaque dourado forte */
+    button[data-testid="stBaseButton-primary"], .stButton button[kind="primary"] {{
+        background-color: #F5B800 !important;
+        color: #030A26 !important;
+        border: 2.5px solid #030A26 !important;
+        box-shadow: 0 3px 10px rgba(245, 184, 0, 0.55) !important;
+        font-size: 14px !important;
         font-weight: 900 !important;
-        min-height: 38px !important;
-        padding: 4px 5px !important;
+        min-height: 40px !important;
+        padding: 4px 6px !important;
         border-radius: 6px !important;
     }}
-    .nav-group-box .stButton button[kind="primary"] p {{
-        color: #F5B800 !important;
-        font-size: 13.5px !important;
+    button[data-testid="stBaseButton-primary"] p, button[data-testid="stBaseButton-primary"] span,
+    .stButton button[kind="primary"] p, .stButton button[kind="primary"] span {{
+        color: #030A26 !important;
+        font-size: 14px !important;
         font-weight: 900 !important;
     }}
-    /* Botões gerais de ação/paginação */
-    .stButton button {{
-        background-color: #030A26 !important;
-        color: #F5B800 !important;
-        border: 2px solid #F5B800 !important;
-        font-size: 16px !important;
-        font-weight: 900 !important;
-        min-height: 44px !important;
-        padding: 5px 12px !important;
-    }}
-    .stButton button p, .stButton button span, .stButton button div {{
-        color: #F5B800 !important;
-        font-weight: 900 !important;
-    }}
-    .stButton button:hover:not(:disabled) {{
-        background-color: #0A194E !important;
-        color: #FFFFFF !important;
-        border-color: #F5B800 !important;
-    }}
-    .stButton button:hover:not(:disabled) p {{
-        color: #FFFFFF !important;
+    button[data-testid="stBaseButton-primary"]:hover:not(:disabled) {{
+        background-color: #FACC15 !important;
+        color: #030A26 !important;
     }}
     .stButton button:disabled {{
         background-color: #1E293B !important;
@@ -1232,23 +1262,29 @@ def _obter_sheet_id_para_chave(chave_aba):
         return SHEET_ID_REV2.strip()
     return SHEET_ID
 
-def processar_clique_grafico(evento, chart_key, filtro_key, extrair_valor_fn, curve_filtro=None):
-    """Controla cliques nos gráficos sem entrar em loop de rerun quando o gráfico é redesenhado."""
+def processar_clique_grafico(evento, chart_key, filtro_key, extrair_valor_fn, curve_filtro=None, on_change_cb=None):
+    """Controla cliques nos gráficos e sincroniza opcionalmente widgets vinculados."""
     if not evento:
         return
     pontos = evento.selection.points
     if curve_filtro is not None and pontos:
         pontos = [p for p in pontos if p.get("curve_number") == curve_filtro]
 
-    val_atual = str(extrair_valor_fn(pontos[0])).strip() if pontos else None
-    last_key = f"_last_val_{chart_key}"
-    val_anterior = st.session_state.get(last_key)
+    if not pontos:
+        return
 
-    if val_atual != val_anterior:
+    val_atual = str(extrair_valor_fn(pontos[0])).strip()
+    if not val_atual:
+        return
+
+    last_key = f"_last_val_{chart_key}"
+    if st.session_state.get(last_key) != val_atual:
         st.session_state[last_key] = val_atual
-        if val_atual is not None:
-            st.session_state[filtro_key] = None if st.session_state[filtro_key] == val_atual else val_atual
-            st.rerun()
+        novo_val = None if st.session_state[filtro_key] == val_atual else val_atual
+        st.session_state[filtro_key] = novo_val
+        if on_change_cb is not None:
+            on_change_cb(novo_val)
+        st.rerun()
 
 def montar_url_sheets(sheet_id, nome_aba="", gid="", range_celulas=""):
     """Monta a URL de exportação do Google Sheets sem strings literais que gerem auto-links."""
@@ -1363,7 +1399,7 @@ def extrair_imagens_aba_xlsx(sheet_id_alvo, nome_aba_alvo):
             }
             wb_xml = ET.fromstring(zf.read("xl/workbook.xml"))
             wb_rels = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
-            rid_to_sheet = {rel.attrib["Id"]: rel.attrib["Target"] for rel in wb_rels}
+            rid_to_target = {rel.attrib["Id"]: rel.attrib["Target"] for rel in wb_rels}
 
             target_sheet = None
             alvo_norm = normalizar_texto_sem_acento(nome_aba_alvo)
@@ -1957,41 +1993,113 @@ def extrair_uf_oficial(val_uf, val_endereco="", val_nome="", val_cidade=""):
                 return tok
     return ""
 
+def _parsear_endereco_br(endereco_raw, cidade_raw, uf_raw, cep_raw=""):
+    """Extrai rua/número, CEP de 8 dígitos e cidade limpa de strings como 'Carlos de Laet, 3312 - Boqueirão - 81650040 - Curitiba/PR'."""
+    end_txt = limpar_celula_texto(endereco_raw)
+    cid_txt = limpar_celula_texto(cidade_raw)
+    uf_txt = limpar_celula_texto(uf_raw)
+    cep_txt = re.sub(r"\D", "", limpar_celula_texto(cep_raw))
+
+    if not cep_txt:
+        m_cep = re.search(r"\b(\d{5})[\-\.]?(\d{3})\b", end_txt)
+        if m_cep:
+            cep_txt = m_cep.group(1) + m_cep.group(2)
+
+    cep_fmt = f"{cep_txt[:5]}-{cep_txt[5:]}" if len(cep_txt) == 8 else ""
+
+    partes = [p.strip() for p in re.split(r"\s+\-\s+", end_txt) if p.strip()]
+    rua_num = partes[0] if partes else end_txt
+    rua_num = re.sub(
+        r"\b(sala|sl|loja|lj|andar|bloco|bl|galp[aã]o|fundos|sobreloja|cj|conj|box|lote|quadra|qd|lt|apto|ap)\b.*$",
+        "", rua_num, flags=re.IGNORECASE
+    ).strip(" ,.-")
+
+    cid_limpa = re.sub(r"\s*/\s*[A-Za-z]{2}$", "", cid_txt).strip()
+    return rua_num, cep_fmt, cid_limpa, uf_txt
+
 @st.cache_data(ttl=86400)
 def geocodificar_endereco_br(endereco, cidade, uf, cep=""):
-    """Geocodifica a localização real do parceiro via Nominatim (Endereço -> CEP -> Cidade/UF)."""
+    """Geocodifica a localização real via BrasilAPI (CEP) + Nominatim estruturado + Photon (Komoot)."""
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
 
-    consultas = []
-    if endereco and cidade and uf:
-        end_limpo = re.sub(
-            r"\b(sala|loja|andar|bloco|galp[aã]o|fundos|sobreloja|cj|conj|box|lote|quadra)\b.*$",
-            "", endereco, flags=re.IGNORECASE
-        ).strip(" ,-")
-        consultas.append((f"{end_limpo}, {cidade}, {uf}, Brasil", True))
-    if cep:
-        cep_num = re.sub(r"\D", "", str(cep))
-        if len(cep_num) == 8:
-            consultas.append((f"{cep_num[:5]}-{cep_num[5:]}, Brasil", True))
-    if cidade and uf:
-        consultas.append((f"{cidade}, {uf}, Brasil", False))
+    rua_num, cep_fmt, cid_limpa, uf_limpa = _parsear_endereco_br(endereco, cidade, uf, cep)
+    cep_digitos = re.sub(r"\D", "", cep_fmt)
 
-    for q_str, eh_exato in consultas:
+    # 1. BrasilAPI v2 pelo CEP (retorna coordenadas oficiais brasileiras quando disponíveis)
+    if len(cep_digitos) == 8:
         try:
-            params = urllib.parse.urlencode({"q": q_str, "format": "json", "limit": 1, "countrycodes": "br"})
-            url = f"https://nominatim.openstreetmap.org/search?{params}"
-            req = urllib.request.Request(url, headers={"User-Agent": "GD-Servicos-Dashboard/2.0"})
-            with urllib.request.urlopen(req, context=ctx, timeout=6) as resp:
+            url_bapi = f"https://brasilapi.com.br/api/cep/v2/{cep_digitos}"
+            req_b = urllib.request.Request(url_bapi, headers={"User-Agent": "GD-Servicos-Mapa/4.0"})
+            with urllib.request.urlopen(req_b, context=ctx, timeout=5) as resp_b:
+                d_b = json.loads(resp_b.read().decode("utf-8"))
+                coords = d_b.get("location", {}).get("coordinates", {})
+                lat_b = coords.get("latitude")
+                lon_b = coords.get("longitude")
+                if lat_b and lon_b:
+                    return float(lat_b), float(lon_b), True
+                if not rua_num and d_b.get("street"):
+                    rua_num = d_b.get("street")
+        except Exception:
+            pass
+
+    # 2. Nominatim estruturado (Rua+Número -> CEP -> Cidade/UF)
+    tentativas = []
+    if rua_num and cid_limpa and uf_limpa:
+        p1 = {"street": rua_num, "city": cid_limpa, "state": uf_limpa, "country": "Brazil", "format": "json", "limit": 1}
+        if cep_fmt:
+            p1["postalcode"] = cep_fmt
+        tentativas.append((urllib.parse.urlencode(p1), True))
+
+        p2 = {"q": f"{rua_num}, {cid_limpa}, {uf_limpa}, Brasil", "format": "json", "limit": 1, "countrycodes": "br"}
+        tentativas.append((urllib.parse.urlencode(p2), True))
+
+    if cep_fmt:
+        p3 = {"postalcode": cep_fmt, "country": "Brazil", "format": "json", "limit": 1}
+        tentativas.append((urllib.parse.urlencode(p3), True))
+
+    for query_str, eh_exato in tentativas:
+        try:
+            url = f"https://nominatim.openstreetmap.org/search?{query_str}"
+            req = urllib.request.Request(url, headers={"User-Agent": "GD-Servicos-Mapa/4.0"})
+            with urllib.request.urlopen(req, context=ctx, timeout=5) as resp:
                 dados = json.loads(resp.read().decode("utf-8"))
                 if dados:
                     return float(dados[0]["lat"]), float(dados[0]["lon"]), eh_exato
         except Exception:
             continue
 
-    if uf in SIGLAS_UF_OFICIAIS:
-        _, _, lat_u, lon_u = SIGLAS_UF_OFICIAIS[uf]
+    # 3. Photon (Komoot / OpenStreetMap) para ruas brasileiras sem prefixo "Rua/Av"
+    if rua_num and cid_limpa:
+        try:
+            q_ph = urllib.parse.urlencode({"q": f"{rua_num}, {cid_limpa}, {uf_limpa}", "limit": 1})
+            url_ph = f"https://photon.komoot.io/api/?{q_ph}"
+            req_p = urllib.request.Request(url_ph, headers={"User-Agent": "GD-Servicos-Mapa/4.0"})
+            with urllib.request.urlopen(req_p, context=ctx, timeout=5) as resp_p:
+                d_p = json.loads(resp_p.read().decode("utf-8"))
+                feats = d_p.get("features", [])
+                if feats:
+                    lon_ph, lat_ph = feats[0]["geometry"]["coordinates"]
+                    return float(lat_ph), float(lon_ph), True
+        except Exception:
+            pass
+
+    # 4. Fallback pelo centro da Cidade + UF
+    if cid_limpa and uf_limpa:
+        try:
+            p4 = urllib.parse.urlencode({"city": cid_limpa, "state": uf_limpa, "country": "Brazil", "format": "json", "limit": 1})
+            url_c = f"https://nominatim.openstreetmap.org/search?{p4}"
+            req_c = urllib.request.Request(url_c, headers={"User-Agent": "GD-Servicos-Mapa/4.0"})
+            with urllib.request.urlopen(req_c, context=ctx, timeout=5) as resp_c:
+                dados_c = json.loads(resp_c.read().decode("utf-8"))
+                if dados_c:
+                    return float(dados_c[0]["lat"]), float(dados_c[0]["lon"]), False
+        except Exception:
+            pass
+
+    if uf_limpa in SIGLAS_UF_OFICIAIS:
+        _, _, lat_u, lon_u = SIGLAS_UF_OFICIAIS[uf_limpa]
         return lat_u, lon_u, False
     return None, None, False
 
@@ -2013,7 +2121,7 @@ if "ultimo_tick" not in st.session_state:
 
 agora_str = datetime.now().strftime("%d/%m %H:%M")
 
-# Cabeçalho limpo sem pílula amarela
+# Cabeçalho limpo
 st.markdown(f"""
     <div class="top-navbar">
         <div class="brand-title">GD - SERVIÇOS</div>
@@ -2021,19 +2129,18 @@ st.markdown(f"""
     </div>
 """, unsafe_allow_html=True)
 
-# Barra de Menu separada nas 4 seções + controles de Tema/Celular/TV
+# Barra de Menu com cabeçalhos coloridos distintos por agrupamento e destaque real no botão ativo
 m_c1, m_c2, m_c3, m_c4, m_c5 = st.columns([0.85, 3.0, 2.1, 0.85, 0.95]) if not is_mobile else (st.container(), st.container(), st.container(), st.container(), st.container())
 
 with m_c1:
-    st.markdown('<div class="nav-group-box"><div class="nav-group-label">COMPROMISSO</div>', unsafe_allow_html=True)
+    st.markdown('<div class="nav-hdr-comp">COMPROMISSO</div>', unsafe_allow_html=True)
     ativo_comp = st.session_state["pagina_atual"] == "Compromisso"
     if st.button("Compromisso", key="nav_btn_Compromisso", type="primary" if ativo_comp else "secondary", use_container_width=True):
         st.session_state["pagina_atual"] = "Compromisso"
         st.rerun()
-    st.markdown('</div>', unsafe_allow_html=True)
 
 with m_c2:
-    st.markdown('<div class="nav-group-box"><div class="nav-group-label">VARIÁVEIS DE CONTROLE</div>', unsafe_allow_html=True)
+    st.markdown('<div class="nav-hdr-vc">VARIÁVEIS DE CONTROLE</div>', unsafe_allow_html=True)
     pags_vc = ["Notas", "Laboratório", "Suporte Técnico", "Custos", "Padrão de Trabalho", "Cadeia de ajuda"]
     cols_vc = st.columns(len(pags_vc)) if not is_mobile else [st.container() for _ in pags_vc]
     for idx_v, p_nome in enumerate(pags_vc):
@@ -2042,10 +2149,9 @@ with m_c2:
             if st.button(p_nome, key=f"nav_btn_{p_nome}", type="primary" if ativo_v else "secondary", use_container_width=True):
                 st.session_state["pagina_atual"] = p_nome
                 st.rerun()
-    st.markdown('</div>', unsafe_allow_html=True)
 
 with m_c3:
-    st.markdown('<div class="nav-group-box"><div class="nav-group-label">RESOLUÇÃO DE PROBLEMAS</div>', unsafe_allow_html=True)
+    st.markdown('<div class="nav-hdr-rp">RESOLUÇÃO DE PROBLEMAS</div>', unsafe_allow_html=True)
     pags_rp = ["Apontamentos", "3W", "A3", "Mural Kaizen"]
     cols_rp = st.columns(len(pags_rp)) if not is_mobile else [st.container() for _ in pags_rp]
     for idx_r, p_nome in enumerate(pags_rp):
@@ -2054,15 +2160,13 @@ with m_c3:
             if st.button(p_nome, key=f"nav_btn_{p_nome}", type="primary" if ativo_r else "secondary", use_container_width=True):
                 st.session_state["pagina_atual"] = p_nome
                 st.rerun()
-    st.markdown('</div>', unsafe_allow_html=True)
 
 with m_c4:
-    st.markdown('<div class="nav-group-box"><div class="nav-group-label">INFORMAÇÕES EXTRAS</div>', unsafe_allow_html=True)
+    st.markdown('<div class="nav-hdr-ex">INFORMAÇÕES EXTRAS</div>', unsafe_allow_html=True)
     ativo_aut = st.session_state["pagina_atual"] == "Autorizadas"
     if st.button("Autorizadas", key="nav_btn_Autorizadas", type="primary" if ativo_aut else "secondary", use_container_width=True):
         st.session_state["pagina_atual"] = "Autorizadas"
         st.rerun()
-    st.markdown('</div>', unsafe_allow_html=True)
 
 with m_c5:
     t1, t2 = st.columns(2)
@@ -2663,7 +2767,8 @@ elif pagina == "Laboratório":
                     yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
-                evento_sit = st.plotly_chart(fig_sit, use_container_width=True, on_select="rerun", key="chart_sit")
+                sig_lab = f"{st.session_state['filtro_sit']}_{st.session_state['filtro_custo']}_{st.session_state['filtro_mod']}_{st.session_state['filtro_cli']}"
+                evento_sit = st.plotly_chart(fig_sit, use_container_width=True, on_select="rerun", selection_mode="points", key=f"chart_sit_{sig_lab}")
                 processar_clique_grafico(evento_sit, "chart_sit", "filtro_sit", lambda p: p["y"])
 
         def render_tabela(altura=330):
@@ -2763,7 +2868,8 @@ elif pagina == "Laboratório":
                     yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
-                ev_custo = st.plotly_chart(fig_custo, use_container_width=True, on_select="rerun", key="chart_custo")
+                sig_lab = f"{st.session_state['filtro_sit']}_{st.session_state['filtro_custo']}_{st.session_state['filtro_mod']}_{st.session_state['filtro_cli']}"
+                ev_custo = st.plotly_chart(fig_custo, use_container_width=True, on_select="rerun", selection_mode="points", key=f"chart_custo_{sig_lab}")
                 processar_clique_grafico(ev_custo, "chart_custo", "filtro_custo", lambda p: p["y"])
 
         def render_grafico_modelo(altura=275):
@@ -2799,7 +2905,8 @@ elif pagina == "Laboratório":
                     yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=14 if is_mobile else 15, weight="bold")),
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select"
                 )
-                ev_mod = st.plotly_chart(fig_mod, use_container_width=True, on_select="rerun", key="chart_mod")
+                sig_lab = f"{st.session_state['filtro_sit']}_{st.session_state['filtro_custo']}_{st.session_state['filtro_mod']}_{st.session_state['filtro_cli']}"
+                ev_mod = st.plotly_chart(fig_mod, use_container_width=True, on_select="rerun", selection_mode="points", key=f"chart_mod_{sig_lab}")
                 processar_clique_grafico(ev_mod, "chart_mod", "filtro_mod", lambda p: p["customdata"][0])
 
         def render_grafico_cliente(altura=275):
@@ -2833,7 +2940,8 @@ elif pagina == "Laboratório":
                     plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG,
                     legend=legenda_cfg, clickmode="event+select"
                 )
-                ev_cli = st.plotly_chart(fig_cli, use_container_width=True, on_select="rerun", key="chart_cli")
+                sig_lab = f"{st.session_state['filtro_sit']}_{st.session_state['filtro_custo']}_{st.session_state['filtro_mod']}_{st.session_state['filtro_cli']}"
+                ev_cli = st.plotly_chart(fig_cli, use_container_width=True, on_select="rerun", selection_mode="points", key=f"chart_cli_{sig_lab}")
                 processar_clique_grafico(ev_cli, "chart_cli", "filtro_cli", lambda p: p["label"])
 
         if is_mobile:
@@ -4167,7 +4275,8 @@ elif pagina == "3W":
                 fig_area = px.bar(cont_area, x="Quantidade", y="Área", orientation="h", text="Quantidade")
                 fig_area.update_traces(marker_color=cores_area, textposition="auto", insidetextfont=dict(color=cores_txt_area, size=FONT_BARRA_PLOT, weight="bold"), outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold"))
                 fig_area.update_layout(height=265, margin=dict(l=0, r=35, t=5, b=5), xaxis_visible=False, yaxis_title=None, yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")), plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select")
-                ev_area = st.plotly_chart(fig_area, use_container_width=True, on_select="rerun", key="chart_w3_area")
+                sig_w3 = f"{st.session_state['w3_filtro_area']}_{st.session_state['w3_filtro_resp']}"
+                ev_area = st.plotly_chart(fig_area, use_container_width=True, on_select="rerun", selection_mode="points", key=f"chart_w3_area_{sig_w3}")
                 processar_clique_grafico(ev_area, "chart_w3_area", "w3_filtro_area", lambda p: p["y"])
 
             with wg2:
@@ -4184,7 +4293,8 @@ elif pagina == "3W":
                 fig_resp = px.bar(cont_resp, x="Quantidade", y="Responsável", orientation="h", text="Quantidade")
                 fig_resp.update_traces(marker_color=cores_resp, textposition="auto", insidetextfont=dict(color=cores_txt_resp, size=FONT_BARRA_PLOT, weight="bold"), outsidetextfont=dict(color=COR_TEXTO_GERAL, size=FONT_BARRA_PLOT, weight="bold"))
                 fig_resp.update_layout(height=265, margin=dict(l=0, r=35, t=5, b=5), xaxis_visible=False, yaxis_title=None, yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=FONT_EIXO_PLOT, weight="bold")), plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select")
-                ev_resp = st.plotly_chart(fig_resp, use_container_width=True, on_select="rerun", key="chart_w3_resp")
+                sig_w3 = f"{st.session_state['w3_filtro_area']}_{st.session_state['w3_filtro_resp']}"
+                ev_resp = st.plotly_chart(fig_resp, use_container_width=True, on_select="rerun", selection_mode="points", key=f"chart_w3_resp_{sig_w3}")
                 processar_clique_grafico(ev_resp, "chart_w3_resp", "w3_filtro_resp", lambda p: p["y"])
 
             st.markdown(f"<hr style='margin: 8px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
@@ -4280,7 +4390,7 @@ elif pagina == "3W":
         st.error(f"Erro ao carregar a aba 3W: {e}")
 
 # ==========================================
-# NOVA PÁGINA: A3 (BASE: ABA "A3" DA PLANILHA BASE GD REV2)
+# PÁGINA 7: A3 (BASE: ABA "A3" DA PLANILHA BASE GD REV2)
 # ==========================================
 elif pagina == "A3":
     st.markdown('<div class="section-title">📕 A3 DE RESOLUÇÃO DE PROBLEMAS (PROVENIENTES DE APONTAMENTOS / 3W)</div>', unsafe_allow_html=True)
@@ -4322,7 +4432,6 @@ elif pagina == "A3":
 
             df_a3["_estado"] = [_classificar_a3(i) for i in df_a3.index]
 
-            # Filtros superiores
             a3_f1, a3_f2, a3_f3, a3_f4 = st.columns([1.6, 1.0, 1.0, 0.6])
             with a3_f1:
                 busca_a3 = st.text_input("Buscar A3", placeholder="🔎 Buscar problema, causa raiz, responsável...", label_visibility="collapsed")
@@ -4365,7 +4474,6 @@ elif pagina == "A3":
 
             st.markdown(f"<hr style='margin: 8px 0 8px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
 
-            # Cards detalhados dos A3
             cols_a3_cards = st.columns(2) if not is_mobile else [st.container(), st.container()]
             for idx_card, (_, r3) in enumerate(df_a3_f.iterrows()):
                 est3 = r3["_estado"]
@@ -4418,7 +4526,7 @@ elif pagina == "A3":
         st.error(f"Erro ao carregar a aba A3: {e}")
 
 # ==========================================
-# NOVA PÁGINA: MURAL KAIZEN (BASE: ABA "MURAL KAIZEN" DA PLANILHA BASE GD REV2)
+# PÁGINA 8: MURAL KAIZEN (BASE: ABA "MURAL KAIZEN" DA PLANILHA BASE GD REV2)
 # ==========================================
 elif pagina == "Mural Kaizen":
     st.markdown('<div class="section-title">💡 MURAL KAIZEN — IDEIAS DE MELHORIA DA EQUIPE DO GD</div>', unsafe_allow_html=True)
@@ -4532,7 +4640,7 @@ elif pagina == "Mural Kaizen":
         st.error(f"Erro ao carregar a aba MURAL KAIZEN: {e}")
 
 # ==========================================
-# PÁGINA 7: NOTAS (BASE: ABA "ASSUNTOS GERAIS" DA PLANILHA BASE GD REV2)
+# PÁGINA 9: NOTAS (BASE: ABA "ASSUNTOS GERAIS" DA PLANILHA BASE GD REV2)
 # ==========================================
 elif pagina == "Notas":
     try:
@@ -4671,7 +4779,7 @@ elif pagina == "Notas":
         st.error(f"Erro ao carregar a aba ASSUNTOS GERAIS: {e}")
 
 # ==========================================
-# PÁGINA 8: CADEIA DE AJUDA
+# PÁGINA 10: CADEIA DE AJUDA
 # ==========================================
 elif pagina == "Cadeia de ajuda":
     st.markdown('<div class="section-title">🆘 CADEIA DE AJUDA — GD DE SERVIÇOS</div>', unsafe_allow_html=True)
@@ -4738,7 +4846,7 @@ elif pagina == "Cadeia de ajuda":
         st.error(f"Erro ao carregar a aba CADEIA DE AJUDA: {e}")
 
 # ==========================================
-# PÁGINA 9: PADRÃO DE TRABALHO (COLUNA "ATIVIDADES" EM DESTAQUE AZUL ESCURO)
+# PÁGINA 11: PADRÃO DE TRABALHO (COLUNA "ATIVIDADES" EM DESTAQUE AZUL ESCURO)
 # ==========================================
 elif pagina == "Padrão de Trabalho":
     st.markdown('<div class="section-title">⚙️ PADRÃO DE TRABALHO — MATRIZ SIPOC</div>', unsafe_allow_html=True)
@@ -4805,7 +4913,7 @@ elif pagina == "Padrão de Trabalho":
         st.error(f"Erro ao carregar a aba SIPOC: {e}")
 
 # ==========================================
-# PÁGINA 10: AUTORIZADAS (LOCALIZAÇÃO REAL + INTERATIVIDADE COMPLETA)
+# PÁGINA 12: AUTORIZADAS (LOCALIZAÇÃO EXATA + AUTO-ZOOM + PINOS ESCUROS + INTERATIVIDADE COMPLETA)
 # ==========================================
 elif pagina == "Autorizadas":
     for k_aut in ["aut_filtro_reg", "aut_filtro_uf", "aut_filtro_cid", "aut_filtro_tipo", "aut_filtro_classe"]:
@@ -4818,6 +4926,8 @@ elif pagina == "Autorizadas":
         for k_aut in ["aut_filtro_reg", "aut_filtro_uf", "aut_filtro_cid", "aut_filtro_tipo", "aut_filtro_classe"]:
             st.session_state[k_aut] = None
         st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
+        for wid_k in ["aut_sel_reg", "aut_sel_uf", "aut_sel_cid", "aut_sel_tipo", "aut_sel_empresa"]:
+            st.session_state.pop(wid_k, None)
         for ck in ["chart_aut_reg", "chart_aut_uf_pie", "chart_aut_cid_pie", "chart_aut_tipo", "chart_aut_classe", "mapa_autorizadas_br", "tabela_autorizadas_interativa"]:
             st.session_state.pop(f"_last_val_{ck}", None)
 
@@ -4875,50 +4985,43 @@ elif pagina == "Autorizadas":
 
             df_aut["_regiao"] = df_aut.apply(_resolver_regiao, axis=1)
 
-            # Barra de filtros superiores sincronizada
-            fa1, fa2, fa3, fa4, fa5, fa6 = st.columns([0.95, 0.8, 1.0, 1.15, 1.35, 0.55])
+            # Callbacks dos selectboxes superiores para sincronização imediata
+            def _on_change_reg():
+                val = st.session_state["aut_sel_reg"]
+                st.session_state["aut_filtro_reg"] = None if val == "Todas as Regiões" else val
+                st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
+
+            def _on_change_uf():
+                val = st.session_state["aut_sel_uf"]
+                st.session_state["aut_filtro_uf"] = None if val == "Todos os Estados" else val
+                st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
+
+            def _on_change_cid():
+                val = st.session_state["aut_sel_cid"]
+                st.session_state["aut_filtro_cid"] = None if val == "Todas as Cidades" else val
+                st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
+
+            def _on_change_tipo():
+                val = st.session_state["aut_sel_tipo"]
+                st.session_state["aut_filtro_tipo"] = None if val == "Todos Atendimentos" else val
+                st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
+
+            def _on_change_emp():
+                st.session_state["aut_empresa_selecionada"] = st.session_state["aut_sel_empresa"]
 
             op_reg_aut = ["Todas as Regiões"] + sorted([x for x in df_aut["_regiao"].unique() if x and x != "Não informada"])
-            idx_reg_a = op_reg_aut.index(st.session_state["aut_filtro_reg"]) if st.session_state["aut_filtro_reg"] in op_reg_aut else 0
-            with fa1:
-                reg_sel_a = st.selectbox("Região", options=op_reg_aut, index=idx_reg_a, label_visibility="collapsed", key="aut_sel_reg")
-                novo_reg_a = None if reg_sel_a == "Todas as Regiões" else reg_sel_a
-                if novo_reg_a != st.session_state["aut_filtro_reg"]:
-                    st.session_state["aut_filtro_reg"] = novo_reg_a
-                    st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
-                    st.rerun()
+            st.session_state["aut_sel_reg"] = st.session_state["aut_filtro_reg"] if st.session_state["aut_filtro_reg"] in op_reg_aut else "Todas as Regiões"
 
             df_temp_uf = df_aut if not st.session_state["aut_filtro_reg"] else df_aut[df_aut["_regiao"] == st.session_state["aut_filtro_reg"]]
             op_uf_aut = ["Todos os Estados"] + sorted([x for x in df_temp_uf["_uf"].unique() if x])
-            idx_uf_a = op_uf_aut.index(st.session_state["aut_filtro_uf"]) if st.session_state["aut_filtro_uf"] in op_uf_aut else 0
-            with fa2:
-                uf_sel_a = st.selectbox("Estado (UF)", options=op_uf_aut, index=idx_uf_a, label_visibility="collapsed", key="aut_sel_uf")
-                novo_uf_a = None if uf_sel_a == "Todos os Estados" else uf_sel_a
-                if novo_uf_a != st.session_state["aut_filtro_uf"]:
-                    st.session_state["aut_filtro_uf"] = novo_uf_a
-                    st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
-                    st.rerun()
+            st.session_state["aut_sel_uf"] = st.session_state["aut_filtro_uf"] if st.session_state["aut_filtro_uf"] in op_uf_aut else "Todos os Estados"
 
             df_temp_cid = df_temp_uf if not st.session_state["aut_filtro_uf"] else df_temp_uf[df_temp_uf["_uf"] == st.session_state["aut_filtro_uf"]]
             op_cid_aut = ["Todas as Cidades"] + sorted([x for x in df_temp_cid["_cidade"].unique() if x])
-            idx_cid_a = op_cid_aut.index(st.session_state["aut_filtro_cid"]) if st.session_state["aut_filtro_cid"] in op_cid_aut else 0
-            with fa3:
-                cid_sel_a = st.selectbox("Cidade", options=op_cid_aut, index=idx_cid_a, label_visibility="collapsed", key="aut_sel_cid")
-                novo_cid_a = None if cid_sel_a == "Todas as Cidades" else cid_sel_a
-                if novo_cid_a != st.session_state["aut_filtro_cid"]:
-                    st.session_state["aut_filtro_cid"] = novo_cid_a
-                    st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
-                    st.rerun()
+            st.session_state["aut_sel_cid"] = st.session_state["aut_filtro_cid"] if st.session_state["aut_filtro_cid"] in op_cid_aut else "Todas as Cidades"
 
             op_tipo_aut = ["Todos Atendimentos"] + sorted([x for x in df_aut["_tipo"].unique() if x])
-            idx_tp_a = op_tipo_aut.index(st.session_state["aut_filtro_tipo"]) if st.session_state["aut_filtro_tipo"] in op_tipo_aut else 0
-            with fa4:
-                tp_sel_a = st.selectbox("Tipo Atendimento", options=op_tipo_aut, index=idx_tp_a, label_visibility="collapsed", key="aut_sel_tipo")
-                novo_tp_a = None if tp_sel_a == "Todos Atendimentos" else tp_sel_a
-                if novo_tp_a != st.session_state["aut_filtro_tipo"]:
-                    st.session_state["aut_filtro_tipo"] = novo_tp_a
-                    st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
-                    st.rerun()
+            st.session_state["aut_sel_tipo"] = st.session_state["aut_filtro_tipo"] if st.session_state["aut_filtro_tipo"] in op_tipo_aut else "Todos Atendimentos"
 
             def filtrar_aut_exceto(excluir_chave=None, incluir_empresa=True):
                 df_t = df_aut.copy()
@@ -4937,23 +5040,22 @@ elif pagina == "Autorizadas":
                 return df_t
 
             df_aut_sem_emp = filtrar_aut_exceto(excluir_chave="aut_empresa_selecionada", incluir_empresa=False).reset_index(drop=True)
-
             op_empresas = ["Todas as empresas"] + sorted(df_aut_sem_emp["_nome"].unique().tolist())
             if st.session_state["aut_empresa_selecionada"] not in op_empresas:
                 st.session_state["aut_empresa_selecionada"] = "Todas as empresas"
+            st.session_state["aut_sel_empresa"] = st.session_state["aut_empresa_selecionada"]
 
+            fa1, fa2, fa3, fa4, fa5, fa6 = st.columns([0.95, 0.8, 1.0, 1.15, 1.35, 0.55])
+            with fa1:
+                st.selectbox("Região", options=op_reg_aut, label_visibility="collapsed", key="aut_sel_reg", on_change=_on_change_reg)
+            with fa2:
+                st.selectbox("Estado (UF)", options=op_uf_aut, label_visibility="collapsed", key="aut_sel_uf", on_change=_on_change_uf)
+            with fa3:
+                st.selectbox("Cidade", options=op_cid_aut, label_visibility="collapsed", key="aut_sel_cid", on_change=_on_change_cid)
+            with fa4:
+                st.selectbox("Tipo Atendimento", options=op_tipo_aut, label_visibility="collapsed", key="aut_sel_tipo", on_change=_on_change_tipo)
             with fa5:
-                emp_sel = st.selectbox(
-                    "Selecionar Empresa",
-                    options=op_empresas,
-                    index=op_empresas.index(st.session_state["aut_empresa_selecionada"]),
-                    label_visibility="collapsed",
-                    key="aut_sel_empresa"
-                )
-                if emp_sel != st.session_state["aut_empresa_selecionada"]:
-                    st.session_state["aut_empresa_selecionada"] = emp_sel
-                    st.rerun()
-
+                st.selectbox("Selecionar Empresa", options=op_empresas, label_visibility="collapsed", key="aut_sel_empresa", on_change=_on_change_emp)
             with fa6:
                 filtros_aut_ativos = [v for v in [
                     st.session_state["aut_filtro_reg"], st.session_state["aut_filtro_uf"],
@@ -4971,6 +5073,14 @@ elif pagina == "Autorizadas":
                 )
 
             df_aut_exibicao = filtrar_aut_exceto(excluir_chave=None, incluir_empresa=True).reset_index(drop=True)
+            sig_aut_charts = "|".join([
+                str(st.session_state["aut_filtro_reg"]),
+                str(st.session_state["aut_filtro_uf"]),
+                str(st.session_state["aut_filtro_cid"]),
+                str(st.session_state["aut_filtro_tipo"]),
+                str(st.session_state["aut_filtro_classe"]),
+                str(st.session_state["aut_empresa_selecionada"]),
+            ])
 
             if len(df_aut_exibicao) == 1:
                 emp_row = df_aut_exibicao.iloc[0]
@@ -5025,7 +5135,7 @@ elif pagina == "Autorizadas":
             col_m1, col_m2, col_m3 = st.columns([1.25, 1.15, 1.15]) if not is_mobile else (st.container(), st.container(), st.container())
 
             with col_m1:
-                st.markdown('<div class="section-title">🗺️ MAPA INTERATIVO (CLIQUE NO PONTO PARA FILTRAR)</div>', unsafe_allow_html=True)
+                st.markdown('<div class="section-title">🗺️ MAPA INTERATIVO (CLIQUE NO PINO PARA FILTRAR)</div>', unsafe_allow_html=True)
 
                 dados_mapa = []
                 for idx_m, r_p in df_aut_exibicao.iterrows():
@@ -5037,10 +5147,6 @@ elif pagina == "Autorizadas":
                         lat_p, lon_p, exato = geocodificar_endereco_br(r_p["_endereco"], r_p["_cidade"], r_p["_uf"], r_p["_cep"])
 
                     if lat_p is not None and lon_p is not None:
-                        if not exato:
-                            ang = (idx_m * 2.39996)
-                            lat_p += 0.018 * np.sin(ang)
-                            lon_p += 0.018 * np.cos(ang)
                         dados_mapa.append({
                             "Nome": r_p["_nome"],
                             "Telefone": r_p["_telefone"] or "-",
@@ -5054,27 +5160,54 @@ elif pagina == "Autorizadas":
 
                 if dados_mapa:
                     df_mapa = pd.DataFrame(dados_mapa)
-                    centro_lat = df_mapa["Lat"].mean() if len(df_mapa) <= 25 else -14.5
-                    centro_lon = df_mapa["Lon"].mean() if len(df_mapa) <= 25 else -52.5
-                    zoom_mapa = 14 if len(df_mapa) == 1 else (5.5 if len(df_mapa) <= 25 else 3.1)
 
-                    fig_mapa = go.Figure(go.Scattermap(
+                    # Cálculo dinâmico de centro e zoom conforme a dispersão geográfica (dá zoom automático na cidade/estado)
+                    if len(df_mapa) == 1:
+                        centro_lat = float(df_mapa["Lat"].iloc[0])
+                        centro_lon = float(df_mapa["Lon"].iloc[0])
+                        zoom_mapa = 15.2
+                    else:
+                        centro_lat = float(df_mapa["Lat"].mean())
+                        centro_lon = float(df_mapa["Lon"].mean())
+                        span_lat = float(df_mapa["Lat"].max() - df_mapa["Lat"].min())
+                        span_lon = float(df_mapa["Lon"].max() - df_mapa["Lon"].min())
+                        max_span = max(span_lat, span_lon)
+                        if max_span < 0.05:
+                            zoom_mapa = 12.2
+                        elif max_span < 0.25:
+                            zoom_mapa = 10.5
+                        elif max_span < 1.5:
+                            zoom_mapa = 7.5
+                        elif max_span < 6.0:
+                            zoom_mapa = 5.4
+                        else:
+                            zoom_mapa = 3.2
+
+                    fig_mapa = go.Figure()
+                    # Camada externa (anel dourado para destaque tipo pino/alvo)
+                    fig_mapa.add_trace(go.Scattermap(
                         lat=df_mapa["Lat"],
                         lon=df_mapa["Lon"],
                         mode="markers",
-                        marker=dict(
-                            size=14,
-                            color="#F5B800",
-                            opacity=0.95
-                        ),
+                        marker=dict(size=20, color="#F5B800", opacity=0.95),
+                        hoverinfo="skip",
+                        showlegend=False
+                    ))
+                    # Camada interna (núcleo azul-marinho escuro #030A26 de alto contraste)
+                    fig_mapa.add_trace(go.Scattermap(
+                        lat=df_mapa["Lat"],
+                        lon=df_mapa["Lon"],
+                        mode="markers",
+                        marker=dict(size=12, color="#030A26", opacity=1.0),
                         customdata=df_mapa[["Nome", "Telefone", "Cidade", "UF", "Endereço", "Atendimento"]].values,
                         hovertemplate=(
-                            "<b>%{customdata[0]}</b><br>"
+                            "<b>📍 %{customdata[0]}</b><br>"
                             "📞 Tel: %{customdata[1]}<br>"
-                            "📍 %{customdata[2]} - %{customdata[3]}<br>"
+                            "🏙️ %{customdata[2]} - %{customdata[3]}<br>"
                             "🏠 %{customdata[4]}<br>"
                             "🛠️ %{customdata[5]}<extra></extra>"
-                        )
+                        ),
+                        showlegend=False
                     ))
                     fig_mapa.update_layout(
                         map=dict(
@@ -5087,7 +5220,7 @@ elif pagina == "Autorizadas":
                         paper_bgcolor=COR_PLOT_BG,
                         clickmode="event+select"
                     )
-                    ev_mapa = st.plotly_chart(fig_mapa, use_container_width=True, on_select="rerun", key="mapa_autorizadas_br")
+                    ev_mapa = st.plotly_chart(fig_mapa, use_container_width=True, on_select="rerun", selection_mode="points", key=f"mapa_aut_{sig_aut_charts}")
                     if ev_mapa and ev_mapa.selection.points:
                         pt_m = ev_mapa.selection.points[0]
                         emp_clicada = None
@@ -5118,8 +5251,11 @@ elif pagina == "Autorizadas":
                     fig_reg_a = px.bar(cont_reg_a, x="Quantidade", y="Região", orientation="h", text="Quantidade")
                     fig_reg_a.update_traces(marker_color=cores_reg_a, textposition="auto", insidetextfont=dict(color=txt_reg_a, size=16, weight="bold"), outsidetextfont=dict(color=COR_TEXTO_GERAL, size=16, weight="bold"))
                     fig_reg_a.update_layout(height=230, margin=dict(l=0, r=30, t=5, b=5), xaxis_visible=False, yaxis_title=None, yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=16, weight="bold")), plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select")
-                    ev_reg_a = st.plotly_chart(fig_reg_a, use_container_width=True, on_select="rerun", key="chart_aut_reg")
-                    processar_clique_grafico(ev_reg_a, "chart_aut_reg", "aut_filtro_reg", lambda p: p["y"])
+                    ev_reg_a = st.plotly_chart(fig_reg_a, use_container_width=True, on_select="rerun", selection_mode="points", key=f"chart_aut_reg_{sig_aut_charts}")
+                    processar_clique_grafico(
+                        ev_reg_a, "chart_aut_reg", "aut_filtro_reg", lambda p: p["y"],
+                        on_change_cb=lambda _: st.session_state.update({"aut_empresa_selecionada": "Todas as empresas"})
+                    )
 
             with col_m2:
                 st.markdown('<div class="section-title">🛠️ TIPO DE ATENDIMENTO (CLIQUE PARA FILTRAR)</div>', unsafe_allow_html=True)
@@ -5133,8 +5269,11 @@ elif pagina == "Autorizadas":
                     fig_tp = px.bar(cont_tipo, x="Tipo", y="Quantidade", text="Quantidade")
                     fig_tp.update_traces(marker_color=cores_tp, textposition="outside", outsidetextfont=dict(color=COR_TEXTO_GERAL, size=17, weight="bold"))
                     fig_tp.update_layout(height=360, margin=dict(l=5, r=5, t=15, b=10), yaxis=dict(visible=False, range=[0, y_max_tp]), xaxis_title=None, xaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=14, weight="bold")), plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select")
-                    ev_tp = st.plotly_chart(fig_tp, use_container_width=True, on_select="rerun", key="chart_aut_tipo")
-                    processar_clique_grafico(ev_tp, "chart_aut_tipo", "aut_filtro_tipo", lambda p: p["x"])
+                    ev_tp = st.plotly_chart(fig_tp, use_container_width=True, on_select="rerun", selection_mode="points", key=f"chart_aut_tipo_{sig_aut_charts}")
+                    processar_clique_grafico(
+                        ev_tp, "chart_aut_tipo", "aut_filtro_tipo", lambda p: p["x"],
+                        on_change_cb=lambda _: st.session_state.update({"aut_empresa_selecionada": "Todas as empresas"})
+                    )
                 else:
                     st.info("Coluna de Tipo de Atendimento não encontrada.")
 
@@ -5151,8 +5290,11 @@ elif pagina == "Autorizadas":
                         fig_cl = px.bar(cont_cls, x="Quantidade", y="Classe", orientation="h", text="Quantidade")
                         fig_cl.update_traces(marker_color=cores_cl, textposition="auto", insidetextfont=dict(color=txt_cl, size=16, weight="bold"), outsidetextfont=dict(color=COR_TEXTO_GERAL, size=16, weight="bold"))
                         fig_cl.update_layout(height=230, margin=dict(l=0, r=35, t=5, b=5), xaxis_visible=False, yaxis_title=None, yaxis=dict(tickfont=dict(color=COR_TEXTO_GERAL, size=16, weight="bold")), plot_bgcolor=COR_PLOT_BG, paper_bgcolor=COR_PLOT_BG, clickmode="event+select")
-                        ev_cl = st.plotly_chart(fig_cl, use_container_width=True, on_select="rerun", key="chart_aut_classe")
-                        processar_clique_grafico(ev_cl, "chart_aut_classe", "aut_filtro_classe", lambda p: p["y"])
+                        ev_cl = st.plotly_chart(fig_cl, use_container_width=True, on_select="rerun", selection_mode="points", key=f"chart_aut_cls_{sig_aut_charts}")
+                        processar_clique_grafico(
+                            ev_cl, "chart_aut_classe", "aut_filtro_classe", lambda p: p["y"],
+                            on_change_cb=lambda _: st.session_state.update({"aut_empresa_selecionada": "Todas as empresas"})
+                        )
 
             with col_m3:
                 st.markdown('<div class="section-title">🗺️ POR ESTADO (CLIQUE PARA FILTRAR)</div>', unsafe_allow_html=True)
@@ -5177,10 +5319,13 @@ elif pagina == "Autorizadas":
                         legend=dict(orientation="v", yanchor="middle", y=0.5, xanchor="left", x=1.0, font=dict(color=COR_TEXTO_GERAL, size=14, weight="bold")),
                         clickmode="event+select"
                     )
-                    ev_uf_p = st.plotly_chart(fig_uf_pie, use_container_width=True, on_select="rerun", key="chart_aut_uf_pie")
-                    processar_clique_grafico(ev_uf_p, "chart_aut_uf_pie", "aut_filtro_uf", lambda p: p["label"])
+                    ev_uf_p = st.plotly_chart(fig_uf_pie, use_container_width=True, on_select="rerun", selection_mode="points", key=f"chart_aut_uf_{sig_aut_charts}")
+                    processar_clique_grafico(
+                        ev_uf_p, "chart_aut_uf_pie", "aut_filtro_uf", lambda p: p["label"],
+                        on_change_cb=lambda _: st.session_state.update({"aut_empresa_selecionada": "Todas as empresas"})
+                    )
 
-                st.markdown('<div class="section-title">📍 POR CIDADE (CLIQUE PARA FILTRAR)</div>', unsafe_allow_html=True)
+                st.markdown('<div class="section-title">📍 POR CIDADE (CLIQUE P/ ZOOM NO MAPA)</div>', unsafe_allow_html=True)
                 df_g_cid = filtrar_aut_exceto("aut_filtro_cid", incluir_empresa=True)
                 s_cid_p = df_g_cid["_cidade"][df_g_cid["_cidade"] != ""]
                 if len(s_cid_p) > 0:
@@ -5202,8 +5347,11 @@ elif pagina == "Autorizadas":
                         legend=dict(orientation="v", yanchor="middle", y=0.5, xanchor="left", x=1.0, font=dict(color=COR_TEXTO_GERAL, size=13, weight="bold")),
                         clickmode="event+select"
                     )
-                    ev_cid_p = st.plotly_chart(fig_cid_pie, use_container_width=True, on_select="rerun", key="chart_aut_cid_pie")
-                    processar_clique_grafico(ev_cid_p, "chart_aut_cid_pie", "aut_filtro_cid", lambda p: p["label"])
+                    ev_cid_p = st.plotly_chart(fig_cid_pie, use_container_width=True, on_select="rerun", selection_mode="points", key=f"chart_aut_cid_{sig_aut_charts}")
+                    processar_clique_grafico(
+                        ev_cid_p, "chart_aut_cid_pie", "aut_filtro_cid", lambda p: p["label"],
+                        on_change_cb=lambda _: st.session_state.update({"aut_empresa_selecionada": "Todas as empresas"})
+                    )
 
             st.markdown(f"<hr style='margin: 10px 0 10px 0; border-color: {COR_CARD_BORDA};'>", unsafe_allow_html=True)
             st.markdown('<div class="section-title">RELAÇÃO GERAL DE AUTORIZADAS (CLIQUE EM UMA LINHA PARA LOCALIZAR NO MAPA)</div>', unsafe_allow_html=True)
@@ -5241,15 +5389,14 @@ elif pagina == "Autorizadas":
                 hide_index=True,
                 on_select="rerun",
                 selection_mode="single-row",
-                key="tabela_autorizadas_interativa"
+                key=f"tabela_aut_{sig_aut_charts}"
             )
             if ev_tab_aut:
                 rows_sel_a = ev_tab_aut.selection.rows
-                sig_tab_a = str(rows_sel_a[0]) if rows_sel_a else None
-                if sig_tab_a != st.session_state.get("_last_val_tabela_autorizadas_interativa"):
-                    st.session_state["_last_val_tabela_autorizadas_interativa"] = sig_tab_a
-                    if sig_tab_a is not None:
-                        emp_tab_clicada = str(df_tab_aut.loc[rows_sel_a[0], "NOME USUAL / PARCEIRO"]).strip()
+                if rows_sel_a:
+                    emp_tab_clicada = str(df_tab_aut.loc[rows_sel_a[0], "NOME USUAL / PARCEIRO"]).strip()
+                    if emp_tab_clicada and emp_tab_clicada != st.session_state.get("_last_val_tabela_autorizadas_interativa"):
+                        st.session_state["_last_val_tabela_autorizadas_interativa"] = emp_tab_clicada
                         st.session_state["aut_empresa_selecionada"] = (
                             "Todas as empresas" if st.session_state["aut_empresa_selecionada"] == emp_tab_clicada else emp_tab_clicada
                         )
