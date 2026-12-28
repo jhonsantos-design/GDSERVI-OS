@@ -1,18 +1,3 @@
-Abaixo está o código **completo** do `app.py` com as duas correções solicitadas:
-
-1. **Aba `Custos` removida:** retirada de `NOMES_ABAS`, `GIDS_ABAS`, `GRUPOS_MENU`, `pags_vc` e todo o bloco `elif pagina == "Custos":` foi excluído. A largura das colunas do menu superior também foi ajustada (`[0.9, 2.6, 2.15, 0.9, 0.95]`).
-2. **Por que a autorizada QHN (e possivelmente outras) não aparecia no mapa:**
-* Quando uma linha tem **`UF` em branco ou com texto fora do padrão**, `extrair_uf_oficial` pode retornar `""` (string vazia). No código anterior, o fallback rápido só adicionava ao mapa se `r_p["_uf"] in SIGLAS_UF_OFICIAIS` — qualquer autorizada cuja `UF` não fosse reconhecida ou cuja geocodificação falhasse era **silenciosamente descartada** (`if lat_p is not None and lon_p is not None:`), sumindo do mapa!
-* **Correção aplicada:**
-* `extrair_uf_oficial` agora também verifica a **sigla no final do nome** (ex.: `QHN - SP`), além das colunas `UF`, `ENDEREÇO` e `CIDADE`.
-* Quando a geocodificação exata ou por UF não encontrar coordenada, o código usa um fallback garantido (geocodifica apenas por `CIDADE, Brasil` ou, em último caso, posiciona no centro do Brasil com aviso na legenda/tooltip `📍 Coord. aproximada`), garantindo que **100% das autorizadas** filtradas apareçam no mapa.
-* Também foi adicionado um **expander de diagnóstico** logo abaixo do mapa caso alguma autorizada esteja com `UF` vazia ou usando coordenada aproximada, listando exatamente quais são para você revisar na planilha.
-
-
-
-
-
-```python
 import streamlit as st
 import pandas as pd
 import numpy as np
