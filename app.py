@@ -5,6 +5,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import html
 import json
+import os
 import re
 import zipfile
 import xml.etree.ElementTree as ET
@@ -154,7 +155,6 @@ st.markdown(f"""
         outline-offset: 2px !important;
         box-shadow: 0 0 0 6px rgba(245, 184, 0, 0.35) !important;
     }}
-    /* Cabeçalhos coloridos dos agrupamentos do menu */
     .nav-hdr-comp {{
         background-color: #0F172A;
         color: #F5B800;
@@ -219,7 +219,6 @@ st.markdown(f"""
         overflow: hidden;
         text-overflow: ellipsis;
     }}
-    /* Seletor real do Streamlit para botão INATIVO (secondary) */
     button[data-testid="stBaseButton-secondary"], .stButton button[kind="secondary"] {{
         background-color: {COR_CONTROLE_BG} !important;
         color: {COR_TEXTO_GERAL} !important;
@@ -240,7 +239,6 @@ st.markdown(f"""
         background-color: {"#334155" if st.session_state["tema_escuro"] else "#E2E8F0"} !important;
         border-color: #030A26 !important;
     }}
-    /* Seletor real do Streamlit para botão ATIVO (primary): destaque dourado forte */
     button[data-testid="stBaseButton-primary"], .stButton button[kind="primary"] {{
         background-color: #F5B800 !important;
         color: #030A26 !important;
@@ -402,7 +400,6 @@ st.markdown(f"""
         margin-top: 4px;
         font-weight: 700;
     }}
-    /* Cards de Papéis, Responsabilidades e Frequência na Reunião (Página Compromisso) */
     .raci-person-card {{
         background-color: #030A26;
         border: 2px solid #1E293B;
@@ -501,7 +498,6 @@ st.markdown(f"""
         line-height: 1.48;
         font-weight: 500;
     }}
-    /* Cards do Mural Kaizen */
     .kaizen-card {{
         background-color: #030A26;
         border: 2px solid #1E293B;
@@ -819,7 +815,6 @@ st.markdown(f"""
         text-align: center;
         font-size: 16px;
     }}
-    /* RADAR CARDS */
     .radar-col-card {{
         background-color: {COR_CARD_FUNDO};
         border: 2px solid {COR_CARD_BORDA};
@@ -1230,6 +1225,8 @@ GIDS_ABAS = {
     "SIPOC": "",
     "AUTORIZADAS": "",
 }
+
+CACHE_GEO_ARQUIVO = "cache_geo_autorizadas.json"
 
 def _obter_sheet_id_para_chave(chave_aba):
     chaves_rev2 = {"ASSUNTOS_GERAIS", "W3_EXTERNO", "A3", "MURAL_KAIZEN", "CADEIA_AJUDA", "SIPOC", "AUTORIZADAS"}
@@ -1983,7 +1980,22 @@ def _parsear_endereco_br(endereco_raw, cidade_raw, uf_raw, cep_raw=""):
     cid_limpa = re.sub(r"\s*/\s*[A-Za-z]{2}$", "", cid_txt).strip()
     return rua_num, cep_fmt, cid_limpa, uf_txt
 
-@st.cache_data(ttl=86400)
+def _carregar_cache_geo():
+    if os.path.exists(CACHE_GEO_ARQUIVO):
+        try:
+            with open(CACHE_GEO_ARQUIVO, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+    return {}
+
+def _salvar_cache_geo(cache_dict):
+    try:
+        with open(CACHE_GEO_ARQUIVO, "w", encoding="utf-8") as f:
+            json.dump(cache_dict, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
 def geocodificar_endereco_br(endereco, cidade, uf, cep=""):
     """Geocodifica a localização real via BrasilAPI (CEP) + Nominatim estruturado + Photon (Komoot)."""
     ctx = ssl.create_default_context()
@@ -4676,7 +4688,7 @@ elif pagina == "Padrão de Trabalho":
         st.error(f"Erro ao carregar a aba SIPOC: {e}")
 
 # ==========================================
-# PÁGINA 11: AUTORIZADAS (CARREGAMENTO RÁPIDO + NENHUMA AUTORIZADA OCULTA + DIAGNÓSTICO)
+# PÁGINA 11: AUTORIZADAS (GEOCODIFICAÇÃO COMPLETA COM CACHE PERSISTENTE + DIAGNÓSTICO)
 # ==========================================
 elif pagina == "Autorizadas":
     for k_aut in ["aut_filtro_reg", "aut_filtro_uf", "aut_filtro_cid", "aut_filtro_tipo", "aut_filtro_classe"]:
@@ -4887,11 +4899,37 @@ elif pagina == "Autorizadas":
             col_m1, col_m2, col_m3 = st.columns([1.25, 1.15, 1.15]) if not is_mobile else (st.container(), st.container(), st.container())
 
             with col_m1:
-                st.markdown('<div class="section-title">🗺️ MAPA INTERATIVO (CLIQUE NO PINO PARA FILTRAR)</div>', unsafe_allow_html=True)
+                hdr_m1, hdr_m2 = st.columns([3.0, 1.2])
+                with hdr_m1:
+                    st.markdown('<div class="section-title">🗺️ MAPA INTERATIVO (CLIQUE NO PINO)</div>', unsafe_allow_html=True)
+                with hdr_m2:
+                    if st.button("🔄 Atualizar Mapa", key="btn_regeo_aut", use_container_width=True):
+                        if os.path.exists(CACHE_GEO_ARQUIVO):
+                            try:
+                                os.remove(CACHE_GEO_ARQUIVO)
+                            except Exception:
+                                pass
+                        st.rerun()
 
-                usar_api_geo = len(df_aut_exibicao) <= 25
+                cache_geo = _carregar_cache_geo()
+                cache_alterado = False
                 dados_mapa = []
                 sem_uf_ou_aprox = []
+
+                total_rows_m = len(df_aut_exibicao)
+                pendentes_geo = []
+                for idx_m, r_p in df_aut_exibicao.iterrows():
+                    lat_p = converter_numero_pt(r_p[col_lat_aut]) if col_lat_aut else None
+                    lon_p = converter_numero_pt(r_p[col_lon_aut]) if col_lon_aut else None
+                    exato_plan = (lat_p is not None and lon_p is not None and -35 <= lat_p <= 6 and -75 <= lon_p <= -32)
+                    chave_geo = f"{r_p['_endereco']}|{r_p['_cidade']}|{r_p['_uf']}|{r_p['_cep']}"
+                    if not exato_plan and chave_geo not in cache_geo:
+                        pendentes_geo.append(chave_geo)
+
+                barra_prog = None
+                if len(pendentes_geo) > 0:
+                    barra_prog = st.progress(0, text=f"Localizando {len(pendentes_geo)} endereço(s) pela primeira vez...")
+                feitos_geo = 0
 
                 for idx_m, r_p in df_aut_exibicao.iterrows():
                     lat_p = converter_numero_pt(r_p[col_lat_aut]) if col_lat_aut else None
@@ -4900,26 +4938,30 @@ elif pagina == "Autorizadas":
                     motivo_aprox = ""
 
                     if not exato:
-                        if usar_api_geo:
-                            lat_p, lon_p, exato = geocodificar_endereco_br(r_p["_endereco"], r_p["_cidade"], r_p["_uf"], r_p["_cep"])
-                            if not exato:
-                                motivo_aprox = "End./CEP não localizado (usando cidade/UF)"
-                        elif r_p["_uf"] in SIGLAS_UF_OFICIAIS:
-                            _, _, lat_u, lon_u = SIGLAS_UF_OFICIAIS[r_p["_uf"]]
-                            ang = idx_m * 2.39996
-                            raio = 0.08 * np.sqrt((idx_m % 15) + 1)
-                            lat_p = lat_u + raio * np.sin(ang)
-                            lon_p = lon_u + raio * np.cos(ang)
-                            motivo_aprox = "Visão geral por UF"
+                        chave_geo = f"{r_p['_endereco']}|{r_p['_cidade']}|{r_p['_uf']}|{r_p['_cep']}"
+                        if chave_geo in cache_geo:
+                            item_c = cache_geo[chave_geo]
+                            lat_p, lon_p, exato = item_c.get("lat"), item_c.get("lon"), item_c.get("exato", False)
                         else:
-                            # Fallback garantido: tenta geocodificar só pela cidade ou usa centro do Brasil
-                            if r_p["_cidade"]:
-                                lat_p, lon_p, exato = geocodificar_endereco_br(r_p["_endereco"], r_p["_cidade"], "", r_p["_cep"])
-                            if lat_p is None or lon_p is None:
-                                lat_p, lon_p = -14.2350, -51.9253
-                            motivo_aprox = "UF não reconhecida na planilha"
+                            lat_p, lon_p, exato = geocodificar_endereco_br(r_p["_endereco"], r_p["_cidade"], r_p["_uf"], r_p["_cep"])
+                            if lat_p is not None and lon_p is not None:
+                                cache_geo[chave_geo] = {"lat": float(lat_p), "lon": float(lon_p), "exato": bool(exato)}
+                                cache_alterado = True
+                            feitos_geo += 1
+                            if barra_prog is not None:
+                                barra_prog.progress(min(feitos_geo / max(len(pendentes_geo), 1), 1.0), text=f"Localizando endereços ({feitos_geo}/{len(pendentes_geo)})...")
 
-                    if motivo_aprox and motivo_aprox != "Visão geral por UF":
+                    if lat_p is None or lon_p is None:
+                        if r_p["_uf"] in SIGLAS_UF_OFICIAIS:
+                            _, _, lat_p, lon_p = SIGLAS_UF_OFICIAIS[r_p["_uf"]]
+                            motivo_aprox = "End./CEP não localizado (usando centro da UF)"
+                        else:
+                            lat_p, lon_p = -14.2350, -51.9253
+                            motivo_aprox = "UF e cidade não reconhecidas na planilha"
+                    elif not exato:
+                        motivo_aprox = "Endereço aproximado (centro da cidade/UF)"
+
+                    if motivo_aprox:
                         sem_uf_ou_aprox.append(f"{r_p['_nome']} ({motivo_aprox})")
 
                     dados_mapa.append({
@@ -4932,6 +4974,11 @@ elif pagina == "Autorizadas":
                         "Lat": float(lat_p),
                         "Lon": float(lon_p),
                     })
+
+                if barra_prog is not None:
+                    barra_prog.empty()
+                if cache_alterado:
+                    _salvar_cache_geo(cache_geo)
 
                 if dados_mapa:
                     df_mapa = pd.DataFrame(dados_mapa)
@@ -5000,12 +5047,9 @@ elif pagina == "Autorizadas":
                             )
                             st.rerun()
 
-                    if not usar_api_geo:
-                        st.caption("ℹ️ Exibindo visão geral por estado. Filtre uma **Cidade** ou **Estado** para carregar a localização exata de rua/CEP.")
-
                     if sem_uf_ou_aprox:
                         with st.expander(f"⚠️ {len(sem_uf_ou_aprox)} autorizada(s) com localização aproximada / UF pendente"):
-                            for item_av in sem_uf_ou_aprox[:20]:
+                            for item_av in sem_uf_ou_aprox[:30]:
                                 st.write(f"- {item_av}")
                 else:
                     st.info("Sem coordenadas disponíveis para o filtro selecionado.")
